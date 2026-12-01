@@ -89,7 +89,7 @@
             <army type="am-heavytank" level="1" cards="3" />
         </area>
         <area id="830" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="0" cards="9" />
+            <army type="am-aircraftcarrier" level="0" cards="9" />
         </area>
         <area id="832" construction="none" level="0" installation="none" country="rk">
             <army type="infantry" level="0" cards="0" />
@@ -133,7 +133,7 @@
             <army type="cruiser" level="1" cards="3" />
         </area>
         <area id="857" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="1" cards="0" />
+            <army type="am-aircraftcarrier" level="1" cards="0" />
         </area>
         <area id="858" construction="none" level="0" installation="none" country="am">
             <army type="am-tank" level="2" cards="7" />

@@ -32,13 +32,11 @@ public sealed class GUICommander : GUIElement
     // ecEffectResManager wrappers (effect atlas and definitions live in the effect manager).
     private static void LoadEffectTextureRes(string name) => ecEffectResManager.Instance().LoadTextureRes(name);
     private static void LoadEffectRes(string name) => ecEffectResManager.Instance().LoadEffectRes(name);
-    private static void ReleaseAllEffectRes() => ecEffectResManager.Instance().ReleaseAllEffectRes();
-    private static void ReleaseEffectTextureRes() => ecEffectResManager.Instance().ReleaseTextureRes();
 
     /// <summary>Creates the screen with the name/intro texts and the resource references cleared.</summary>
     public GUICommander() { }
 
-    /// <summary>Releases the pictures, textures and the upgrade effect; clears the shared effect resources.</summary>
+    /// <summary>Releases the pictures, textures and the upgrade effect owned by this screen.</summary>
     public override void Dispose()
     {
         if (IsDisposed) return;
@@ -72,9 +70,6 @@ public sealed class GUICommander : GUIElement
         }
 
         effectUpgrade = null;
-
-        ReleaseAllEffectRes();
-        ReleaseEffectTextureRes();
 
         base.Dispose();
     }

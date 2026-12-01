@@ -61,8 +61,8 @@ public sealed class ecEffectRes
     private static bool QueryInt(TiXmlElement e, string attrName, out int value)
     {
         value = 0;
-        string s = e?.Attribute(attrName);
-        return s != null && int.TryParse(s.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
+        return e != null &&
+            e.QueryIntAttribute(attrName, out value) == TiXmlConst.TIXML_SUCCESS;
     }
 
     private static float Rad(float deg) => (float)(deg * Math.PI / 180.0);
@@ -368,6 +368,44 @@ public sealed class ecParticleSystem
 
     public bool IsLive() => liveCount > 0 || live;
 
+    private static void ApplyLifeTrackKey(Particle p, ecEmitterAttr attr, int index)
+    {
+        p.timeRate = attr.lifeTrackSpeed[index];
+        p.time = attr.lifeTrackGravity[index] * p.timeStart;
+        p.flipRatio = attr.lifeTrackScale[index] * p.flipRatioStart;
+        p.thetaTimeRate = attr.lifeTrackRotSpeed[index] * p.thetaTimeRateStart;
+        p.rRatio = attr.lifeTrackR[index];
+        p.gRatio = attr.lifeTrackG[index];
+        p.bRatio = attr.lifeTrackB[index];
+        p.aRatio = attr.lifeTrackA[index];
+    }
+
+    private static void BeginLifeTrackSegment(Particle p, ecEmitterAttr attr, int index)
+    {
+        p.startIndex = index;
+        int next = index + 1;
+        if (next >= attr.nLifeTrack)
+        {
+            p.timeRateAcc = p.timeRateG = p.flipRatioTimeRate = p.thetaTimeRateAcc = 0f;
+            p.rRatioRate = p.gRatioRate = p.bRatioRate = p.aRatioRate = 0f;
+            return;
+        }
+
+        float duration = (attr.lifeTrackLife[next] - attr.lifeTrackLife[index]) * p.timeLimit;
+        float inv = 1f / MathF.Max(0.000001f, duration);
+        byte flag = attr.lifeTrackFlag[next];
+        p.timeRateAcc = (flag & 1) != 0 ? (attr.lifeTrackSpeed[next] - p.timeRate) * inv : 0f;
+        p.timeRateG = (flag & 2) != 0 ? (attr.lifeTrackGravity[next] * p.timeStart - p.time) * inv : 0f;
+        p.flipRatioTimeRate = (flag & 4) != 0
+            ? (attr.lifeTrackScale[next] * p.flipRatioStart - p.flipRatio) * inv : 0f;
+        p.thetaTimeRateAcc = (flag & 8) != 0
+            ? (attr.lifeTrackRotSpeed[next] * p.thetaTimeRateStart - p.thetaTimeRate) * inv : 0f;
+        p.rRatioRate = (flag & 16) != 0 ? (attr.lifeTrackR[next] - p.rRatio) * inv : 0f;
+        p.gRatioRate = (flag & 16) != 0 ? (attr.lifeTrackG[next] - p.gRatio) * inv : 0f;
+        p.bRatioRate = (flag & 16) != 0 ? (attr.lifeTrackB[next] - p.bRatio) * inv : 0f;
+        p.aRatioRate = (flag & 32) != 0 ? (attr.lifeTrackA[next] - p.aRatio) * inv : 0f;
+    }
+
     public void Render()
     {
         var img = emitterAttr?.image;
@@ -437,46 +475,17 @@ public sealed class ecParticleSystem
                 continue;
             }
             int nLife = Math.Min(attr.nLifeTrack, 8);
-            int k = p.startIndex + 1;
-            while (k < nLife + 1 && p.startIndex < nLife - 1)
+            while (p.startIndex + 1 < nLife &&
+                   p.age >= attr.lifeTrackLife[p.startIndex + 1] * p.timeLimit)
             {
-                if (k < nLife && p.age < attr.lifeTrackLife[k] * p.timeLimit) break;
-                if (k >= nLife)
-                {
-                    int last = nLife - 1;
-                    p.timeRate = attr.lifeTrackSpeed[last]; p.timeRateAcc = 0f;
-                    p.time = attr.lifeTrackGravity[last] * p.timeStart; p.timeRateG = 0f;
-                    p.flipRatio = attr.lifeTrackScale[last] * p.flipRatioStart; p.flipRatioTimeRate = 0f;
-                    p.thetaTimeRate = attr.lifeTrackRotSpeed[last] * p.thetaTimeRateStart; p.thetaTimeRateAcc = 0f;
-                    p.rRatio = attr.lifeTrackR[last]; p.gRatio = attr.lifeTrackG[last]; p.bRatio = attr.lifeTrackB[last]; p.aRatio = attr.lifeTrackA[last];
-                    p.rRatioRate = p.gRatioRate = p.bRatioRate = p.aRatioRate = 0f;
-                    break;
-                }
-                p.startIndex = k;
-                float remain = attr.lifeTrackLife[k] * p.timeLimit - p.age;
-                if (remain >= 0f)
-                {
-                    float inv = 1f / MathF.Max(dt, remain);
-                    byte flag = attr.lifeTrackFlag[k];
-                    p.timeRateAcc = (flag & 1) != 0 ? (attr.lifeTrackSpeed[k] - p.timeRate) * inv : 0f;
-                    p.timeRateG = (flag & 2) != 0 ? (attr.lifeTrackGravity[k] * p.timeStart - p.time) * inv : 0f;
-                    p.flipRatioTimeRate = (flag & 4) != 0 ? (attr.lifeTrackScale[k] * p.flipRatioStart - p.flipRatio) * inv : 0f;
-                    p.thetaTimeRateAcc = (flag & 8) != 0 ? (attr.lifeTrackRotSpeed[k] * p.thetaTimeRateStart - p.thetaTimeRate) * inv : 0f;
-                    if ((flag & 16) != 0)
-                    {
-                        p.rRatioRate = (attr.lifeTrackR[k] - p.rRatio) * inv;
-                        p.gRatioRate = (attr.lifeTrackG[k] - p.gRatio) * inv;
-                        p.bRatioRate = (attr.lifeTrackB[k] - p.bRatio) * inv;
-                    }
-                    else p.rRatioRate = p.gRatioRate = p.bRatioRate = 0f;
-                    p.aRatioRate = (flag & 32) != 0 ? (attr.lifeTrackA[k] - p.aRatio) * inv : 0f;
-                    p.rRatio = Math.Clamp(p.rRatio, 0f, 1f);
-                    p.gRatio = Math.Clamp(p.gRatio, 0f, 1f);
-                    p.bRatio = Math.Clamp(p.bRatio, 0f, 1f);
-                    p.aRatio = Math.Clamp(p.aRatio, 0f, 1f);
-                }
-                k++;
+                int next = p.startIndex + 1;
+                ApplyLifeTrackKey(p, attr, next);
+                BeginLifeTrackSegment(p, attr, next);
             }
+            p.rRatio = Math.Clamp(p.rRatio, 0f, 1f);
+            p.gRatio = Math.Clamp(p.gRatio, 0f, 1f);
+            p.bRatio = Math.Clamp(p.bRatio, 0f, 1f);
+            p.aRatio = Math.Clamp(p.aRatio, 0f, 1f);
         }
 
         // emit new particles
@@ -526,11 +535,8 @@ public sealed class ecParticleSystem
             p.rRatioRate = p.gRatioRate = p.bRatioRate = p.aRatioRate = 0f;
             if (attr.nLifeTrack > 0)
             {
-                p.timeRate = attr.lifeTrackSpeed[0];
-                p.time = gravity * attr.lifeTrackGravity[0];
-                p.flipRatio = scale * attr.lifeTrackScale[0];
-                p.thetaTimeRate = rot * attr.lifeTrackRotSpeed[0];
-                p.rRatio = attr.lifeTrackR[0]; p.gRatio = attr.lifeTrackG[0]; p.bRatio = attr.lifeTrackB[0]; p.aRatio = attr.lifeTrackA[0];
+                ApplyLifeTrackKey(p, attr, 0);
+                BeginLifeTrackSegment(p, attr, 0);
             }
             liveCount++;
         }

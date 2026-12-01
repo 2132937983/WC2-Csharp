@@ -3,6 +3,7 @@ namespace WC2;
 /// <summary>Card purchase decisions of the AI (CActionAssistBuyCard.cpp).</summary>
 public sealed partial class CActionAssist
 {
+    // 下面这些函数是按照卡牌特效而非固定effect查找卡牌的函数
     private IEnumerable<CardDef> GetAICards(CCountry country) =>
         CObjectDef.Instance().GetCardDefs(country)
             .Where(card => country.CanBuyCard(card))
@@ -136,6 +137,7 @@ public sealed partial class CActionAssist
     /// <returns>the draft card type</returns>
     public int calcDraftType(bool navy, int targetAreaId, CCountry curCountry)
     {
+        // 按照金钱、工业、科技降序排序设置优先级
         IEnumerable<CardDef> candidates = CObjectDef.Instance().GetCardDefs(curCountry)
             .Where(card => card.effects.OfType<DraftArmyEffectDef>().Any() &&
                            (card.type == (navy ? NAVY_TYPE_CARD : ARMY_TYPE_CARD)))
@@ -258,6 +260,7 @@ public sealed partial class CActionAssist
         CardDef selectedConstructionCard;
         if (choice <= 54)
         {
+            // 寻找建设城市的卡牌，以下同理
             selectedConstructionCard = FindConstructionCard(curCountry, CITY);
         }
         else if (choice >= 90)
@@ -402,6 +405,7 @@ public sealed partial class CActionAssist
     /// Air force cards: air strike / bomber, nuclear bomb and airborne.
     /// </summary>
     /// <returns>whether a card is used</returns>
+    /// 目前这些卡牌都是要求unique的，未来再考虑添加新的ai类别
     public bool purChaseAirStrikeCard()
     {
         // how the AI uses the air force cards
@@ -608,6 +612,7 @@ public sealed partial class CActionAssist
     /// enhancement cards can get their AI logic here.
     /// </summary>
     /// <returns>whether a unit enhancement card is used</returns>
+    /// 单位buff相关的卡牌
     public bool purChaseCardsCard()
     {
         CARD_ID selectedCardId = INVALID_CARD;
@@ -715,6 +720,7 @@ public sealed partial class CActionAssist
     /// <returns>whether the AI wants to buy the card</returns>
     public bool isBuyCard(CardDef card)
     {
+        // ai根据经济保有情况决定这次行动是否用卡
         int choice = GetAIRand() % 100;
         int price = card.price;
         int industry = card.industry;

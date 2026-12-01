@@ -35,7 +35,7 @@
             <army type="am-tank" level="2" cards="3" />
         </area>
         <area id="984" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="0" cards="11" />
+            <army type="am-aircraftcarrier" level="0" cards="11" />
         </area>
         <area id="985" construction="none" level="0" installation="none" country="ru" />
         <area id="986" construction="none" level="0" installation="none" country="ru" />

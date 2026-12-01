@@ -10,7 +10,7 @@
             <army type="am-heavytank" level="1" cards="11" />
         </area>
         <area id="598" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="1" cards="3" />
+            <army type="am-aircraftcarrier" level="1" cards="3" />
         </area>
         <area id="607" construction="none" level="0" installation="antiaircraft" country="am1" />
         <area id="608" construction="none" level="0" installation="fort" country="am1" />
@@ -69,7 +69,7 @@
         </area>
         <area id="694" construction="none" level="0" installation="none" country="am1" />
         <area id="695" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="1" cards="3" />
+            <army type="am-aircraftcarrier" level="1" cards="3" />
         </area>
         <area id="696" construction="none" level="0" installation="fort" country="am">
             <army type="am-infantry" level="2" cards="3" />

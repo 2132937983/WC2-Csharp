@@ -24,7 +24,9 @@ public sealed partial class CObjectDef
     {
         cardDefsById.Clear();
         cardDefsByKey.Clear();
-        countryCardTabs.Clear();
+        cardTabVariants.Clear();
+        countryCardTabIds.Clear();
+        resolvedCardTabVariants.Clear();
     }
 
     /// <summary>
@@ -57,22 +59,15 @@ public sealed partial class CObjectDef
             if (root != null)
             {
                 TiXmlElement countriesElement = root.FirstChildElement("countries");
-                for (TiXmlElement countryElement = countriesElement?.FirstChildElement("country");
-                     countryElement != null; countryElement = countryElement.NextSiblingElement("country"))
-                {
-                    string countryName = countryElement.Attribute("call");
-                    if (string.IsNullOrWhiteSpace(countryName))
-                        throw new InvalidDataException("carddef.xml: country requires call");
-                    InitCountryCardTabs(countryName);
-                    TiXmlElement cardTabsElement = countryElement.FirstChildElement("cardtabs");
-                    if (cardTabsElement != null)
-                        ParseCardTabs(cardTabsElement, countryCardTabs[countryName], countryName);
-                }
+                ParseCardTabVariants(root.FirstChildElement("cardtabs"));
+                ParseCountryCardTabMappings(countriesElement);
+                // 解析各国的cardtabs
 
                 TiXmlElement definitionsElement = root.FirstChildElement("definitions");
                 if (definitionsElement == null)
                     throw new InvalidDataException("carddef.xml: missing definitions");
                 const string definitionContext = "global";
+                // 解析所有类别的卡牌
                 for (TiXmlElement CardListElement = definitionsElement.FirstChildElement("card");
                              CardListElement != null;
                              CardListElement = CardListElement.NextSiblingElement("card"))
@@ -136,11 +131,13 @@ public sealed partial class CObjectDef
                                 // the original tests Image here (sic); a missing intro falls back to the default text
                                 if (Image != null) tmp_card_def.intro = Intro ?? "Infantry Intro";
                                 else tmp_card_def.intro = "Infantry Intro";
+                                // 特殊开销和卡牌效果、条件等的解析
                                 ParseCardCosts(CardListElement, tmp_card_def, definitionContext);
                                 ParseCardEffects(CardListElement, tmp_card_def, definitionContext);
                                 AddCardDef(tmp_card_def);
                             }
                         }
+                ResolveCardTabVariants();
             }
         }
     }
@@ -797,13 +794,6 @@ public sealed partial class CObjectDef
     private static InvalidDataException CardConfigError(string countryName, CardDef card, string message) =>
         new($"carddef.xml: country={countryName} card={card.key}: {message}");
 
-    private void InitCountryCardTabs(string countryName)
-    {
-        if (countryName == null) return;
-        if (countryCardTabs.ContainsKey(countryName)) return;
-        countryCardTabs[countryName] = new CountryCardTabs();
-    }
-
     private void AddCardDef(CardDef cardDef)
     {
         if (cardDef == null) return;
@@ -834,38 +824,15 @@ public sealed partial class CObjectDef
             .Distinct().Select(GetCardDef).Where(card => card != null);
     }
 
-    /// <summary>Builds the five display tabs for a country from its effective CardDefs.</summary>
+    public int GetCardTabId(CCountry country) =>
+        country != null && countryCardTabIds.TryGetValue(country.name, out int id) ? id : 0;
+
+    /// <summary>Returns the resolved five-tab variant assigned to a country, or variant 0.</summary>
     public List<CARD_ID>[] GetCardTab(CCountry country)
     {
-        var result = new List<CARD_ID>[5];
-        for (int i = 0; i < result.Length; i++) result[i] = new List<CARD_ID>();
-
-        CountryCardTabs ownTabs = null;
-        CountryCardTabs fallbackTabs = null;
-        if (country != null) countryCardTabs.TryGetValue(country.name, out ownTabs);
-        countryCardTabs.TryGetValue("others", out fallbackTabs);
-
-        for (int tab = 0; tab < AllCardTab.Length; tab++)
-        {
-            CountryCardTabs tabOwner = ownTabs != null && ownTabs.hasCardTab[tab]
-                ? ownTabs : fallbackTabs;
-            if (tabOwner != null && tabOwner.hasCardTab[tab])
-            {
-                foreach (string reference in tabOwner.cardTabEntries[tab])
-                {
-                    CardDef card = int.TryParse(reference, out int id)
-                        ? cardDefsById.GetValueOrDefault(id)
-                        : GetCardDef(reference);
-                    if (card == null)
-                        throw new InvalidDataException($"carddef.xml: country={country?.name ?? "others"} references unknown card '{reference}'");
-                    if (card != null && !result[tab].Contains(card.id)) result[tab].Add(card.id);
-                }
-                continue;
-            }
-            foreach (CARD_ID cardId in AllCardTab[tab])
-                if (cardDefsById.ContainsKey((int)cardId)) result[tab].Add(cardId);
-        }
-        return result;
+        int variantId = GetCardTabId(country);
+        if (resolvedCardTabVariants.TryGetValue(variantId, out List<CARD_ID>[] tabs)) return tabs;
+        throw new InvalidDataException($"carddef.xml: country '{country?.name}' references unknown cardtab {variantId}");
     }
 
     private static int ParseCardTabIndex(string value, string countryName)
@@ -882,12 +849,16 @@ public sealed partial class CObjectDef
         };
     }
 
-    private static void ParseCardTabs(TiXmlElement cardTabsElement, CountryCardTabs cardTable, string countryName)
+    // 解析xml中关于国家cradtab的定义
+    private static void ParseCardTabs(TiXmlElement variantElement, CountryCardTabs cardTable, int variantId)
     {
-        for (TiXmlElement tabElement = cardTabsElement.FirstChildElement("cardtab");
+        TiXmlElement tabsElement = variantElement.FirstChildElement("cardtabs") ?? variantElement;
+        for (TiXmlElement tabElement = tabsElement.FirstChildElement("cardtab");
              tabElement != null; tabElement = tabElement.NextSiblingElement("cardtab"))
         {
-            int tab = ParseCardTabIndex(tabElement.Attribute("tab"), countryName);
+            int tab = ParseCardTabIndex(tabElement.Attribute("tab"), $"cardtab {variantId}");
+            if (cardTable.hasCardTab[tab])
+                throw new InvalidDataException($"carddef.xml: cardtab {variantId} contains duplicate tab {tab}");
             cardTable.hasCardTab[tab] = true;
             for (TiXmlElement cardElement = tabElement.FirstChildElement("card");
                  cardElement != null; cardElement = cardElement.NextSiblingElement("card"))
@@ -897,6 +868,72 @@ public sealed partial class CObjectDef
                     cardTable.cardTabEntries[tab].Add(reference);
             }
         }
+    }
+
+    private void ParseCardTabVariants(TiXmlElement cardTabsElement)
+    {
+        for (TiXmlElement variant = cardTabsElement?.FirstChildElement("variant");
+             variant != null; variant = variant.NextSiblingElement("variant"))
+        {
+            if (variant.QueryIntAttribute("id", out int id) != TIXML_SUCCESS || id < 0)
+                throw new InvalidDataException("carddef.xml: cardtab variant requires a non-negative id");
+            var tabs = new CountryCardTabs();
+            if (!cardTabVariants.TryAdd(id, tabs))
+                throw new InvalidDataException($"carddef.xml: duplicate cardtab variant {id}");
+            ParseCardTabs(variant, tabs, id);
+        }
+        if (!cardTabVariants.ContainsKey(0))
+            throw new InvalidDataException("carddef.xml: cardtab variant 0 is required");
+    }
+
+    private void ParseCountryCardTabMappings(TiXmlElement countriesElement)
+    {
+        for (TiXmlElement country = countriesElement?.FirstChildElement("country");
+             country != null; country = country.NextSiblingElement("country"))
+        {
+            string name = country.Attribute("name");
+            if (string.IsNullOrWhiteSpace(name) ||
+                country.QueryIntAttribute("cardtab", out int variantId) != TIXML_SUCCESS)
+                throw new InvalidDataException("carddef.xml: country requires name and cardtab");
+            if (!countryCardTabIds.TryAdd(name, variantId))
+                throw new InvalidDataException($"carddef.xml: duplicate country cardtab mapping '{name}'");
+        }
+    }
+
+    private void ResolveCardTabVariants()
+    {
+        CountryCardTabs fallback = cardTabVariants[0];
+        foreach ((int variantId, CountryCardTabs variant) in cardTabVariants)
+        {
+            var result = new List<CARD_ID>[AllCardTab.Length];
+            for (int tab = 0; tab < result.Length; tab++)
+            {
+                CountryCardTabs owner = variant.hasCardTab[tab] ? variant : fallback;
+                result[tab] = new List<CARD_ID>();
+                if (owner.hasCardTab[tab])
+                {
+                    foreach (string reference in owner.cardTabEntries[tab])
+                    {
+                        CardDef card = int.TryParse(reference, out int id)
+                            ? cardDefsById.GetValueOrDefault(id) : GetCardDef(reference);
+                        if (card == null)
+                            throw new InvalidDataException(
+                                $"carddef.xml: cardtab {variantId} references unknown card '{reference}'");
+                        if (!result[tab].Contains(card.id)) result[tab].Add(card.id);
+                    }
+                }
+                else
+                {
+                    foreach (CARD_ID cardId in AllCardTab[tab])
+                        if (cardDefsById.ContainsKey((int)cardId)) result[tab].Add(cardId);
+                }
+            }
+            resolvedCardTabVariants.Add(variantId, result);
+        }
+        foreach ((string country, int variantId) in countryCardTabIds)
+            if (!cardTabVariants.ContainsKey(variantId))
+                throw new InvalidDataException(
+                    $"carddef.xml: country '{country}' references unknown cardtab {variantId}");
     }
 
     public static CARD_ID TurnIntToRealCardId(int num_in)

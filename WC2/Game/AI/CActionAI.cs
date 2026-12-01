@@ -128,6 +128,7 @@ public sealed partial class CActionAI
     /// <summary>Refreshes the g_NationInfo statistics.</summary>
     public void analyseCompositePower()
     {
+        // 按照当前国家的cardtab重建canusecard
         CCountry country = currentCountry;
         g_NationInfo.money = country.money;
         g_NationInfo.industry = country.industry;

@@ -104,7 +104,8 @@ public sealed partial class CFight
     /// <param name="TargetAreaId">target area</param>
     public void AirStrikesAttack(int StartAreaId, int TargetAreaId)
     {
-        AirStrikesAttack(StartAreaId, TargetAreaId, (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE);
+        AirStrikesAttack(StartAreaId, TargetAreaId,
+            (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE, (int)AIRSTRIKE_ARMY);
     }
 
     /// <summary>
@@ -113,14 +114,15 @@ public sealed partial class CFight
     /// <param name="StartAreaId">area of the striking unit</param>
     /// <param name="TargetAreaId">target area</param>
     /// <param name="payloadType">air strike payload type</param>
-    public void AirStrikesAttack(int StartAreaId, int TargetAreaId, int payloadType)
+    public void AirStrikesAttack(
+        int StartAreaId, int TargetAreaId, int payloadType, int payloadArmyId)
     {
         CArea startArea = g_Scene.GetArea(StartAreaId);
         if (startArea == null || startArea.country == null)
         {
             return;
         }
-        AirStrikesAttack(startArea.country, TargetAreaId, payloadType);
+        AirStrikesAttack(startArea.country, TargetAreaId, payloadType, payloadArmyId);
         startAreaId = StartAreaId;
         // air strikes never counter, so the topological distance of a normal fight is not computed
         topologicalDistance = -1;

@@ -99,7 +99,7 @@
 		</army>
 		<army key="aircraftcarrier" id="9" unit-type="navy" army-type="aircraftcarrier" image="aircraftcarrier_others" navy="true" strength="280" movement="1" minatk="3" maxatk="8">
 			<combat traits="recv_fort_second_counter cross-entrenchment">
-				<attack mode="2" payload="1" attack-cost="1">
+				<attack mode="2" payload="airstrike" attack-cost="1">
 					<range shape="circle" min="0" radius-source="country" max-inclusive="false" />
 				</attack>
 				<counter>
@@ -389,6 +389,10 @@
 				<attack mode="0" engagement="0">
 					<range shape="graph" min="0" max="1000" />
 				</attack>
+        <received-damage
+              source-unit-type="armor"
+              phase="counter"
+              rate="90%"/>
 			</combat>
 		</army>
 		<army key="de-eliteinfantry" id="52" unit-type="infantry" army-type="eliteinfantry" image="eliteinfantry_de" strength="80" movement="2" minatk="3" maxatk="6">
@@ -402,5 +406,15 @@
 		<army key="am-bomber" id="54" unit-type="air" army-type="bomber" image="bomber" strength="0" movement="1" minatk="3" maxatk="9" />
 		<army key="de-airstrike" id="55" unit-type="air" army-type="airstrike" image="fighter" strength="0" movement="1" minatk="4" maxatk="7" />
 		<army key="de-bomber" id="56" unit-type="air" army-type="bomber" image="bomber" strength="0" movement="1" minatk="4" maxatk="8" />
+		<army key="am-aircraftcarrier" id="57" unit-type="navy" army-type="aircraftcarrier" image="aircraftcarrier_others" navy="true" strength="280" movement="1" minatk="3" maxatk="8">
+			<combat traits="recv_fort_second_counter cross-entrenchment">
+				<attack mode="2" payload="am-airstrike" attack-cost="1">
+					<range shape="circle" min="0" radius-source="country" max-inclusive="false" />
+				</attack>
+				<counter>
+					<range shape="graph" min="0" max="1000" />
+				</counter>
+			</combat>
+		</army>
 	</definitions>
 </armies>

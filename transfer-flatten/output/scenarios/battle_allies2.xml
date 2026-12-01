@@ -9,7 +9,7 @@
             <army type="cruiser" level="1" cards="3" />
         </area>
         <area id="764" construction="none" level="0" installation="none" country="am2">
-            <army type="aircraftcarrier" level="0" cards="11" />
+            <army type="am-aircraftcarrier" level="0" cards="11" />
         </area>
         <area id="765" construction="none" level="0" installation="none" country="am2">
             <army type="destroyer" level="2" cards="3" />
@@ -79,7 +79,7 @@
             <army type="battleship" level="1" cards="3" />
         </area>
         <area id="1553" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="0" cards="9" />
+            <army type="am-aircraftcarrier" level="0" cards="9" />
         </area>
         <area id="1559" construction="city" level="3" installation="fort" country="am1">
             <army type="rocket" level="1" cards="3" />

@@ -343,7 +343,7 @@
             <army type="am-heavytank" level="1" cards="11" />
         </area>
         <area id="598" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="2" cards="3" />
+            <army type="am-aircraftcarrier" level="2" cards="3" />
         </area>
         <area id="600" construction="none" level="0" installation="none" country="it">
             <army type="cruiser" level="1" cards="3" />
@@ -532,13 +532,13 @@
             <army type="cruiser" level="0" cards="3" />
         </area>
         <area id="745" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="2" cards="3" />
+            <army type="am-aircraftcarrier" level="2" cards="3" />
         </area>
         <area id="746" construction="none" level="0" installation="none" country="am">
             <army type="cruiser" level="1" cards="2" />
         </area>
         <area id="747" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="1" cards="2" />
+            <army type="am-aircraftcarrier" level="1" cards="2" />
         </area>
     </list>
     <list name="dialogue" />

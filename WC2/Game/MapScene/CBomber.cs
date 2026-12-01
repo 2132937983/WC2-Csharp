@@ -24,6 +24,8 @@ public sealed class CBomber
     // Air strikes launched by a unit no longer use the CFight type 4 marker.
     public bool unitAirstrike;
     public int airStrikePayload;
+    public int airStrikeArmyId;
+    private ecImage payloadImage;
     private CCountry cardSourceCountry;
     private CardDef missionCard;
 
@@ -35,6 +37,8 @@ public sealed class CBomber
         x10Image = null;
         unitAirstrike = false;
         airStrikePayload = (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+        airStrikeArmyId = -1;
+        payloadImage = null;
         cardSourceCountry = null;
         missionCard = null;
     }
@@ -45,6 +49,7 @@ public sealed class CBomber
         planeImages[0] = null;
         planeImages[1] = null;
         x10Image = null;
+        payloadImage = null;
     }
 
     /// <summary>Loads the plane images and sets up the initial animation state.</summary>
@@ -64,6 +69,8 @@ public sealed class CBomber
         airStrikeFireCount = 0;
         unitAirstrike = false;
         airStrikePayload = (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+        airStrikeArmyId = -1;
+        payloadImage = null;
         cardSourceCountry = null;
         missionCard = null;
     }
@@ -97,6 +104,8 @@ public sealed class CBomber
         this.actionType = actionType;
         unitAirstrike = false;
         airStrikePayload = actionType;
+        airStrikeArmyId = -1;
+        payloadImage = null;
         bombing = true;
         bombOrAirborne = true;
         effectComplete = false;
@@ -114,19 +123,23 @@ public sealed class CBomber
     /// <summary>Starts the air strike animation launched by an aircraft carrier.</summary>
     public void AircraftCarrierBomb(int startAreaId, int targetAreaId)
     {
-        AircraftCarrierBomb(startAreaId, targetAreaId, (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE);
+        AircraftCarrierBomb(startAreaId, targetAreaId,
+            (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE, (int)AIRSTRIKE_ARMY);
     }
 
     /// <summary>Starts the air strike animation launched by a map unit with the given payload.</summary>
     /// <param name="startAreaId">Area of the unit launching the strike.</param>
     /// <param name="targetAreaId">Target area.</param>
     /// <param name="payloadType">Air strike payload type.</param>
-    public void AircraftCarrierBomb(int startAreaId, int targetAreaId, int payloadType)
+    public void AircraftCarrierBomb(
+        int startAreaId, int targetAreaId, int payloadType, int payloadArmyId)
     {
         BombArea(targetAreaId, payloadType);
         this.startAreaId = startAreaId;
         unitAirstrike = true;
         airStrikePayload = payloadType;
+        airStrikeArmyId = payloadArmyId;
+        SetPayloadImage(payloadArmyId);
     }
 
     /// <summary>
@@ -159,6 +172,8 @@ public sealed class CBomber
         isAirborne = true;
         unitAirstrike = false;
         airStrikePayload = (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+        airStrikeArmyId = -1;
+        payloadImage = null;
         airStrikeFireCount = 0;
 
         float viewRightLimit = g_Scene.camera.centerPos[0] + visibleHalfWidth + 100.0f;
@@ -168,6 +183,7 @@ public sealed class CBomber
             planeXPosLimit = targetLimit;
     }
 
+    // 卡牌空袭行动
     /// <summary>Starts a card animation while retaining its acting country and parsed definition.</summary>
     public void CardMission(CCountry sourceCountry, CardDef card, int targetAreaId)
     {
@@ -179,9 +195,19 @@ public sealed class CBomber
                 .OfType<StrategicStrikeEffectDef>().FirstOrDefault();
             if (strike == null) return;
             BombArea(targetAreaId, (int)strike.payload);
+            SetPayloadImage(strike.armyTypeId);
         }
         cardSourceCountry = sourceCountry;
         missionCard = card;
+    }
+
+    private void SetPayloadImage(int payloadArmyId)
+    {
+        ArmyDef payload = CObjectDef.Instance().GetArmyDef(payloadArmyId);
+        ecImageAttr imageAttr = payload != null
+            ? g_GameRes.textureResArmy.GetImage(payload.imageName + ".png")
+            : null;
+        payloadImage = imageAttr != null ? new ecImage(imageAttr) : null;
     }
 
     /// <summary>True while the plane is flying or has arrived and the hit effect is still pending.</summary>
@@ -197,6 +223,11 @@ public sealed class CBomber
             return;
 
         ecImage planeImage;
+        if (payloadImage != null)
+        {
+            payloadImage.Render(planePos[0], planePos[1]);
+            return;
+        }
         int payloadType = unitAirstrike ? airStrikePayload : actionType;
         if (payloadType == (int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE)
             planeImage = planeImages[0];
@@ -307,7 +338,8 @@ public sealed class CBomber
             if (unitAirstrike)
             {
                 // Unit attacks no longer mark their origin with the CFight type 4.
-                fight.AirStrikesAttack(startAreaId, targetAreaId, airStrikePayload);
+                fight.AirStrikesAttack(
+                    startAreaId, targetAreaId, airStrikePayload, airStrikeArmyId);
                 fight.ApplyResult();
                 return;
             }

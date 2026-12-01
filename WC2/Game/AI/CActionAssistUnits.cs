@@ -40,15 +40,20 @@ public sealed partial class CActionAssist
             attacker.basicAbilities.combat,
             target.basicAbilities,
             COMBAT_DAMAGE_ATTACK);
+        float receivedRate = GetReceivedCombatDamageRate(
+            target.basicAbilities.combat,
+            attacker.basicAbilities,
+            COMBAT_DAMAGE_ATTACK);
         float weaponRate = GetWeaponArmorDamageRate(
             CObjectDef.Instance().weaponArmorDamageRates,
             attacker.basicAbilities.weaponType,
             target.basicAbilities.armorType);
-        if (float.IsInfinity(unitRate) || float.IsInfinity(weaponRate))
+        if (float.IsInfinity(unitRate) || float.IsInfinity(receivedRate) ||
+            float.IsInfinity(weaponRate))
         {
             return float.PositiveInfinity;
         }
-        return unitRate * weaponRate;
+        return unitRate * receivedRate * weaponRate;
     }
 
     /// <summary>

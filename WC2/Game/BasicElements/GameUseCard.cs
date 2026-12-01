@@ -24,7 +24,7 @@ public sealed partial class CCountry
             item => item.resource == CardResourceType.Money);
         int cardMoney = cost != null ? GetScaledResourceCost(cost) : card.price;
         if (cost == null && card.id == RESEARCH_CARD) return cardMoney * tech;
-        // 指挥官造价目前还不能定制
+        // 指挥官造价目前只支持设置是否scale
         if (card.commanderPriceScaling || card.id == COMMANDER_CARD)
             return cardMoney + 5 * GetCommanderLevel();
         return cardMoney;

@@ -230,6 +230,10 @@ public sealed partial class CFight
             startArmy.basicAbilities.combat,
             targetArmy.basicAbilities,
             COMBAT_DAMAGE_ATTACK);
+        dmgRate *= GetReceivedCombatDamageRate(
+            targetArmy.basicAbilities.combat,
+            startArmy.basicAbilities,
+            COMBAT_DAMAGE_ATTACK);
         dmgRate *= GetWeaponArmorDamageRate(
             CObjectDef.Instance().weaponArmorDamageRates,
             startArmy.basicAbilities.weaponType,
@@ -251,6 +255,10 @@ public sealed partial class CFight
         dmgRate *= GetCombatDamageRate(
             targetArmy.basicAbilities.combat,
             startArmy.basicAbilities,
+            COMBAT_DAMAGE_COUNTER);
+        dmgRate *= GetReceivedCombatDamageRate(
+            startArmy.basicAbilities.combat,
+            targetArmy.basicAbilities,
             COMBAT_DAMAGE_COUNTER);
         dmgRate *= GetWeaponArmorDamageRate(
             CObjectDef.Instance().weaponArmorDamageRates,

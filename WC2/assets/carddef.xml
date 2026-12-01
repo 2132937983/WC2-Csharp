@@ -757,9 +757,20 @@
 				<effect type="airborne-deploy" unit="tw-infantry" occupation="capture" />
 			</effects>
 		</card>
+		<card key="am-aircraft-carrier" name="Aircraft Carrier" type="navy" price="600" industry="240" round="0" tech="4" image="card_aircraftcarriers.png" intro="Aircraft Carrier Intro" id="80">
+			<effects>
+				<effect type="draft-army" unit="am-aircraftcarrier">
+					<conditions>
+						<target-area>
+							<condition property="port-level" operator="greater-than-or-equal" value="1" />
+						</target-area>
+					</conditions>
+				</effect>
+			</effects>
+		</card>
 	</definitions>
-	<countries>
-		<country call="others">
+	<cardtabs>
+		<variant id="0">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="infantry" />
@@ -801,8 +812,8 @@
 					<card key="ace-forces" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="cn">
+		</variant>
+		<variant id="1">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="cn-infantry" />
@@ -828,8 +839,8 @@
 					<card key="cn-ace-forces" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="de">
+		</variant>
+		<variant id="2">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="de-infantry" />
@@ -847,8 +858,8 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="ru">
+		</variant>
+		<variant id="3">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="ru-infantry" />
@@ -875,8 +886,8 @@
 					<card key="radar" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="am">
+		</variant>
+		<variant id="4">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="am-infantry" />
@@ -893,9 +904,15 @@
 					<card key="am-airborne-force" />
 					<card key="nuclear-bomb" />
 				</cardtab>
+				<cardtab tab="navy">
+					<card key="destroyer" />
+					<card key="cruiser" />
+					<card key="battleship" />
+					<card key="am-aircraft-carrier" />
+				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="fr">
+		</variant>
+		<variant id="5">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="fr-infantry" />
@@ -913,8 +930,8 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="gb">
+		</variant>
+		<variant id="6">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="gb-infantry" />
@@ -932,8 +949,8 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="it">
+		</variant>
+		<variant id="7">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="it-infantry" />
@@ -951,8 +968,8 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="ja">
+		</variant>
+		<variant id="8">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="ja-infantry" />
@@ -970,8 +987,8 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
-		<country call="tw">
+		</variant>
+		<variant id="9">
 			<cardtabs>
 				<cardtab tab="land">
 					<card key="tw-infantry" />
@@ -989,6 +1006,17 @@
 					<card key="nuclear-bomb" />
 				</cardtab>
 			</cardtabs>
-		</country>
+		</variant>
+	</cardtabs>
+	<countries>
+		<country name="cn" cardtab="1" />
+		<country name="de" cardtab="2" />
+		<country name="ru" cardtab="3" />
+		<country name="am" cardtab="4" />
+		<country name="fr" cardtab="5" />
+		<country name="gb" cardtab="6" />
+		<country name="it" cardtab="7" />
+		<country name="ja" cardtab="8" />
+		<country name="tw" cardtab="9" />
 	</countries>
 </cards>

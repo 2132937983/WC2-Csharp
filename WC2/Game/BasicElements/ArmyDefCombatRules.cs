@@ -14,7 +14,7 @@ public static partial class armydef_internal
         profile.range.maxInclusive = true;
         profile.range.radiusFromCountry = false;
         profile.engagementMode = COMBAT_ENGAGEMENT_CLOSE;
-        profile.payloadType = COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+        profile.payloadArmyId = -1;
         profile.attackCost = 1;
     }
 
@@ -92,6 +92,8 @@ public static partial class armydef_internal
             armyDef.armyType is "destroyer" or "cruiser" or "battleship" or "aircraftcarrier";
         armyDef.combat.attackDamageRates.Clear();
         armyDef.combat.counterDamageRates.Clear();
+        armyDef.combat.receivedAttackDamageRates.Clear();
+        armyDef.combat.receivedCounterDamageRates.Clear();
 
         if (!useLegacyDefaults) return;
 
@@ -109,7 +111,7 @@ public static partial class armydef_internal
         else if (armyDef.armyType == "aircraftcarrier")
         {
             armyDef.combat.attack.mode = COMBAT_ATTACK_AIRSTRIKE;
-            armyDef.combat.attack.payloadType = COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+            armyDef.combat.attack.payloadArmyId = ResolveArmyTypeId("airstrike");
             armyDef.combat.attack.attackCost = 1;
             armyDef.combat.attack.engagementMode = COMBAT_ENGAGEMENT_PROJECTILE;
             armyDef.combat.attack.range.shape = COMBAT_RANGE_CIRCLE;
@@ -123,12 +125,7 @@ public static partial class armydef_internal
         else if (armyDef.armyType is "airstrike" or "bomber" or "airborne" or "nuclearbomb")
         {
             armyDef.combat.attack.mode = COMBAT_ATTACK_AIRSTRIKE;
-            if (armyDef.armyType == "bomber")
-                armyDef.combat.attack.payloadType = COMBAT_AIRSTRIKE_PAYLOAD_BOMBER;
-            else if (armyDef.armyType == "nuclearbomb")
-                armyDef.combat.attack.payloadType = COMBAT_AIRSTRIKE_PAYLOAD_NUCLEAR;
-            else
-                armyDef.combat.attack.payloadType = COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE;
+            armyDef.combat.attack.payloadArmyId = armyDef.id;
             armyDef.combat.attack.engagementMode = COMBAT_ENGAGEMENT_PROJECTILE;
             armyDef.combat.attack.range.shape = COMBAT_RANGE_CIRCLE;
             armyDef.combat.attack.range.minRange = 0;
@@ -199,7 +196,13 @@ public static partial class armydef_internal
         if (profileElement == null) return;
         // mode accepts strings and numbers: 0 close, 1 projectile / harassment, 2 air strike
         profile.mode = ParseAttackMode(profileElement.Attribute("mode"), profile.mode);
-        profile.payloadType = ParseAirstrikePayload(profileElement.Attribute("payload"), profile.payloadType);
+        string payload = profileElement.Attribute("payload")?.ToLowerInvariant();
+        if (payload != null)
+        {
+            if (!TryResolveArmyTypeReference(payload, out int payloadArmyId))
+                throw new InvalidDataException($"armydef.xml: unknown air-strike payload '{payload}'");
+            profile.payloadArmyId = payloadArmyId;
+        }
         if (ParseActionCost(profileElement, "attack-cost", out int attackCost)) profile.attackCost = attackCost;
         profile.engagementMode = ParseEngagementMode(profileElement.Attribute("engagement"), profile.engagementMode);
 
@@ -245,46 +248,77 @@ public static partial class armydef_internal
              damageElement != null;
              damageElement = damageElement.NextSiblingElement("damage"))
         {
-            string targetUnitType = damageElement.Attribute("target-unit-type");
-            string targetArmyType = damageElement.Attribute("target-army-type");
-            string targetArmyId = damageElement.Attribute("target-army-id");
-            int targetCount = (targetUnitType != null ? 1 : 0) +
-                (targetArmyType != null ? 1 : 0) + (targetArmyId != null ? 1 : 0);
-            if (targetCount != 1)
-                throw new InvalidDataException(
-                    $"armydef.xml: damage in '{armyDef.name}' requires exactly one target classification");
-
-            ArmyDamageTargetKind targetKind;
-            string target;
-            if (targetUnitType != null)
-            {
-                targetKind = ArmyDamageTargetKind.UNIT_TYPE;
-                target = targetUnitType;
-                if (!CObjectDef.Instance().unitTypes.Contains(target))
-                    throw new InvalidDataException(
-                        $"armydef.xml: unknown damage target unit-type '{target}' in '{armyDef.name}'");
-            }
-            else if (targetArmyType != null)
-            {
-                targetKind = ArmyDamageTargetKind.ARMY_TYPE;
-                target = targetArmyType;
-                if (!CObjectDef.Instance().armyTypeUnitTypes.ContainsKey(target))
-                    throw new InvalidDataException(
-                        $"armydef.xml: unknown damage target army-type '{target}' in '{armyDef.name}'");
-            }
-            else
-            {
-                targetKind = ArmyDamageTargetKind.ARMY_ID;
-                target = targetArmyId;
-                if (!TryResolveArmyTypeReference(target, out _))
-                    throw new InvalidDataException(
-                        $"armydef.xml: unknown damage target army-id '{target}' in '{armyDef.name}'");
-            }
+            ParseDamageClassification(damageElement, "target", "damage", armyDef,
+                out ArmyDamageTargetKind targetKind, out string target);
             byte phaseMask = ParseDamagePhaseMask(damageElement.Attribute("phase"), inheritedPhase);
             if (phaseMask == 0) continue;
             AddDamageRule(armyDef.combat, phaseMask, targetKind, target,
                 ParseDamageRate(damageElement.Attribute("rate")));
         }
+    }
+
+    public static void ParseReceivedDamageElements(
+        TiXmlElement parent, byte inheritedPhase, ArmyDef armyDef)
+    {
+        if (parent == null) return;
+        for (TiXmlElement element = parent.FirstChildElement("received-damage");
+             element != null; element = element.NextSiblingElement("received-damage"))
+        {
+            ParseDamageClassification(element, "source", "received-damage", armyDef,
+                out ArmyDamageTargetKind sourceKind, out string source);
+            byte phaseMask = ParseDamagePhaseMask(element.Attribute("phase"), inheritedPhase);
+            if (phaseMask == 0) continue;
+            AddReceivedDamageRule(armyDef.combat, phaseMask, sourceKind, source,
+                ParseDamageRate(element.Attribute("rate")));
+        }
+    }
+
+    private static void ParseDamageClassification(TiXmlElement element, string prefix,
+        string nodeName, ArmyDef armyDef, out ArmyDamageTargetKind kind, out string value)
+    {
+        string unitType = element.Attribute($"{prefix}-unit-type");
+        string armyType = element.Attribute($"{prefix}-army-type");
+        string armyId = element.Attribute($"{prefix}-army-id");
+        int count = (unitType != null ? 1 : 0) + (armyType != null ? 1 : 0) +
+            (armyId != null ? 1 : 0);
+        if (count != 1)
+            throw new InvalidDataException(
+                $"armydef.xml: {nodeName} in '{armyDef.name}' requires exactly one {prefix} classification");
+
+        if (unitType != null)
+        {
+            kind = ArmyDamageTargetKind.UNIT_TYPE;
+            value = unitType;
+            if (!CObjectDef.Instance().unitTypes.Contains(value))
+                throw new InvalidDataException(
+                    $"armydef.xml: unknown {nodeName} {prefix} unit-type '{value}' in '{armyDef.name}'");
+            return;
+        }
+        if (armyType != null)
+        {
+            kind = ArmyDamageTargetKind.ARMY_TYPE;
+            value = armyType;
+            if (!CObjectDef.Instance().armyTypeUnitTypes.ContainsKey(value))
+                throw new InvalidDataException(
+                    $"armydef.xml: unknown {nodeName} {prefix} army-type '{value}' in '{armyDef.name}'");
+            return;
+        }
+
+        kind = ArmyDamageTargetKind.ARMY_ID;
+        value = armyId;
+        if (!TryResolveArmyTypeReference(value, out _))
+            throw new InvalidDataException(
+                $"armydef.xml: unknown {nodeName} {prefix} army-id '{value}' in '{armyDef.name}'");
+    }
+
+    public static void AddReceivedDamageRule(ArmyCombatRules rules, byte phaseMask,
+        ArmyDamageTargetKind sourceKind, string source, ushort rate)
+    {
+        if (rules == null || string.IsNullOrWhiteSpace(source)) return;
+        if ((phaseMask & COMBAT_DAMAGE_ATTACK) != 0)
+            SetDamageRule(rules.receivedAttackDamageRates, sourceKind, source, rate);
+        if ((phaseMask & COMBAT_DAMAGE_COUNTER) != 0)
+            SetDamageRule(rules.receivedCounterDamageRates, sourceKind, source, rate);
     }
 
     /// <summary>Parses the global weapon / armor table.</summary>
@@ -353,6 +387,9 @@ public static partial class armydef_internal
         ParseDamageElements(combatElement, 0, armyDef);
         ParseDamageElements(attackElement, COMBAT_DAMAGE_ATTACK, armyDef);
         ParseDamageElements(counterElement, COMBAT_DAMAGE_COUNTER, armyDef);
+        ParseReceivedDamageElements(combatElement, 0, armyDef);
+        ParseReceivedDamageElements(attackElement, COMBAT_DAMAGE_ATTACK, armyDef);
+        ParseReceivedDamageElements(counterElement, COMBAT_DAMAGE_COUNTER, armyDef);
 
         string traits = combatElement.Attribute("traits");
         if (HasToken(traits, "cross-entrenchment"))
@@ -414,16 +451,43 @@ public static partial class armydef_internal
 /// <summary>Combat rule queries from ArmyDef.h (ArmyDefCombatRules.cpp).</summary>
 public static partial class ArmyDefFunctions
 {
+    public static bool TryGetAirstrikePayloadType(
+        ArmyDef payload, out COMBAT_AIRSTRIKE_PAYLOAD payloadType)
+    {
+        payloadType = payload?.armyType switch
+        {
+            "airstrike" => COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE,
+            "bomber" => COMBAT_AIRSTRIKE_PAYLOAD_BOMBER,
+            "nuclearbomb" => COMBAT_AIRSTRIKE_PAYLOAD_NUCLEAR,
+            _ => default,
+        };
+        return payload?.armyType is "airstrike" or "bomber" or "nuclearbomb";
+    }
+
     /// <summary>Most specific matching rate: army-id, then army-type, then unit-type.</summary>
     public static float GetCombatDamageRate(ArmyCombatRules rules, ArmyDef target, byte phase)
     {
-        if (target == null) return 1.0f;
         ArmyCombatDamageRates rates = phase == COMBAT_DAMAGE_COUNTER
             ? rules.counterDamageRates : rules.attackDamageRates;
+        return GetClassifiedDamageRate(rates, target);
+    }
+
+    /// <summary>Incoming rate selected by the source and whether this is attack or counter damage.</summary>
+    public static float GetReceivedCombatDamageRate(
+        ArmyCombatRules rules, ArmyDef source, byte phase)
+    {
+        ArmyCombatDamageRates rates = phase == COMBAT_DAMAGE_COUNTER
+            ? rules.receivedCounterDamageRates : rules.receivedAttackDamageRates;
+        return GetClassifiedDamageRate(rates, source);
+    }
+
+    private static float GetClassifiedDamageRate(ArmyCombatDamageRates rates, ArmyDef army)
+    {
+        if (army == null) return 1.0f;
         ushort code;
-        if (!rates.armyIds.TryGetValue(target.id, out code) &&
-            !rates.armyTypes.TryGetValue(target.armyType, out code) &&
-            !rates.unitTypes.TryGetValue(target.unitType, out code))
+        if (!rates.armyIds.TryGetValue(army.id, out code) &&
+            !rates.armyTypes.TryGetValue(army.armyType, out code) &&
+            !rates.unitTypes.TryGetValue(army.unitType, out code))
             return 1.0f;
         if (code == DAMAGE_RATE_INFINITY) return float.PositiveInfinity;
         return code / 1000.0f;
@@ -464,6 +528,14 @@ public static partial class ArmyDefFunctions
             armydef_internal.EncodeDamageRate(value, percentValue));
     }
 
+    public static void SetReceivedCombatDamageRate(ArmyCombatRules rules, byte phase,
+        ArmyDamageTargetKind sourceKind, string source, double value, bool percentValue = false)
+    {
+        if (rules == null || string.IsNullOrWhiteSpace(source)) return;
+        armydef_internal.AddReceivedDamageRule(rules, phase, sourceKind, source,
+            armydef_internal.EncodeDamageRate(value, percentValue));
+    }
+
     /// <summary>Clears a damage rate (reserved for tech bonuses etc.).</summary>
     public static void ClearCombatDamageRate(ArmyCombatRules rules, byte phase,
         ArmyDamageTargetKind targetKind, string target)
@@ -481,6 +553,27 @@ public static partial class ArmyDefFunctions
                 break;
             case ArmyDamageTargetKind.ARMY_ID:
                 if (armydef_internal.TryResolveArmyTypeReference(target, out int armyId))
+                    rates.armyIds.Remove(armyId);
+                break;
+        }
+    }
+
+    public static void ClearReceivedCombatDamageRate(ArmyCombatRules rules, byte phase,
+        ArmyDamageTargetKind sourceKind, string source)
+    {
+        if (rules == null || string.IsNullOrWhiteSpace(source)) return;
+        ArmyCombatDamageRates rates = phase == COMBAT_DAMAGE_COUNTER
+            ? rules.receivedCounterDamageRates : rules.receivedAttackDamageRates;
+        switch (sourceKind)
+        {
+            case ArmyDamageTargetKind.UNIT_TYPE:
+                rates.unitTypes.Remove(source);
+                break;
+            case ArmyDamageTargetKind.ARMY_TYPE:
+                rates.armyTypes.Remove(source);
+                break;
+            case ArmyDamageTargetKind.ARMY_ID:
+                if (armydef_internal.TryResolveArmyTypeReference(source, out int armyId))
                     rates.armyIds.Remove(armyId);
                 break;
         }

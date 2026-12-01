@@ -210,6 +210,7 @@ public sealed partial class CGameManager
     /// <param name="curCountry">owner of the area, must not be null</param>
     public static CArmy InitArmyFromXml(TiXmlElement armyElement, CCountry curCountry)
     {
+        // 扁平化下，加载和原版差异不大
         if (curCountry == null)
         {
             return null;

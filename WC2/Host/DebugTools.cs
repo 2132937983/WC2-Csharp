@@ -82,7 +82,7 @@ public static class DebugTools
         definitions.LoadArmyDef();
         definitions.LoadCardDef();
 
-        if (definitions.armyDefsById.Count != 57)
+        if (definitions.armyDefsById.Count != 58)
             throw new InvalidOperationException(
                 $"flat ArmyDef count mismatch: {definitions.armyDefsById.Count}");
         ArmyDef panzerDef = definitions.GetArmyDef((int)PANZER);
@@ -90,6 +90,22 @@ public static class DebugTools
         if (panzerDef?.unitType != "armor" || panzerDef.armyType != "panzer" ||
             infantryDef?.unitType != "infantry" || infantryDef.armyType != "infantry")
             throw new InvalidOperationException("ArmyDef three-level classification was not loaded");
+        ArmyDef carrierDef = definitions.GetArmyDef((int)AIRCRAFT_CARRIER);
+        ArmyDef carrierPayload = definitions.GetArmyDef(carrierDef.combat.attack.payloadArmyId);
+        if (carrierPayload?.id != (int)AIRSTRIKE_ARMY ||
+            carrierPayload.imageName != "fighter" ||
+            !ArmyDefFunctions.TryGetAirstrikePayloadType(carrierPayload,
+                out COMBAT_AIRSTRIKE_PAYLOAD carrierPayloadType) ||
+            carrierPayloadType != COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE)
+            throw new InvalidOperationException(
+                "air-strike payload ArmyDef did not provide behavior and presentation");
+        ArmyDef nuclearPayload = definitions.GetArmyDef((int)NUCLEAR_BOMB_ARMY);
+        if (nuclearPayload?.imageName != "bomber" ||
+            !ArmyDefFunctions.TryGetAirstrikePayloadType(nuclearPayload,
+                out COMBAT_AIRSTRIKE_PAYLOAD nuclearPayloadType) ||
+            nuclearPayloadType != COMBAT_AIRSTRIKE_PAYLOAD_NUCLEAR)
+            throw new InvalidOperationException(
+                "nuclear payload ArmyDef did not provide behavior and presentation");
         if (Math.Abs(GetCombatDamageRate(panzerDef.combat, infantryDef,
                 COMBAT_DAMAGE_ATTACK) - 1.3f) > 0.001f)
             throw new InvalidOperationException("unit-type combat damage rule was not loaded");
@@ -107,6 +123,19 @@ public static class DebugTools
             throw new InvalidOperationException("army-type combat damage rule did not take precedence");
         ClearCombatDamageRate(panzerDef.combat, COMBAT_DAMAGE_ATTACK,
             ArmyDamageTargetKind.ARMY_TYPE, "infantry");
+        SetReceivedCombatDamageRate(infantryDef.combat, COMBAT_DAMAGE_ATTACK,
+            ArmyDamageTargetKind.UNIT_TYPE, "armor", 0.8);
+        SetReceivedCombatDamageRate(infantryDef.combat, COMBAT_DAMAGE_COUNTER,
+            ArmyDamageTargetKind.UNIT_TYPE, "armor", 0.6);
+        if (Math.Abs(GetReceivedCombatDamageRate(infantryDef.combat, panzerDef,
+                COMBAT_DAMAGE_ATTACK) - 0.8f) > 0.001f ||
+            Math.Abs(GetReceivedCombatDamageRate(infantryDef.combat, panzerDef,
+                COMBAT_DAMAGE_COUNTER) - 0.6f) > 0.001f)
+            throw new InvalidOperationException("received attack/counter damage timing was not separated");
+        ClearReceivedCombatDamageRate(infantryDef.combat, COMBAT_DAMAGE_ATTACK,
+            ArmyDamageTargetKind.UNIT_TYPE, "armor");
+        ClearReceivedCombatDamageRate(infantryDef.combat, COMBAT_DAMAGE_COUNTER,
+            ArmyDamageTargetKind.UNIT_TYPE, "armor");
         if (!armydef_internal.TryResolveArmyTypeId("am-airstrike", out int amAirstrikeId) ||
             !armydef_internal.TryResolveArmyTypeId("de-bomber", out int deBomberId))
             throw new InvalidOperationException("flat air mission ArmyDefs were not registered");

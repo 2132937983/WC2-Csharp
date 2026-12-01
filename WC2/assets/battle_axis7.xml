@@ -88,7 +88,7 @@
             <army type="cruiser" level="2" cards="3" />
         </area>
         <area id="1565" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="2" cards="3" />
+            <army type="am-aircraftcarrier" level="2" cards="3" />
         </area>
         <area id="1566" construction="none" level="0" installation="none" country="am">
             <army type="cruiser" level="1" cards="2" />

@@ -26,7 +26,7 @@
             <army type="infantry" level="1" cards="7" />
         </area>
         <area id="52" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="1" cards="9" />
+            <army type="am-aircraftcarrier" level="1" cards="9" />
         </area>
         <area id="53" construction="none" level="0" installation="none" country="gb" />
         <area id="54" construction="airport" level="1" installation="none" country="am">
@@ -47,7 +47,7 @@
             <army type="artillery" level="1" cards="7" />
         </area>
         <area id="60" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="0" cards="11" />
+            <army type="am-aircraftcarrier" level="0" cards="11" />
         </area>
         <area id="61" construction="none" level="0" installation="none" country="am">
             <army type="am-heavytank" level="2" cards="7" />

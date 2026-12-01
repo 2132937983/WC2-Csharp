@@ -551,6 +551,7 @@ public sealed class CGameRes
     {
         float[] tmp = { 10.0f, 13.0f, 15.0f, 17.0f };
         // The transport ship replacement of land units at sea is decided by the isNavy of the caller.
+        // 按精确名称加载兵模
         ecImage army_image = sea && !isNavy
             ? imageCarrier
             : GetArmyImage(armyType, false);

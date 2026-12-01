@@ -25,6 +25,7 @@ public sealed class GUIBuyCard : GUIElement
     public GUICardList[] cardListGui = new GUICardList[5];
     public List<CARD_ID>[] cardTabLists;
     private CCountry boundCountry;
+    private int boundCardTabId;
     private GUIRect cardListRect;
     public int xD8;
     public int selCardId = -1;
@@ -150,6 +151,7 @@ public sealed class GUIBuyCard : GUIElement
         // the tab bar sits above the card lists; the switch events go through the GUI event chain
         cardTab = new GUICardTab();
         boundCountry = g_GameManager.GetPlayerCountry();
+        boundCardTabId = CObjectDef.Instance().GetCardTabId(boundCountry);
         cardTabLists = CObjectDef.Instance().GetCardTab(boundCountry);
         tmp_rect.h = rect.h;
         tmp_rect.w = rect.w;
@@ -375,20 +377,26 @@ public sealed class GUIBuyCard : GUIElement
             buttonOk.SetEnable(false);
     }
 
-    /// <summary>Rebuilds the five card-list GUI trees when the local player country changes.</summary>
+    /// <summary>Rebinds country state and rebuilds card lists only when the effective tab variant changes.</summary>
     public void BindCountry(CCountry country)
     {
         if (country == null || ReferenceEquals(boundCountry, country)) return;
 
+        int nextCardTabId = CObjectDef.Instance().GetCardTabId(country);
+        List<CARD_ID>[] nextCardTabLists = CObjectDef.Instance().GetCardTab(country);
+        bool rebuildLists = boundCardTabId != nextCardTabId;
         boundCountry = country;
-        cardTabLists = CObjectDef.Instance().GetCardTab(country);
+        boundCardTabId = nextCardTabId;
+        cardTabLists = nextCardTabLists;
         selCardId = -1;
         cardCanTarget = false;
         cardTargetArmy = false;
         nameText.SetText("");
         introText.SetText("");
         buttonOk.SetEnable(false);
+        if (!rebuildLists) return;
 
+        // 遇到不同的cardtab动态重建
         for (int tab = 0; tab < cardListGui.Length; tab++)
         {
             if (cardListGui[tab] != null) FreeChild(cardListGui[tab]);

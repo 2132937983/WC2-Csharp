@@ -65,6 +65,12 @@ LEGACY_COMBAT_UNIT_TYPES = {
     "5": "air",
 }
 
+LEGACY_AIRSTRIKE_PAYLOADS = {
+    "1": "airstrike",
+    "2": "bomber",
+    "3": "nuclearbomb",
+}
+
 # Legacy scenario spellings. Values are the middle-level army-type names.
 ARMY_TYPE_ALIASES = {
     "heavy tank": "heavytank",
@@ -114,6 +120,11 @@ ENTITY_VARIANTS = {
     ("de", "eliteinfantry"): ("de-eliteinfantry", "eliteinfantry_de"),
 }
 
+# Appended after air-mission definitions so their existing flat IDs remain stable.
+POST_AIR_ENTITY_VARIANTS = {
+    ("am", "aircraftcarrier"): ("am-aircraftcarrier", "aircraftcarrier_others"),
+}
+
 # These are non-entity test definitions. They are checked but never used while
 # converting battle/conquest <army> nodes.
 AIR_MISSION_VARIANTS = {
@@ -130,7 +141,9 @@ IMAGE_NAME = re.compile(r'<Image\s+name="([^"]+\.png)"')
 ARMY_TAG = re.compile(r'(<army\b[^>]*\btype\s*=\s*")([^"]+)(")', re.IGNORECASE)
 
 FLAT_KEY_TO_ARMY_TYPE = {
-    key: army_type for (_, army_type), (key, _) in ENTITY_VARIANTS.items()
+    key: army_type
+    for variants in (ENTITY_VARIANTS, POST_AIR_ENTITY_VARIANTS)
+    for (_, army_type), (key, _) in variants.items()
 }
 
 
@@ -149,7 +162,9 @@ def normalize_army_type(value: str) -> str:
 
 
 def flat_army_key(faction: str, army_type: str) -> str:
-    variant = ENTITY_VARIANTS.get((faction, army_type))
+    variant = ENTITY_VARIANTS.get((faction, army_type)) or POST_AIR_ENTITY_VARIANTS.get(
+        (faction, army_type)
+    )
     return variant[0] if variant else army_type
 
 
@@ -293,6 +308,85 @@ def convert_scenario(path: Path, output: Path) -> int:
     return army_count
 
 
+def remap_scenario_units(
+    path: Path,
+    output: Path,
+    faction: str,
+    unit_mappings: dict[str, str],
+) -> tuple[int, int]:
+    root = ET.parse(path).getroot()
+    country_list = list_named(root, "country")
+    area_list = list_named(root, "area")
+    replacements: list[tuple[str, str]] = []
+    changed = 0
+
+    if country_list is not None and area_list is not None:
+        countries = {
+            country.get("id"): (country.get("name") or "").strip().lower()
+            for country in country_list
+            if country.get("id")
+        }
+        for area in area_list:
+            area_faction = countries.get(area.get("country"), "")
+            for army in area.findall("army"):
+                source = army.get("type")
+                if not source:
+                    raise ValueError(
+                        f"{path.name}: area {area.get('id', '?')} has army without type"
+                    )
+                target = unit_mappings.get(source.lower(), source)
+                if area_faction != faction:
+                    target = source
+                elif target != source:
+                    changed += 1
+                replacements.append((source, target))
+
+    raw = path.read_bytes()
+    has_bom = raw.startswith(b"\xef\xbb\xbf")
+    text = raw.decode("utf-8-sig")
+    matches = list(ARMY_TAG.finditer(text))
+    if len(matches) != len(replacements):
+        raise ValueError(
+            f"{path.name}: parsed {len(replacements)} scenario armies but found "
+            f"{len(matches)} lexical army tags"
+        )
+
+    replacement_index = 0
+
+    def replace_type(match: re.Match[str]) -> str:
+        nonlocal replacement_index
+        source, target = replacements[replacement_index]
+        replacement_index += 1
+        if match.group(2) != source:
+            raise ValueError(
+                f"{path.name}: parser/lexical order mismatch at army {replacement_index}: "
+                f"'{source}' != '{match.group(2)}'"
+            )
+        return f"{match.group(1)}{target}{match.group(3)}"
+
+    converted = ARMY_TAG.sub(replace_type, text)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    encoded = converted.encode("utf-8")
+    if has_bom:
+        encoded = b"\xef\xbb\xbf" + encoded
+    output.write_bytes(encoded)
+    return changed, len(replacements)
+
+
+def parse_unit_mappings(values: list[str]) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for value in values:
+        source, separator, target = value.partition("=")
+        source = source.strip().lower()
+        target = target.strip().lower()
+        if not separator or not source or not target:
+            raise ValueError(f"invalid unit mapping '{value}', expected FROM=TO")
+        if source in result:
+            raise ValueError(f"duplicate unit mapping source '{source}'")
+        result[source] = target
+    return result
+
+
 def country_definitions(root: ET.Element, country_name: str) -> dict[str, ET.Element]:
     for country in root.findall("country"):
         if country.get("name") == country_name:
@@ -332,6 +426,10 @@ def make_flat_definition(
         if legacy_target in LEGACY_COMBAT_UNIT_TYPES:
             damage.attrib.pop("target")
             damage.set("target-unit-type", LEGACY_COMBAT_UNIT_TYPES[legacy_target])
+    for attack in result.iter("attack"):
+        legacy_payload = attack.get("payload")
+        if legacy_payload in LEGACY_AIRSTRIKE_PAYLOADS:
+            attack.set("payload", LEGACY_AIRSTRIKE_PAYLOADS[legacy_payload])
     return result
 
 
@@ -449,6 +547,22 @@ def generate_flat_armydef(
             )
             next_id += 1
 
+    for (faction, army_type), (key, image) in POST_AIR_ENTITY_VARIANTS.items():
+        definition = make_flat_definition(
+            defaults[army_type],
+            key=key,
+            definition_id=next_id,
+            army_type=army_type,
+            image=image,
+        )
+        if (faction, army_type) == ("am", "aircraftcarrier"):
+            attack = definition.find("./combat/attack")
+            if attack is None:
+                raise ValueError("aircraftcarrier definition has no attack profile")
+            attack.set("payload", "am-airstrike")
+        definitions_element.append(definition)
+        next_id += 1
+
     generated = list(definitions_element)
     generated_keys = [element.get("key") for element in generated]
     generated_ids = [int(element.get("id", "-1")) for element in generated]
@@ -555,7 +669,38 @@ def rewrite_card_units(card: ET.Element, flat_unit: str) -> None:
 
 
 def country_cardtabs(root: ET.Element) -> tuple[list[str], dict[str, dict[str, list[str]]]]:
+    variants_element = root.find("cardtabs")
     countries = root.find("countries")
+    if variants_element is not None:
+        variants: dict[str, dict[str, list[str]]] = {}
+        for variant in variants_element.findall("variant"):
+            variant_id = variant.get("id")
+            if variant_id is None or variant_id in variants:
+                raise ValueError("carddef.xml contains an invalid or duplicate cardtab variant")
+            tabs: dict[str, list[str]] = {}
+            for tab in variant.findall("./cardtabs/cardtab"):
+                tab_name = tab.get("tab")
+                if not tab_name or tab_name in tabs:
+                    raise ValueError(f"cardtab variant '{variant_id}' contains an invalid tab")
+                tabs[tab_name] = [
+                    value
+                    for reference in tab.findall("card")
+                    if (value := reference.get("key", reference.get("id")))
+                ]
+            variants[variant_id] = tabs
+        if "0" not in variants:
+            raise ValueError("carddef.xml has no cardtab variant 0")
+        order = ["others"]
+        result = {"others": variants["0"]}
+        for country in countries.findall("country") if countries is not None else ():
+            faction = (country.get("name") or "").strip().lower()
+            variant_id = country.get("cardtab")
+            if not faction or variant_id not in variants or faction in result:
+                raise ValueError("carddef.xml contains an invalid country cardtab mapping")
+            order.append(faction)
+            result[faction] = variants[variant_id]
+        return order, result
+
     if countries is None:
         raise ValueError("carddef.xml has no countries section")
     order: list[str] = []
@@ -602,6 +747,7 @@ def generate_flat_carddef(source_xml: Path, output: Path) -> tuple[int, int, int
     factions = (
         set(declared_tabs)
         | {faction for faction, _ in ENTITY_VARIANTS}
+        | {faction for faction, _ in POST_AIR_ENTITY_VARIANTS}
         | {faction for faction, _ in AIR_MISSION_VARIANTS}
     )
 
@@ -691,15 +837,31 @@ def generate_flat_carddef(source_xml: Path, output: Path) -> tuple[int, int, int
     output_definitions = ET.SubElement(output_root, "definitions")
     for card in generated_cards:
         output_definitions.append(card)
-    output_countries = ET.SubElement(output_root, "countries")
-    ordered_factions = [*country_order, *sorted(factions - set(country_order))]
+    ordered_factions = [
+        "others",
+        *(faction for faction in country_order if faction != "others"),
+        *sorted(factions - set(country_order) - {"others"}),
+    ]
+    variant_ids = {faction: index for index, faction in enumerate(ordered_factions)}
+    output_cardtabs = ET.SubElement(output_root, "cardtabs")
     for faction in ordered_factions:
-        country = ET.SubElement(output_countries, "country", {"call": faction})
-        tabs_element = ET.SubElement(country, "cardtabs")
+        variant = ET.SubElement(
+            output_cardtabs, "variant", {"id": str(variant_ids[faction])}
+        )
+        tabs_element = ET.SubElement(variant, "cardtabs")
         for tab_name, entries in generated_tabs[faction].items():
             tab = ET.SubElement(tabs_element, "cardtab", {"tab": tab_name})
             for key in entries:
                 ET.SubElement(tab, "card", {"key": key})
+    output_countries = ET.SubElement(output_root, "countries")
+    for faction in ordered_factions:
+        if faction == "others":
+            continue
+        ET.SubElement(
+            output_countries,
+            "country",
+            {"name": faction, "cardtab": str(variant_ids[faction])},
+        )
 
     final_cards = card_definition_by_key(output_definitions)
     final_ids = [card_id(card) for card in final_cards.values()]
@@ -708,6 +870,7 @@ def generate_flat_carddef(source_xml: Path, output: Path) -> tuple[int, int, int
     valid_army_keys = (
         BASE_ARMY_TYPES
         | {key for key, _ in ENTITY_VARIANTS.values()}
+        | {key for key, _ in POST_AIR_ENTITY_VARIANTS.values()}
         | set(AIR_MISSION_VARIANTS.values())
     )
     for card in final_cards.values():
@@ -769,6 +932,25 @@ def parse_args() -> argparse.Namespace:
         help="write converted battle/conquest XML files to DIRECTORY",
     )
     parser.add_argument(
+        "--remap-country",
+        metavar="FACTION",
+        help="remap selected unit keys only in areas owned by this faction",
+    )
+    parser.add_argument(
+        "--remap-unit",
+        action="append",
+        default=[],
+        metavar="FROM=TO",
+        help="unit key conversion pair; may be specified more than once",
+    )
+    parser.add_argument(
+        "--remap-output",
+        type=Path,
+        default=Path(__file__).resolve().parent / "output" / "scenarios",
+        metavar="DIRECTORY",
+        help="remapped scenario output (default: transfer-flatten/output/scenarios)",
+    )
+    parser.add_argument(
         "--backup-xml",
         nargs="?",
         const=Path(__file__).resolve().parent / "raw-xml-bak",
@@ -785,6 +967,14 @@ def main() -> int:
     assets = args.assets.resolve()
     if not assets.is_dir():
         print(f"error: asset directory does not exist: {assets}", file=sys.stderr)
+        return 2
+
+    remap_requested = args.remap_country is not None or bool(args.remap_unit)
+    if remap_requested and (args.remap_country is None or not args.remap_unit):
+        print(
+            "error: --remap-country and at least one --remap-unit must be used together",
+            file=sys.stderr,
+        )
         return 2
 
     default_raw_xml = Path(__file__).resolve().parent / "raw-xml-bak"
@@ -805,13 +995,62 @@ def main() -> int:
         print(f"error: cannot read {atlas_path}: {exc}", file=sys.stderr)
         return 2
 
-    for (faction, army_type), (key, image) in ENTITY_VARIANTS.items():
+    for (faction, army_type), (key, image) in {
+        **ENTITY_VARIANTS,
+        **POST_AIR_ENTITY_VARIANTS,
+    }.items():
         if image not in atlas_images:
             errors.append(
                 f"mapping ({faction}, {army_type}) -> {key} references missing image '{image}.png'"
             )
 
     files = scenario_files(assets)
+    if remap_requested:
+        try:
+            unit_mappings = parse_unit_mappings(args.remap_unit)
+            army_root = ET.parse(assets / "armydef.xml").getroot()
+            known_keys = {
+                army.get("key")
+                for army in army_root.findall("./definitions/army")
+                if army.get("key")
+            }
+            missing_targets = sorted(set(unit_mappings.values()) - known_keys)
+            if missing_targets:
+                raise ValueError(
+                    "unknown target ArmyDef keys: " + ", ".join(missing_targets)
+                )
+            faction = args.remap_country.strip().lower()
+            if not faction:
+                raise ValueError("remap country cannot be empty")
+            output_directory = args.remap_output.resolve()
+            if output_directory == assets:
+                raise ValueError("remap output must not be the source asset directory")
+
+            changed = 0
+            parsed = 0
+            for path in files:
+                file_changed, file_parsed = remap_scenario_units(
+                    path,
+                    output_directory / path.name,
+                    faction,
+                    unit_mappings,
+                )
+                changed += file_changed
+                parsed += file_parsed
+        except (ET.ParseError, OSError, ValueError) as exc:
+            print(f"error: cannot remap scenarios: {exc}", file=sys.stderr)
+            return 2
+
+        print(f"assets: {assets}")
+        print(f"remap country: {faction}")
+        for source, target in unit_mappings.items():
+            print(f"unit mapping: {source} -> {target}")
+        print(f"remapped scenarios: {len(files)} -> {output_directory}")
+        print(f"scenario army references: {parsed}")
+        print(f"changed army references: {changed}")
+        print("status: OK (source assets and backups unchanged)")
+        return 0
+
     counts: collections.Counter = collections.Counter()
     parsed_armies = 0
     for path in files:
@@ -825,7 +1064,10 @@ def main() -> int:
     print(f"scenario armies: {parsed_armies}")
     print(f"specialized mappings: {specialized}")
     print(f"base mappings: {fallback}")
-    print(f"entity variant definitions: {len(ENTITY_VARIANTS)}")
+    print(
+        "entity variant definitions: "
+        f"{len(ENTITY_VARIANTS) + len(POST_AIR_ENTITY_VARIANTS)}"
+    )
     print(f"air-mission test definitions: {len(AIR_MISSION_VARIANTS)}")
     if args.verbose:
         print("\nresolved mappings:")

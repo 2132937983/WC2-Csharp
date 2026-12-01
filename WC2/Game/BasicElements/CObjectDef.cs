@@ -17,6 +17,7 @@ public sealed partial class CObjectDef
         return m_Instance;
     }
 
+    // armydef在这个版本里不再按照国别维护，而是扁平化了
     public Dictionary<int, ArmyDef> armyDefsById = new();
     public DeprecatedCardDef[] arrayCardDef = NewCardArray();
     public Dictionary<string, UnitMotions> mapUnitMotions = new();
@@ -27,7 +28,9 @@ public sealed partial class CObjectDef
     public Dictionary<string, ConquestDef> mapConquestList = new();
     public Dictionary<int, CardDef> cardDefsById = new();
     public Dictionary<string, CardDef> cardDefsByKey = new(StringComparer.OrdinalIgnoreCase);
-    public Dictionary<string, CountryCardTabs> countryCardTabs = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<int, CountryCardTabs> cardTabVariants = new();
+    public Dictionary<string, int> countryCardTabIds = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<int, List<CARD_ID>[]> resolvedCardTabVariants = new();
     public HashSet<string> unitTypes = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, string> armyTypeUnitTypes = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Weapon/armor damage multipliers keyed by MakeWeaponArmorRuleKey, value = rate * 1000.</summary>

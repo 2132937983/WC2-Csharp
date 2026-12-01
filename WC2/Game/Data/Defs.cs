@@ -459,7 +459,8 @@ public sealed class ArmyCombatProfile
     public COMBAT_ATTACK_MODE mode;
     public ArmyCombatRange range = new();
     public COMBAT_ENGAGEMENT_MODE engagementMode;
-    public COMBAT_AIRSTRIKE_PAYLOAD payloadType;
+    /// <summary>Flat ArmyDef id providing air-strike behavior, damage and presentation.</summary>
+    public int payloadArmyId = -1;
     /// <summary>Movement cost of a special attack; &lt;= 0 clears the movement.</summary>
     public int attackCost;
 
@@ -471,6 +472,7 @@ public sealed class ArmyCombatProfile
     }
 }
 
+// 兵种克制对象
 public enum ArmyDamageTargetKind
 {
     UNIT_TYPE,
@@ -478,6 +480,7 @@ public enum ArmyDamageTargetKind
     ARMY_ID,
 }
 
+// 兵种克制的倍率：可以维护一对多
 public sealed class ArmyCombatDamageRates
 {
     public Dictionary<string, ushort> unitTypes = new(StringComparer.OrdinalIgnoreCase);
@@ -505,6 +508,9 @@ public sealed class ArmyCombatRules
     /// <summary>Damage multipliers indexed by all three ArmyDef classification levels.</summary>
     public ArmyCombatDamageRates attackDamageRates = new();
     public ArmyCombatDamageRates counterDamageRates = new();
+    /// <summary>Incoming multipliers, classified by the unit dealing attack/counter damage.</summary>
+    public ArmyCombatDamageRates receivedAttackDamageRates = new();
+    public ArmyCombatDamageRates receivedCounterDamageRates = new();
     public int aiNoCounterBonus = 300;
 }
 

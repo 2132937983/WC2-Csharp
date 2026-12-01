@@ -78,7 +78,7 @@
             <army type="infantry" level="1" cards="7" />
         </area>
         <area id="52" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="2" cards="3" />
+            <army type="am-aircraftcarrier" level="2" cards="3" />
         </area>
         <area id="53" construction="none" level="0" installation="none" country="gb" />
         <area id="54" construction="airport" level="1" installation="none" country="am">

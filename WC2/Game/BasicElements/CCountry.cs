@@ -358,6 +358,7 @@ public sealed partial class CCountry
                 CArmy Army = StartArea.GetArmy(0);
                 if (Army.basicAbilities.combat.attack.mode == COMBAT_ATTACK_AIRSTRIKE)
                 {
+                    // 从发起攻击的单位获取使用什么payload（飞机的兵种）
                     // payload and movement cost come from combat.attack.
                     // The unit still needs movement; attack-cost=0 means "clear the movement",
                     // so here it only counts as "can launch", CFight does the actual deduction.
@@ -368,7 +369,13 @@ public sealed partial class CCountry
                         (attackCost <= 0 || Army.movement >= attackCost);
                     if (enoughMovement)
                     {
-                        g_Scene.AircraftCarrierBomb(action.startAreaId, action.targetAreaId, (int)attackProfile.payloadType);
+                        ArmyDef payload = CObjectDef.Instance().GetArmyDef(attackProfile.payloadArmyId);
+                        if (ArmyDefFunctions.TryGetAirstrikePayloadType(payload,
+                                out COMBAT_AIRSTRIKE_PAYLOAD payloadType))
+                            g_Scene.AircraftCarrierBomb(action.startAreaId,
+                                action.targetAreaId, (int)payloadType, payload.id);
+                        else
+                            Army.active = false;
                     }
                     else
                     {

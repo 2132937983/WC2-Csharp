@@ -277,10 +277,10 @@
             <army type="destroyer" level="1" cards="3" />
         </area>
         <area id="1855" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="0" cards="11" />
+            <army type="am-aircraftcarrier" level="0" cards="11" />
         </area>
         <area id="1871" construction="none" level="0" installation="none" country="am1">
-            <army type="aircraftcarrier" level="2" cards="3" />
+            <army type="am-aircraftcarrier" level="2" cards="3" />
         </area>
         <area id="1882" construction="none" level="0" installation="none" country="am1">
             <army type="cruiser" level="2" cards="3" />

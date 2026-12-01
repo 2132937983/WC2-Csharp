@@ -207,7 +207,7 @@
             <army type="artillery" level="1" cards="3" />
         </area>
         <area id="830" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="0" cards="1" />
+            <army type="am-aircraftcarrier" level="0" cards="1" />
         </area>
         <area id="832" construction="none" level="0" installation="none" country="rk">
             <army type="infantry" level="0" cards="0" />
@@ -268,7 +268,7 @@
             <army type="tw-infantry" level="3" cards="6" />
         </area>
         <area id="862" construction="none" level="0" installation="none" country="am">
-            <army type="aircraftcarrier" level="0" cards="11" />
+            <army type="am-aircraftcarrier" level="0" cards="11" />
         </area>
         <area id="863" construction="none" level="0" installation="fort" country="cn">
             <army type="artillery" level="1" cards="2" />

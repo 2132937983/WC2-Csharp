@@ -15,6 +15,7 @@ public sealed partial class CObjectDef
         TiXmlElement root = xml.FirstChildElement("armies");
         if (root == null) return;
 
+        // 解析有哪些兵种大类
         TiXmlElement unitTypesElement = root.FirstChildElement("unit-types");
         for (TiXmlElement element = unitTypesElement?.FirstChildElement("type");
              element != null; element = element.NextSiblingElement("type"))
@@ -23,6 +24,7 @@ public sealed partial class CObjectDef
             if (string.IsNullOrWhiteSpace(key) || !unitTypes.Add(key))
                 throw new InvalidDataException($"armydef.xml: invalid or duplicate unit-type '{key}'");
         }
+        // 解析二级分类
         TiXmlElement armyTypesElement = root.FirstChildElement("army-types");
         for (TiXmlElement element = armyTypesElement?.FirstChildElement("type");
              element != null; element = element.NextSiblingElement("type"))
@@ -45,6 +47,7 @@ public sealed partial class CObjectDef
             throw new InvalidDataException("armydef.xml: missing definitions");
 
         // CardDef is loaded after ArmyDef, so the complete key/id registry must exist first.
+        // 解析三级id：id/key是每个兵种独有的
         for (TiXmlElement element = definitions.FirstChildElement("army");
              element != null; element = element.NextSiblingElement("army"))
         {
@@ -56,6 +59,7 @@ public sealed partial class CObjectDef
                 throw new InvalidDataException($"armydef.xml: duplicate army key or id '{key}'/{id}");
         }
 
+        // 解析每个兵种的特性
         for (TiXmlElement element = definitions.FirstChildElement("army");
              element != null; element = element.NextSiblingElement("army"))
         {
@@ -92,10 +96,21 @@ public sealed partial class CObjectDef
             if (element.QueryIntAttribute("movement", out armyDef.movement) != TIXML_SUCCESS) armyDef.movement = 0;
             if (element.QueryIntAttribute("minatk", out armyDef.minAttack) != TIXML_SUCCESS) armyDef.minAttack = 0;
             if (element.QueryIntAttribute("maxatk", out armyDef.maxAttack) != TIXML_SUCCESS) armyDef.maxAttack = 0;
+
+            // 解析战斗特性——新加的函数
             ParseCombatRules(element.FirstChildElement("combat"), armyDef);
 
             if (!armyDefsById.TryAdd(id, armyDef))
                 throw new InvalidDataException($"armydef.xml: duplicate army id '{id}'");
+        }
+
+        foreach (ArmyDef armyDef in armyDefsById.Values)
+        {
+            if (armyDef.combat.attack.mode != COMBAT_ATTACK_AIRSTRIKE) continue;
+            ArmyDef payload = GetArmyDef(armyDef.combat.attack.payloadArmyId);
+            if (!ArmyDefFunctions.TryGetAirstrikePayloadType(payload, out _))
+                throw new InvalidDataException(
+                    $"armydef.xml: air-strike unit '{armyDef.name}' requires an airstrike, bomber, or nuclearbomb payload");
         }
     }
 }
