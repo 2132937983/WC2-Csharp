@@ -309,7 +309,7 @@ public sealed class GUIBuyCard : GUIElement
                     // restore the default look first, then apply the tech, resource and cool down limits
                     GUI_tmp.notGrey = true;
                     GUI_tmp.technology = 0;
-                    GUI_tmp.coolDown = Country.cardRound[(int)card_tmp.id];
+                    GUI_tmp.coolDown = Country.GetCardRound((int)card_tmp.id);
                     if (card_tmp.tech > Country.tech)
                     {
                         // technology renders the required tech icon, it does not only grey the card

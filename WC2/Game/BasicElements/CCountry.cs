@@ -37,11 +37,32 @@ public sealed partial class CCountry
     public int[] warMedal = new int[6];
     public bool borrowedLoan;
     public CPlayer player;
-    // SaveCountryInfo already reserves 128 card slots; flat card IDs use that compatibility range.
-    public int[] cardRound = new int[128];
-    public int[] cardTimes = new int[128];
+    public Dictionary<int, int> cardRound = new();
+    public Dictionary<int, int> cardTimes = new();
     /// <summary>Kill statistics of custom unit types, so dynamic ids never index the fixed array.</summary>
     public Dictionary<int, int> destroyCountByArmyType = new();
+
+    public int GetCardRound(int cardId) => cardRound.GetValueOrDefault(cardId);
+    public int GetCardTimes(int cardId) => cardTimes.GetValueOrDefault(cardId);
+
+    public void SetCardRound(int cardId, int value)
+    {
+        if (value > 0) cardRound[cardId] = value;
+        else cardRound.Remove(cardId);
+    }
+
+    public void SetCardTimes(int cardId, int value)
+    {
+        if (value > 0) cardTimes[cardId] = value;
+        else cardTimes.Remove(cardId);
+    }
+
+    public int IncrementCardTimes(int cardId)
+    {
+        int value = GetCardTimes(cardId) + 1;
+        cardTimes[cardId] = value;
+        return value;
+    }
 
     /// <summary>The r,g,b,a bytes packed as the engine color 0xAABBGGRR (the original read *(int*)&amp;r).</summary>
     public uint ColorRGBA => (uint)r | ((uint)g << 8) | ((uint)b << 16) | ((uint)a << 24);
@@ -308,8 +329,8 @@ public sealed partial class CCountry
         actionDelayTime = 0;
         player = null;
         for (int i = 0; i < warMedal.Length; i++) warMedal[i] = 0;
-        for (int i = 0; i < cardRound.Length; i++) cardRound[i] = 0;
-        for (int i = 0; i < cardTimes.Length; i++) cardTimes[i] = 0;
+        cardRound.Clear();
+        cardTimes.Clear();
         InitCountryCardRound();
     }
 
@@ -321,8 +342,7 @@ public sealed partial class CCountry
             foreach (CARD_ID cardId in i)
             {
                 CardDef card = CObjectDef.Instance().GetCardDef(cardId);
-                if (card != null) cardRound[(int)cardId] = card.round;
-                else cardRound[(int)cardId] = 0;
+                SetCardRound((int)cardId, card?.round ?? 0);
             }
         }
     }
@@ -781,10 +801,8 @@ public sealed partial class CCountry
         // commander cool-down
         if (commanderTurn > 0) commanderTurn -= 1;
         // card cool-downs
-        for (int i = 0; i < cardRound.Length; i++)
-        {
-            if (cardRound[i] > 0) cardRound[i] -= 1;
-        }
+        foreach (int cardId in cardRound.Keys.ToArray())
+            SetCardRound(cardId, cardRound[cardId] - 1);
 
         // card usage counters; this feature still needs UI work, better not use it yet
         foreach (CardDef card in CObjectDef.Instance().GetCardDefs(this))
@@ -793,9 +811,9 @@ public sealed partial class CCountry
 
             // round 0 refills the uses every turn, a positive round does not;
             // round 1 and 0 behave slightly differently
-            if (cardTimes[cardId] >= card.maxTimes && card.round > 0)
+            if (GetCardTimes(cardId) >= card.maxTimes && card.round > 0)
             {
-                cardTimes[cardId] = 0;
+                SetCardTimes(cardId, 0);
             }
         }
 
@@ -816,8 +834,8 @@ public sealed partial class CCountry
         saveInfo.tech = tech;
         saveInfo.techTurn = techTurn;
         saveInfo.ai = ai;
-        Array.Copy(cardRound, saveInfo.cardRound, Math.Min(cardRound.Length, saveInfo.cardRound.Length));
-        Array.Copy(cardTimes, saveInfo.cardTimes, Math.Min(cardTimes.Length, saveInfo.cardTimes.Length));
+        saveInfo.cardRound = new Dictionary<int, int>(cardRound);
+        saveInfo.cardTimes = new Dictionary<int, int>(cardTimes);
         saveInfo.id = id;
         saveInfo.name = name;
         saveInfo.r = r;
@@ -844,8 +862,8 @@ public sealed partial class CCountry
         tech = saveCountryInfo.tech;
         techTurn = saveCountryInfo.techTurn;
         ai = saveCountryInfo.ai;
-        Array.Copy(saveCountryInfo.cardRound, cardRound, Math.Min(cardRound.Length, saveCountryInfo.cardRound.Length));
-        Array.Copy(saveCountryInfo.cardTimes, cardTimes, Math.Min(cardTimes.Length, saveCountryInfo.cardTimes.Length));
+        cardRound = new Dictionary<int, int>(saveCountryInfo.cardRound);
+        cardTimes = new Dictionary<int, int>(saveCountryInfo.cardTimes);
         id = saveCountryInfo.id ?? "";
         name = saveCountryInfo.name ?? "";
         r = saveCountryInfo.r;

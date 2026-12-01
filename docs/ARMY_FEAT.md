@@ -4,82 +4,60 @@
 
 ## `armydef.xml`结构层级介绍
 
-```PlainText
-  <armies>
-  ├── <army-types>
-  │   └── <type>
-  │       ├── name
-  │       ├── id
-  │       ├── image
-  │       └── country-independent
-  │
-  ├── <weapon-armor-rules>
-  │   ├── <weapon>
-  │   │   └── <armor>
-  │   │       ├── type
-  │   │       └── rate
-  │   └── <rule>                         [旧格式兼容]
-  │       ├── weapon
-  │       ├── armor
-  │       └── rate
-  │
-  └── <country>
-      ├── name
-      │
-      └── <army>
-          ├── type
-          ├── image
-          ├── country-independent
-          ├── unit-type
-          ├── strength
-          ├── movement
-          ├── minatk
-          ├── maxatk
-          ├── weapon-type
-          ├── armor-type
-          │
-          └── <combat>
-              ├── traits
-              ├── can-occupy
-              ├── ai-no-counter-bonus
-              │
-              ├── <attack>
-              │   ├── mode
-              │   ├── payload
-              │   ├── attack-cost
-              │   ├── engagement
-              │   │
-              │   ├── <range>
-              │   │   ├── shape
-              │   │   ├── min
-              │   │   ├── max
-              │   │   ├── radius
-              │   │   ├── max-inclusive
-              │   │   └── radius-source
-              │   │
-              │   ├── <engagement>
-              │   │   └── mode
-              │   │
-              │   └── <damage>
-              │       ├── target
-              │       ├── phase
-              │       └── rate
-              │
-              ├── <counter>
-              │   ├── inherit
-              │   ├── <range>
-              │   └── <damage>
-              │
-              ├── <damage>
-              │   ├── target
-              │   ├── phase
-              │   └── rate
-              │
-              └── <result>
-                  ├── construction-level-degrade
-                  ├── construction-level-chance
-                  └── movement-restore-on-kill
+当前的 `armydef.xml` 是一张全局扁平兵种表，不再按国家分别保存一套单位。同一国家可以直接使用任意兵种；场景、卡牌和空袭载荷均通过兵种的 `key`（也兼容数字 `id`）引用具体定义。
+
+兵种采用三级语义：`unit-type` 是一级大类，`army-type` 是二级兵种类别，`army key/id` 是最终的具体兵种。例如 `armor -> tank -> de-tank`。前两级用于批量匹配克制或卡牌条件，具体 `key/id` 用于只匹配某一个单位定义。
+
+```text
+<armies legacy-combat-defaults="false">
+├── <unit-types>                         一级分类表
+│   └── <type key="..."/>
+│
+├── <army-types>                         二级分类表
+│   └── <type key="..." unit-type="..."/>
+│
+├── <weapon-armor-rules>                 全局武器/护甲倍率表
+│   └── <weapon type="...">
+│       └── <armor type="..." rate="..."/>
+│
+└── <definitions>                        全局具体兵种表
+    └── <army>
+        ├── key                          唯一字符串标识，配置文件优先使用它
+        ├── id                           唯一非负整数标识
+        ├── unit-type                    必须引用一级分类
+        ├── army-type                    必须引用二级分类，且所属一级分类一致
+        ├── image                        图片资源名，不包含 .png
+        ├── navy                         是否按海军处理，可选
+        ├── strength / movement
+        ├── minatk / maxatk
+        ├── weapon-type / armor-type
+        │
+        └── <combat>
+            ├── traits / can-occupy / ai-no-counter-bonus
+            │
+            ├── <attack>
+            │   ├── mode / engagement / attack-cost
+            │   ├── payload              空袭使用的具体兵种 key/id
+            │   ├── <range>
+            │   ├── <damage>             主动造成伤害的倍率
+            │   └── <received-damage>    主动被攻击时承受伤害的倍率
+            │
+            ├── <counter>
+            │   ├── inherit
+            │   ├── <range>
+            │   ├── <damage>             反击造成伤害的倍率
+            │   └── <received-damage>    遭受反击时承受伤害的倍率
+            │
+            ├── <damage>                 用 phase 指定 attack/counter
+            ├── <received-damage>        用 phase 指定 attack/counter
+            │
+            └── <result>
+                ├── construction-level-degrade
+                ├── construction-level-chance
+                └── movement-restore-on-kill
 ```
+
+`damage` 和 `received-damage` 都可按三级分类匹配：分别使用 `target-unit-type`、`target-army-type`、`target-army-id`，或对应的 `source-unit-type`、`source-army-type`、`source-army-id`。多个层级同时命中时，具体兵种优先于二级分类，二级分类优先于一级分类。
 
 ## 原版fallback特性开关
 
@@ -95,50 +73,87 @@
 
 ## 定义兵种id
 
-靠上的一片区域是这样写的：
+靠上的两片区域是这样写的：
 
 ```xml
+<unit-types>
+    <type key="infantry" />
+    <type key="armor" />
+    <type key="artillery" />
+    <type key="navy" />
+    <type key="transport" />
+    <type key="air" />
+</unit-types>
 
 <army-types>
-    <!-- 陆军：对应 soldier_*.png、panzer_*.png 等图集条目。 -->
-    <type name="infantry" id="0" image="soldier"/>
-    <type name="panzer" id="1" image="panzer"/>
-    <type name="artillery" id="2" image="cannon"/>
-    <type name="rocket" id="3" image="rocketlauncher"/>
-    <type name="tank" id="4" image="tank"/>
-    <type name="heavytank" id="5" image="heavytank"/>
-    <!-- 海军：对应 destroyer_others.png 等图集条目。 -->
-    <type name="destroyer" id="6" image="destroyer"/>
-    <type name="cruiser" id="7" image="cruiser"/>
-    <type name="battleship" id="8" image="battleship"/>
-    <type name="aircraftcarrier" id="9" image="aircraftcarrier"/>
-    <!-- 特殊单位的图片名称沿用原版 CBomber/CGameRes 资源。 -->
-    <type name="carrier" id="10" image="transportship" country-independent="true"/>
-    <type name="airstrike" id="11" image="fighter" country-independent="true"/>
-    <type name="bomber" id="12" image="bomber" country-independent="true"/>
-    <type name="airborne" id="13" image="bomber" country-independent="true"/>
-    <type name="nuclearbomb" id="14" image="bomber" country-independent="true"/>
-    <type name="eliteinfantry" id="15" image="eliteinfantry"/>
-    <type name="realbomber" id="16" image="realbomber"/>
+    <type key="infantry" unit-type="infantry" />
+    <type key="panzer" unit-type="armor" />
+    <type key="tank" unit-type="armor" />
+    <type key="heavytank" unit-type="armor" />
+    <type key="destroyer" unit-type="navy" />
+    <type key="airstrike" unit-type="air" />
 </army-types>
-
 ```
 
-这里承担起了添加新兵种的责任，其中id0-14是原版自有，下面两个是我作为范例添加的。
+这里并没有真正添加一个可以上场的兵种，而是定义兵种的两级分类。比如说`armor`是装甲单位这个大类，而`panzer`、`tank`和`heavytank`是这个大类下面的具体兵种类别。
 
-想要添加新兵种只需要复制一行然后修改各类属性，image里面填写的内容会被补全png之后查找。
+这两级分类主要用于卡牌条件和兵种克制。比如一条克制可以对整个`armor`生效，也可以只对`tank`生效，而不影响同为装甲单位的装甲车和重坦。`army-type`引用的`unit-type`必须已经在上面的`unit-types`里声明。
 
-这里可以注意到一个特殊属性`country-independent`。如果我们不设定，那么代码会优先查找`<image>_<country>.png`，然后fallback到`image_others.png`，最后是`image.png`。但是假如我们设置此值为true，则渲染时会直接查找`<image>.png`。另外，下文我们会介绍，在各个派系的army中我们也提供了设置image的方法，这样我们就不用为了给匈牙利加德国坦克而添加一个图片资源`tank_hu.png`——直接设置复用`tank_de.png`即可。
+真正添加兵种是在下面的`definitions`区域：
 
-因此，实际上目前添加新兵种只需：
-1. 添加一行新的，修改id
-2. 在others中定义好一个通用属性（想给不同国家加不同的兵种特性就需要额外指定了）。
-3. 可选：在army_hd（包含图片文件和xml）中添加新的兵模图片
-4. 将armydef\.xml中的`image`设为想要设置的图片名称。
+```xml
+<definitions>
+    <army key="tank" id="4"
+           unit-type="armor" army-type="tank"
+           image="tank_others"
+           strength="110" movement="2" minatk="2" maxatk="9">
+        <combat traits="cross-entrenchment">
+            <result movement-restore-on-kill="1" />
+            <attack mode="0" engagement="0">
+                <range shape="graph" min="0" max="100" />
+            </attack>
+        </combat>
+    </army>
 
-完成以上4步，就可以将一个新兵种加入游戏了。
+    <army key="de-tank" id="40"
+           unit-type="armor" army-type="tank"
+           image="tank_de"
+           strength="110" movement="2" minatk="2" maxatk="9">
+        <!-- combat配置略 -->
+    </army>
+</definitions>
+```
 
-未来我在考虑把兵种和国家解耦，这样就有可能让一个国家同时上场美国和法国的重坦和坦克（栋派尔装甲战.jpg）。但这会对现有的战役工程产生冲击性的改动，因此或许也不会急于实现。
+这里的`key`和`id`才是一个具体兵种的身份，两者都不能和其他兵种重复。配置场景、卡牌和空袭payload时建议写`key`，数字`id`主要留给运行时代码和旧数据使用。id不要求连续，但是修改一个已经投入使用的id仍然可能影响引用它的旧配置。
+
+三种常见的引用写法分别如下（注意，这里指向的都是最底下的unique的兵种身份）：
+
+```xml
+<!-- 战役或征服场景：直接在地块的army中填写兵种key -->
+<army type="de-tank" level="2" cards="3" />
+
+<!-- carddef.xml：招募一支德国坦克 -->
+<effect type="draft-army" unit="de-tank" />
+
+<!-- armydef.xml：让这个单位使用美国战斗机发起空袭 -->
+<attack mode="2" payload="am-airstrike" attack-cost="1">
+    <range shape="circle" min="0" radius-source="country" />
+</attack>
+```
+
+`unit-type`和`army-type`分别引用上面定义的一级、二级分类，而且二者必须互相对应。比如`army-type="tank"`已经被声明为属于`armor`，那么这里就不能再写成`unit-type="infantry"`。
+
+`image`现在直接指定兵种使用的图片名，代码会在后面补上`.png`。也就是说`image="tank_de"`读取的是`tank_de.png`。图片已经和国家解耦，所以想让匈牙利使用德国坦克时，不需要再准备一张`tank_hu.png`，直接让场景或卡牌引用`de-tank`即可。
+
+因此，实际上目前添加一个新兵种只需：
+
+1. 如果需要新的一级或二级分类，先在`unit-types`或`army-types`中添加；已有分类可以直接复用。
+2. 在`definitions`中复制一个属性接近的`army`，为它分配唯一的`key`和`id`。
+3. 修改数值、分类和`combat`配置。
+4. 可选：在army图集中添加新的兵模图片，并把`image`设为对应的资源名；也可以直接复用已有图片。
+5. 在场景或卡牌中引用这个新兵种的`key`。
+
+完成以上步骤，就可以把一个新兵种加入游戏了。一个国家可以同时使用任意数量、任意来源的兵种，兵种本身不再属于某个固定国家。
 
 
 ## 武器-护甲类型判定
@@ -163,7 +178,7 @@
 
 这里的案例直接摘自armydef.xml。
 
-由于武器和护甲的克制关系是**通用的**，所以必须在进入各个派系的兵种特性之前设置。
+由于武器和护甲的克制关系是**通用的**，所以放在所有具体兵种定义之前设置。
 
 没有涉及的特性对默认为1.0，也就是不增伤不减伤。
 
@@ -178,7 +193,11 @@
 多种武器类型的写法类似：
 
 ```xml
-<army type="artillery" unit-type="3" strength="50" movement="2" minatk="1" maxatk="9" weapon-type="1|2" armor-type="1">
+<army key="special-artillery" id="58"
+       unit-type="artillery" army-type="artillery"
+       image="cannon_others"
+       strength="50" movement="2" minatk="1" maxatk="9"
+       weapon-type="1|2" armor-type="1">
 ```
 
 其中分隔符可用`\t`、`|`、`,`和` `。
@@ -186,21 +205,25 @@
 
 ## 兵种特性设置
 
-现阶段的设置主要是和原版中id相关的特性，未来会考虑对一些机制上的能力做一些拓展——这还会涉及到一些ai的修正。因此不一定会做很多。
+现阶段已经把原版中和固定id相关的主要兵种特性移入了armydef。未来如果继续添加机制上的能力，可能还需要同步修改ai，因此不一定会做很多。
 
 后续还考虑吸收一些现有c版mod的兵种特性（比如c版复兴）——但这是另一个话题了。
 
-目前只支持一套兵种组，不同国家在其上做差分——未来考虑定义多个兵种，但每个国家可以分到不同数量的兵种。
+兵种目前已经和国家解耦。`am-infantry`和`de-infantry`就是两个互相独立的兵种，关卡或卡牌想用哪个就直接引用哪个，不需要先查这个国家属于哪一套兵种组。
 
-甚至为什么要有国别概念呢？我是说，am-infantry和de-infantry本来就是两种不同的兵种，不是吗？
-
-但这涉及到现有关卡xml的兼容性问题，因此可能需要排在靠后完成。
+`unit-type`和`army-type`也不是写死的枚举。修改者可以自由添加新的一级大类和二级类别，只需要先在`unit-types`和`army-types`中声明，并保证具体兵种的两级分类互相对应。不过，新增分类本身不会自动带来战斗规则；需要克制、卡牌条件或其他特殊效果时，仍然要在对应配置中显式使用它。
 
 ### 基础属性字段
 
-`type`: 填写兵种名称
+`key`: 具体兵种的字符串标识，必须唯一。场景、卡牌和payload建议使用这个值引用兵种。
 
-`unit-type`: \[可选字段\] 填写数字，这个是自定义的，0是保留字段，表示无类型，且不产生克制（不建议定义对于无类型的克制倍率）。
+`id`: 具体兵种的数字标识，必须是唯一的非负整数，不要求连续。
+
+`unit-type`: 一级兵种大类，填写`unit-types`中已经声明的字符串key。
+
+`army-type`: 二级兵种类别，填写`army-types`中已经声明的字符串key。该类别所属的`unit-type`必须和本兵种填写的一致。
+
+`image`: 兵模图片的资源名，不带`.png`。这里直接指定最终图片，不会再根据国家名称拼接资源名。
 
 `strength`: 血量
 
@@ -214,7 +237,7 @@
 
 `armor-type`: \[可选字段\] 护甲类型，一个部队只有一种护甲类型。
 
-`navy`: 主要影响海域中的运输船显示。
+`navy`: \[可选字段\] 显式指定这个兵种是否属于海军，写作`navy="true"`或`navy="false"`。这个属性会参与海陆军判定、运输船显示以及卡牌的海军条件，不再通过兵种id判断。
 
 ### combat属性配置
 
@@ -285,13 +308,43 @@
 
 ##### 空袭相关属性
 
-`payload`: 使用什么空袭模式（比如空袭、轰炸、原子弹），其中：
-    - `1`：空袭，也可写作airstrike或fighter
-    - `2`：轰炸，也可写作bomber
-    - `3`：核弹，也可写作nuclear
+`payload`: 指定实际负责这次空袭的兵种，填写`definitions`中某个具体兵种的`key`或`id`。这个兵种的`minatk/maxatk`用于计算空袭伤害，`image`用于选择动画中的飞机图片。也就是说，payload实际上是可以用我们自定义的任意兵种的：你可以给美国添加P40,P51，给冷战ru添加白天鹅，然后让航母/卡牌飞普通飞机或者你定义的飞机。
 
 `attack-cost`：这个属性未来会推广到普通攻击上，但目前只用于空袭，字面意思：空袭后花费多少行动力，可以设置数值和inf（清空）
-    - 未来还需要利用这个属性判定可攻击性，但这得到c#版本继续了
+
+这样一来，同为航母，也可以使用不同的飞机和伤害数据。例如普通航母使用通用战斗机：
+
+```xml
+<army key="aircraftcarrier" id="9"
+       unit-type="navy" army-type="aircraftcarrier"
+       image="aircraftcarrier_others" navy="true"
+       strength="280" movement="1" minatk="3" maxatk="8">
+    <combat traits="recv_fort_second_counter cross-entrenchment">
+        <attack mode="2" payload="airstrike" attack-cost="1">
+            <range shape="circle" min="0"
+                   radius-source="country" max-inclusive="false" />
+        </attack>
+    </combat>
+</army>
+```
+
+美国航母则引用`am-airstrike`：
+
+```xml
+<army key="am-aircraftcarrier" id="57"
+       unit-type="navy" army-type="aircraftcarrier"
+       image="aircraftcarrier_others" navy="true"
+       strength="280" movement="1" minatk="3" maxatk="8">
+    <combat traits="recv_fort_second_counter cross-entrenchment">
+        <attack mode="2" payload="am-airstrike" attack-cost="1">
+            <range shape="circle" min="0"
+                   radius-source="country" max-inclusive="false" />
+        </attack>
+    </combat>
+</army>
+```
+
+这里两个航母的基础攻击力可以完全相同，但空袭最终会分别读取`airstrike`和`am-airstrike`的数据及图片。
 
 ##### range射程和打击模式
 
@@ -384,17 +437,30 @@
 
 ##### damage
 
-主要和**类型克制有关**，目前只支持主动增伤。
+主要和单位主动造成的**类型克制**有关。目标可以按前面定义的三级分类来填写：
 
-示例：
+- `target-unit-type`: 匹配一级大类，例如所有装甲单位`armor`
+- `target-army-type`: 匹配二级类别，例如所有坦克`tank`
+- `target-army-id`: 匹配一个具体兵种，填写兵种`key`或数字`id`
+
+每条`damage`必须且只能填写其中一种目标。比如：
 
 ```xml
-    <damage target="2" rate="100%"/>
+<attack mode="0" engagement="0">
+    <!-- 对所有步兵类造成130%伤害 -->
+    <damage target-unit-type="infantry" rate="130%" />
+
+    <!-- 对所有坦克造成150%伤害 -->
+    <damage target-army-type="tank" rate="150%" />
+
+    <!-- 只对德国坦克造成200%伤害 -->
+    <damage target-army-id="de-tank" rate="200%" />
+</attack>
 ```
 
-其中`target`和`unit_type`相关
+如果一个目标同时命中多级规则，只使用最具体的那条：`army-id`优先于`army-type`，`army-type`优先于`unit-type`。例如上面的`de-tank`最终使用200%，不会再和150%或130%相乘。
 
-这个属性可以放在attack和counter词条下
+这个属性可以放在`attack`和`counter`词条下，分别表示主动攻击和反击造成的伤害倍率。
 
 rate支持多种写法：
 
@@ -406,6 +472,4 @@ rate="0%"
 rate="inf"
 ```
 
-当然damage也可以单放，需要加上phase字段表示是攻击还是反击增伤，但我建议还是归到attack或者counter目录下。
-
-目前还没做针对兵种类型的减伤，但是现在这个工作已经打算收尾了——未来到cpp版本再继续做。
+当然，`damage`也可以直接放在`combat`下面。这时需要加上`phase="attack"`或`phase="counter"`表示它作用于主动攻击还是反击，但我建议还是归到对应的`attack`或者`counter`目录下，方便阅读。

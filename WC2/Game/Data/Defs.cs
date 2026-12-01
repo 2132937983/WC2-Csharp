@@ -264,8 +264,8 @@ public sealed class SaveCountryInfo
     public bool commanderAlive;
     public bool borrowedLoan;
     public bool defeated;
-    public int[] cardRound = new int[128];
-    public int[] cardTimes = new int[128];
+    public Dictionary<int, int> cardRound = new();
+    public Dictionary<int, int> cardTimes = new();
 }
 
 /// <summary>AI search node.</summary>
@@ -391,9 +391,10 @@ public class CardDef : DeprecatedCardDef
             if (round_here > 0)
             {
                 if (type == AIR_FORCE_TYPE_CARD)
-                    country_in.cardRound[(int)id] = country_in.GetWarMedalLevel(AIR_FORCE_MEDAL) > 2 ? 0 : round_here;
+                    country_in.SetCardRound((int)id,
+                        country_in.GetWarMedalLevel(AIR_FORCE_MEDAL) > 2 ? 0 : round_here);
                 else
-                    country_in.cardRound[(int)id] = round_here;
+                    country_in.SetCardRound((int)id, round_here);
             }
         }
     }
@@ -403,7 +404,7 @@ public class CardDef : DeprecatedCardDef
     public bool CheckIfTimesFull(CCountry country_in)
     {
         if (maxTimes <= 0) return false;
-        return country_in.cardTimes[(int)id] >= GetCardMaxTimes();
+        return country_in.GetCardTimes((int)id) >= GetCardMaxTimes();
     }
 
     public int GetCardRoundIfTimesFull()
@@ -418,7 +419,7 @@ public class CardDef : DeprecatedCardDef
         SetCardRound(country_in);
     }
 
-    public void PlusTimesCount(CCountry country_in) => country_in.cardTimes[(int)id]++;
+    public void PlusTimesCount(CCountry country_in) => country_in.IncrementCardTimes((int)id);
 }
 
 public enum CardResourceType

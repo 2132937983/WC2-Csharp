@@ -799,8 +799,8 @@ public sealed partial class CObjectDef
         if (cardDef == null) return;
         if (string.IsNullOrWhiteSpace(cardDef.key))
             throw CardConfigError("global", cardDef, "card requires key");
-        if ((int)cardDef.id < 0 || (int)cardDef.id >= 128)
-            throw CardConfigError("global", cardDef, "card id must be between 0 and 127");
+        if ((int)cardDef.id < 0)
+            throw CardConfigError("global", cardDef, "card id must be non-negative");
         if (cardDefsByKey.ContainsKey(cardDef.key))
             throw CardConfigError("global", cardDef, $"duplicate card key '{cardDef.key}'");
         if (cardDefsById.ContainsKey((int)cardDef.id))

@@ -270,7 +270,61 @@ public static class DebugTools
         if (CardEffectExecutor.CanApply(NewTestContext(country, assault, plain, 0), out _))
             throw new InvalidOperationException("buff-army accepted a duplicate buff");
 
+        TestDynamicCardState();
         Console.WriteLine("card effects: XML parser and basic handlers ok");
+    }
+
+    private static void TestDynamicCardState()
+    {
+        const int testCardId = 1000;
+        var country = new CCountry { money = 1000, industry = 1000 };
+        var card = new CardDef
+        {
+            id = (CARD_ID)testCardId,
+            key = "test-dynamic-cooldown",
+            type = STRATEGY_TYPE_CARD,
+            price = 10,
+            round = 3,
+        };
+
+        country.postCardUsage(card, card.price, card.industry);
+        if (country.GetCardRound(testCardId) != 3)
+            throw new InvalidOperationException("dynamic card cooldown was not set");
+        country.TurnEnd();
+        if (country.GetCardRound(testCardId) != 2)
+            throw new InvalidOperationException("dynamic card cooldown did not decrement");
+        country.TurnEnd();
+        country.TurnEnd();
+        if (country.GetCardRound(testCardId) != 0 || country.cardRound.ContainsKey(testCardId))
+            throw new InvalidOperationException("expired dynamic card cooldown was not removed");
+
+        country.SetCardRound(testCardId, 7);
+        country.SetCardTimes(testCardId, 4);
+        var saved = new SaveCountryInfo();
+        country.SaveCountry(saved);
+        string tempPath = Path.Combine(Path.GetTempPath(), $"wc2-card-state-{Guid.NewGuid():N}.bin");
+        try
+        {
+            using (var file = new ecFile())
+            {
+                if (!file.Open(tempPath, "wb") || !SaveIO.WriteSaveCountryInfo(file, saved))
+                    throw new InvalidOperationException("dynamic card state save failed");
+            }
+
+            var loaded = new SaveCountryInfo();
+            using (var file = new ecFile())
+            {
+                if (!file.Open(tempPath, "rb") || !SaveIO.ReadSaveCountryInfo(file, loaded))
+                    throw new InvalidOperationException("dynamic card state load failed");
+            }
+            if (loaded.cardRound.GetValueOrDefault(testCardId) != 7 ||
+                loaded.cardTimes.GetValueOrDefault(testCardId) != 4)
+                throw new InvalidOperationException("dynamic card state did not survive save/load");
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
     }
 
     private static void RequireEffect<TEffect>(

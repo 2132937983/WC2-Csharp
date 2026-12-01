@@ -1,9 +1,9 @@
 namespace WC2;
 
 /// <summary>
-/// Binary layout of the save game structures (SaveHeader.h, SaveCountryInfo.h, SaveAreaInfo.h,
-/// SaveArmyInfo.h). Fields are written in the C++ declaration order, little endian, int/float = 4
-/// bytes, bool = 1 byte, char[n] = n bytes, with the natural 4 byte struct padding reproduced.
+/// Binary layout of the save game structures. Fixed fields keep the C++ declaration order and
+/// primitive representation; country card state uses counted id/value maps so flat card ids are
+/// not limited by the original fixed arrays.
 /// </summary>
 public static class SaveIO
 {
@@ -11,7 +11,6 @@ public static class SaveIO
     public const int SAVE_HEADER_SIZE = 196;
     /// <summary>Size of the original SaveHeader (without randSeed / isPause); read by GetSaveHeader. Do not change!</summary>
     public const int SAVE_HEADER_LEGACY_SIZE = 0xBC;
-    public const int SAVE_COUNTRY_INFO_SIZE = 1300;
     public const int SAVE_ARMY_INFO_SIZE = 44;
     public const int SAVE_AREA_INFO_SIZE = 200;
 
@@ -32,6 +31,34 @@ public static class SaveIO
             int v = f.ReadInt32();
             if (values != null && i < values.Length) values[i] = v;
         }
+    }
+
+    private static void WriteIntDictionary(ecFile f, Dictionary<int, int> values)
+    {
+        KeyValuePair<int, int>[] entries = values?
+            .Where(entry => entry.Key >= 0 && entry.Value != 0)
+            .OrderBy(entry => entry.Key).ToArray() ?? Array.Empty<KeyValuePair<int, int>>();
+        f.WriteInt32(entries.Length);
+        foreach ((int key, int value) in entries)
+        {
+            f.WriteInt32(key);
+            f.WriteInt32(value);
+        }
+    }
+
+    private static bool ReadIntDictionary(ecFile f, Dictionary<int, int> values)
+    {
+        int count = f.ReadInt32();
+        if (count < 0 || count > 1_000_000) return false;
+        values.Clear();
+        for (int i = 0; i < count; ++i)
+        {
+            int key = f.ReadInt32();
+            int value = f.ReadInt32();
+            if (key < 0) return false;
+            if (value != 0) values[key] = value;
+        }
+        return true;
     }
 
     private static bool ReadPadding(ecFile f, int count)
@@ -152,14 +179,13 @@ public static class SaveIO
         f.WriteBool(c.borrowedLoan);
         f.WriteBool(c.defeated);
         f.WritePadding(1);
-        WriteIntArray(f, c.cardRound, 128);
-        WriteIntArray(f, c.cardTimes, 128);
+        WriteIntDictionary(f, c.cardRound);
+        WriteIntDictionary(f, c.cardTimes);
         return true;
     }
 
     public static bool ReadSaveCountryInfo(ecFile f, SaveCountryInfo c)
     {
-        long start = f.GetCurPos();
         c.money = f.ReadInt32();
         c.industry = f.ReadInt32();
         c.tech = f.ReadInt32();
@@ -184,9 +210,8 @@ public static class SaveIO
         c.borrowedLoan = f.ReadBool();
         c.defeated = f.ReadBool();
         ReadPadding(f, 1);
-        ReadIntArray(f, c.cardRound, 128);
-        ReadIntArray(f, c.cardTimes, 128);
-        return f.GetCurPos() - start == SAVE_COUNTRY_INFO_SIZE;
+        if (!ReadIntDictionary(f, c.cardRound)) return false;
+        return ReadIntDictionary(f, c.cardTimes);
     }
 
     // ---- SaveArmyInfo --------------------------------------------------------------------

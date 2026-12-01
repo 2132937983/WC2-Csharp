@@ -1,645 +1,548 @@
-# 卡牌配置与效果系统设计（`carddef.xml`）
+# 卡牌配置文档（carddef.xml使用说明）
 
-> 状态：设计提案，尚未实现。本文先固定第一阶段的结构和语义；存在争议的部分集中列在“待确认事项”中。
+这份文档面向想要修改或添加卡牌的人。原来的设计过程和迁移记录保存在`CARD_FEAT_INITIAL_DESIGN.md`，这里原则上只介绍当前版本实际支持的写法。
 
-## 1. 目标
+## `carddef.xml`结构层级介绍
 
-当前 `carddef.xml` 已经配置卡牌名称、数字 ID、分类、价格、工业、冷却、科技要求、关联兵种、图片和介绍文本，也支持国家专属覆盖。但以下内容仍然依赖 `CARD_ID` 的硬编码分支：
+当前的`carddef.xml`分成三片区域：全局卡牌定义、CardTab变体，以及国家到CardTab变体的映射。
 
-- 目标是否合法（目前由代码中的卡牌分支隐式判断）；
-- 造兵所需的城市、工业、港口等规则；
-- 卡牌实际效果；
-- 动画、特效和音效；
-- 少数特殊价格、冷却及使用限制。
-
-第一阶段的目标是建立一套可扩展的声明式框架：
-
-1. 扩展 `carddef.xml`，允许配置逻辑效果和表现；
-2. 在加载阶段把 XML 解析为强类型定义，并完成错误检查；
-3. 定义带 `CanApply()` 的效果处理器及执行上下文接口；
-4. 用注册表把稳定的 XML 类型名绑定到 C# 处理器；
-5. 先接入建筑和工事卡；
-6. 为复杂卡牌建立接口和带说明的占位处理器，具体规则随后实现。
-
-本阶段不追求一次移除所有 `CARD_ID`。旧数字 ID 暂时保留，用于存档、现有数组、GUI 顺序及旧代码兼容。
-
-## 2. 核心原则
-
-### 2.1 XML 保存声明，不保存 C# 方法名
-
-推荐（`operation` 可省略，默认就是 `adjust`）：
-
-```xml
-<effect type="area-structure"
-        slot="construction"
-        structure="city"
-        operation="adjust"
-        amount="+1" />
-```
-
-不推荐：
-
-```xml
-<effect function="CCountry.BuildCity" />
-```
-
-XML 直接引用类名或方法名会产生以下问题：
-
-- XML 与代码重构绑定；
-- 参数类型无法在加载时可靠校验；
-- 需要反射，错误通常延迟到使用卡牌时才暴露；
-- 对 Android 裁剪、AOT 和方法重命名不友好；
-- 配置文件获得了不必要的任意代码调用能力。
-
-### 2.2 只解析一次
-
-执行流程应为：
-
-```PlainText
-carddef.xml
-    ↓ 游戏加载时解析
-CardDef / CardEffectDef
-    ↓ 加载时校验并通过 type 找到处理器
-ICardEffectHandler
-    ↓ 使用卡牌时直接执行
-结果、表现和公共结算
-```
-
-禁止在每次使用卡牌时重新读取 XML 或反复解析 `amount="+inf"` 等字符串。加载后只保留枚举、整数、布尔值和已解析的定义对象。
-
-处理器可以由注册表在加载时解析，也可以在执行时通过已规范化的 `type` 查表。第一阶段优先在定义中保存稳定的处理器键，不把委托序列化进存档。
-
-### 2.3 逻辑与表现分离
-
-一张卡分为两部分：
-
-```PlainText
-effects       对游戏状态的实际修改
-presentation  动画、特效、音效和延迟执行时机
-```
-
-目标是否合法由对应效果处理器的 `CanApply()` 隐式判断，不在第一阶段为建筑和工事建立通用 condition 配置。UI、AI 和真正执行前共享同一个 `CanApply()`，避免三套规则不一致。
-
-普通卡可以立即执行效果后播放音效。空袭、轰炸、核弹和空降属于异步表现：应先启动 `CBomber`，在命中时执行效果，飞机离场后结束行动。
-
-表现层不得自行决定价格、目标合法性或逻辑伤害。
-
-### 2.4 配置使用稳定 key
-
-新配置应逐步使用字符串 key：
-
-```xml
-<card key="elite-infantry"
-      legacy-id="28"
-      related-unit="elite-infantry" />
-```
-
-- `key`：卡牌的稳定标识；
-- `legacy-id`：兼容当前 `CARD_ID`、存档和 UI；
-- `related-unit`：引用兵种注册表的字符串 key，不依赖动态单位 ID。
-
-第一阶段可以继续读取旧 `id` 和 `relatedArmyId`，但解析后应尽量转换为稳定 key 或已解析的兵种定义引用。
-
-## 3. 建议的 XML 层级
-
-```PlainText
+```text
 <cards>
-└── <country call="others">
-    └── <card>
-        ├── 现有基础属性
-        ├── <effects>
-        │   └── <effect ... />
-        └── <presentation ... />
+├── <definitions>                        全局卡牌定义
+│   └── <card>
+│       ├── key / name / legacy-id / type
+│       ├── price / industry / round / tech
+│       ├── image / intro
+│       ├── ai-weight / ai-role
+│       ├── price-scaling / cooldown-mode
+│       ├── <costs>                      可增长的资源开销
+│       │   └── <resource>
+│       ├── <effects>                    卡牌实际效果
+│       │   └── <effect>
+│       │       └── <conditions>         该效果的合法目标条件
+│       └── <presentation>               展示效果，目前主要是音效
+│
+├── <cardtabs>                           可复用的卡牌界面变体
+│   └── <variant id="...">
+│       └── <cardtabs>
+│           └── <cardtab tab="...">
+│               └── <card key="..."/>
+│
+└── <countries>                         国家使用哪个CardTab变体
+    └── <country name="..." cardtab="..."/>
 ```
 
-完整示例：
+卡牌定义和卡牌界面是分开的。把卡牌加入`definitions`只代表它可以被游戏读取；想让玩家在购买界面看到它，还需要把它的`key`放进某个CardTab变体。
+
+举个例子，我们可以定义一张英国的丘吉尔坦克，但是这个数据如果不加入英国/英联邦系的cardTab，则这张卡牌就不会被启用。
+
+这种多cardTab变体的作用是什么呢，就是让一个国家可以拥有更多/更少的卡（以前这种做不了，当然其实我们上一版国别化已经支持了——可以把一个国家的某张卡造价改成9999/9999，但我们现在可以直接展示更多或者更少的卡了，这不是很酷吗.jpg）
+
+目前这些cardTab还只是静态的，并且也不支持科技以外的解锁方式，但是这部分可能要留待未来——我们要先完成地图和界面的轻度编辑支持，然后来写科技树/事件链的时候回过头来支持动态card，甚至更广阔的，动态兵种特性。
+
+## 定义一张卡牌
+
+一个最小的造兵卡可以写成：
 
 ```xml
-<card key="city"
-      legacy-id="14"
-      name="City"
-      type="development"
-      price="60"
-      industry="0"
-      cooldown="0"
-      tech="1"
-      image="card_city.png"
-      intro="City Intro">
+<card key="de-tank" name="Tank" legacy-id="44"
+      type="army" price="220" industry="80"
+      round="0" tech="3"
+      image="card_tank.png" intro="Tank Intro">
     <effects>
-        <effect type="area-structure"
-                slot="construction"
-                structure="city"
-                operation="adjust"
-                amount="+1"
-                initial-level="area-default" />
+        <effect type="draft-army" unit="de-tank">
+            <conditions>
+                <target-area>
+                    <condition property="industry-level"
+                               operator="greater-than" value="1" />
+                </target-area>
+            </conditions>
+        </effect>
     </effects>
-    <presentation sound="build" />
 </card>
 ```
 
-为了平滑迁移，加载器应同时兼容现有属性名：
+### 卡牌基础字段
 
-```text
-id             → legacy-id
-round          → cooldown
-relatedArmyId  → related-unit 的旧数字形式
+`key`: 卡牌的全局唯一字符串标识。CardTab以及代码中的卡牌查找优先使用它。
+
+`name`: 显示名称在字符串表中的key。
+
+`legacy-id`: 卡牌的数字id，主要供仍然使用数字动作参数，以及冷却等运行时状态使用。值必须是非负整数，并且不能和其他卡牌重复。运行时状态按id动态存储，不再限制卡牌数量。
+
+`type`: 卡牌大类，目前支持`army`、`navy`、`airforce`、`development`和`strategy`。这个字段会影响部分效果是否合法；它不负责决定卡牌显示在哪个购买标签中。
+
+`price`、`industry`: 固定的金钱和工业开销。需要动态开销时使用下文的`costs`。
+
+`round`: 使用后的普通冷却回合数。
+
+`maxTimes`: 保留字段。目前只有部分旧逻辑，不建议在正式配置中使用；以后会在明确每回合次数、整局次数或充能恢复等语义后重新设计。现在不要用这个配置！！！！
+
+`tech`: 购买所需的科技等级。
+
+`image`: 卡牌图片资源名，包含扩展名。
+
+`intro`: 卡牌说明在字符串表（stringtable_cn.xml等）中的key。
+
+`ai-weight`: AI在同一用途的候选卡中挑选具体卡牌时使用的排序权重，数值越大越优先。未填写时为0；价格不会额外改变这个排序，造兵逻辑自身对单位价值的计算除外。
+
+`ai-role`: 强制指定AI如何分类这张卡。目前支持`air-strike`、`fortification`、`unit-buff`、`construction`、`draft-land`和`draft-navy`。不填写时，AI会根据效果类型自动分类；无法识别的卡不会被现有AI主动购买。这个属性可以针对混合效果进行配置
+
+`price-scaling="commander-level"`和`cooldown-mode="commander"`: 指挥官卡专用。带`commander`增益效果的卡牌必须同时设置这两个字段，其他卡牌不能设置。未来考虑引入将军和指挥部系统，所以指挥官卡这个可能只是现在过渡。
+
+## 卡牌开销
+
+一般卡牌直接使用`price`和`industry`。如果开销会随科技等级增长，则改用`costs`：
+
+```xml
+<card key="research" name="Research" legacy-id="21"
+      type="strategy" round="0" tech="1"
+      image="card_research.png" intro="Research Intro">
+    <costs>
+        <resource type="money" base="120" growth="120" />
+        <resource type="industry" base="60" growth="60" />
+    </costs>
+    <effects>
+        <effect type="research" turns="3" max-level="5" />
+    </effects>
+</card>
 ```
 
-是否立刻重命名原 XML 属性属于迁移策略，不影响运行时模型。
+目前资源类型只支持`money`和`industry`。实际开销为`base + growth * (当前科技等级 - 1)`。同一种资源不能重复定义。
 
-## 4. 运行时数据模型
+`base`和`growth`都使用有符号整数，因此也可以配置负开销或随科技等级下降的开销。结算结果会限制在32位整数范围内。负开销会在用卡结算时增加对应资源，不过当前AI主要按卡牌效果和`ai-weight`选择卡牌，并不会专门评价一张卡带来的资源收益。（兼容原版ai，未来考虑添加更多ai变体和configurable AI）
 
-建议的数据关系：
+只要卡牌存在`costs`，其中出现的资源就以这里的计算结果为准；没有出现在`costs`中的资源仍然读取卡牌顶层的`price`或`industry`。
 
-```csharp
-public sealed class CardDef
-{
-    public string key;
-    public CARD_ID id; // legacy
-    public List<CardEffectDef> effects;
-    public CardPresentationDef presentation;
-}
+未来考虑支持其他资源增长方式。
+
+## 卡牌冷却
+
+普通卡牌使用后把`round`写入卡牌冷却。每回合递减后，归零时才能再次购买。
+
+研发卡不使用普通卡牌冷却，而是由`techTurn`记录研发进度。指挥官卡也不使用`round`，其冷却由指挥官死亡后的`commanderTurn`驱动。
+
+未来考虑支持更多种冷却机制，但这是未来的事情了。
+
+## 卡牌效果
+
+一张卡可以在`effects`中放置多个效果。使用前会依次检查所有效果及其条件；任意一个效果不合法，整张卡都不能使用。执行时按XML顺序应用效果。
+
+这里需要注意：预检查可以避免正常情况下只执行一半，但执行阶段本身没有事务回滚。如果前一个效果改变了后一个效果依赖的状态，导致后一个效果在执行时失败，已经生效的前置效果不会撤销。因此多效果卡应尽量避免让同一张卡中的效果互相破坏合法条件。
+
+另外，卡牌条件会在介绍完所有执行效果后再介绍，目前的卡牌条件支持简单的布尔逻辑语义。
+
+目前支持以下效果：
+
+- `draft-army`: 普通造兵（对应原版的陆军、海军两栏）
+- `area-structure`: 建造或调整建筑、工事（原版即城市、工业、机场和战壕等工事）
+- `buff-army`: 添加单位增益、回血或调整等级（对应原版的补给线、王牌部队、攻防运输船、指挥官）
+- `research`: 研发
+- `strategic-strike`: 空袭、轰炸或核打击
+- `airborne-deploy`: 空降或特殊招募
+
+### 普通造兵 `draft-army`
+
+```xml
+<effect type="draft-army" unit="de-tank">
+    <conditions>
+        <target-area>
+            <any>
+                <condition property="city-level" operator="greater-than" value="3" />
+                <condition property="industry-level" operator="greater-than" value="0" />
+            </any>
+        </target-area>
+    </conditions>
+</effect>
 ```
 
-基础定义只保存加载后的声明：
+`unit`引用`armydef.xml`中具体兵种的`key`或数字`id`。`draft-army`只能用于`army`或`navy`卡，并且这类卡只能包含一个`draft-army`效果。也就是说，当你指定了`unit`后，造兵卡就会制造这个单位。
 
-```csharp
-public abstract class CardEffectDef
-{
-    public string Type;
-}
-```
+造兵效果自带一些不能由条件取消的约束：只能在己方启用地块使用，地块必须还有叠兵容量；`army`卡只能招募非海军并且不能在海域使用；`navy`卡只能招募`navy="true"`的兵种，并且目标必须是仍有海军容量的海上港口。
 
-建筑/工事使用专门的强类型定义，不建议把所有属性长期留在 `Dictionary<string, string>` 中：
+目前造兵卡还不支持一次造多个单位，未来考虑支持。
 
-```csharp
-public sealed class AreaStructureEffectDef : CardEffectDef
-{
-    public AreaStructureSlot Slot;
-    public AreaStructureKind Structure;
-    public AreaStructureOperation Operation;
-    public int LevelDelta;
-    public bool ToMaximum;
-    public ConstructionInitialLevel InitialLevel;
-}
-```
+### 建筑和工事 `area-structure`
 
-未知扩展属性可以在解析阶段保留原始 XML 节点或属性表用于报错，但正式执行应使用强类型字段。
-
-## 5. 接口
-
-### 5.1 执行上下文
-
-```csharp
-public sealed class CardEffectContext
-{
-    public CCountry SourceCountry;
-    public CardDef Card;
-    public CArea TargetArea;
-    public CArmy TargetArmy;
-    public int TargetAreaId;
-    public int TargetArmyIndex;
-}
-```
-
-后续可以增加：
-
-- 当前 `CountryAction`；
-- 是否由 AI 使用；
-- 随机数源；
-- 表现调度器；
-- 日志和失败原因收集器。
-
-### 5.2 效果接口
-
-```csharp
-public interface ICardEffectHandler
-{
-    bool CanApply(
-        CardEffectContext context,
-        CardEffectDef effect,
-        out string errorCode);
-
-    CardEffectResult Apply(
-        CardEffectContext context,
-        CardEffectDef effect);
-}
-```
-
-`CanApply()` 同时服务于：
-
-1. UI 标记可选目标；
-2. AI 搜索合法目标；
-3. 玩家点击后的即时验证；
-4. 真正应用效果前的最终验证。
-
-最终验证不能省略，因为目标状态可能在行动排队后发生变化，AI、存档动作或未来网络动作也可能绕过 UI。`CanApply()` 只能读取状态，不得产生副作用。
-
-返回值不应只有 `bool`：
-
-```csharp
-public readonly struct CardEffectResult
-{
-    public bool Success { get; init; }
-    public string ErrorCode { get; init; }
-}
-```
-
-第一阶段建议的错误码：
-
-```text
-unknown-effect
-invalid-attribute
-missing-target-area
-target-wrong-owner
-target-wrong-terrain
-construction-type-mismatch
-construction-max-level
-construction-min-level
-installation-already-exists
-no-installation-to-destroy
-effect-not-implemented
-```
-
-### 5.4 注册表
-
-```csharp
-registry.RegisterEffect("area-structure", new AreaStructureEffectHandler());
-registry.RegisterEffect("airstrike", new AirstrikeCardEffectHandler());
-```
-
-注册表需要拒绝：
-
-- 重复注册；
-- 空 key；
-- XML 引用了不存在的效果处理器；
-- 处理器与解析出的定义类型不匹配。
-
-## 6. 建筑与工事统一模型
-
-建筑与工事共用一个 `area-structure` 效果处理器，但必须保留两个槽位：
-
-```text
-construction  城市、工业、机场；有等级
-installation  要塞、战壕、防空炮、雷达；无等级
-```
-
-同一区域可以同时存在一个建筑和一个工事，但同一槽位只能有一种结构。
-
-建议枚举：
-
-```text
-AreaStructureSlot:
-  construction
-  installation
-
-AreaStructureOperation:
-  set
-  adjust
-  clear
-```
-
-建筑和工事是有隐藏逻辑的（除非未来要更改）：即一个地块上只能有一种建筑或工事，因此属于“软柿子”。
-
-### 6.1 建筑操作
-
-#### 增加一级
+建设城市、工业或机场：
 
 ```xml
 <effect type="area-structure"
-        slot="construction"
-        structure="city"
-        operation="adjust"
-        amount="+1" />
+        slot="construction" structure="city"
+        operation="adjust" amount="+1"
+        initial-level="area-default" />
 ```
 
-#### 增加多级
+设置地块工事：
 
 ```xml
 <effect type="area-structure"
-        slot="construction"
-        structure="industry"
-        operation="adjust"
-        amount="+2" />
-```
-
-#### 降低一级
-
-```xml
-<effect type="area-structure"
-        slot="construction"
-        structure="airport"
-        operation="adjust"
-        amount="-1" />
-```
-
-#### 直接升满
-
-```xml
-<effect type="area-structure"
-        slot="construction"
-        structure="city"
-        operation="adjust"
-        amount="+inf" />
-```
-
-#### 摧毁建筑
-
-建设槽清除使用 `amount="-inf"`；`operation` 可省略：
-
-```xml
-<effect type="area-structure"
-        slot="construction"
-        structure="city"
-        amount="-inf" />
-```
-
-建设槽不支持 `operation="clear"`；`clear` 仅用于无等级的 installation 槽。
-
-加载器应把 `-inf` 规范化为 `clear`，运行时不保存“无穷大整数”。`+inf` 解析为 `ToMaximum = true`。
-
-有限等级调整应钳制在合法范围内。降到零时是否自动删除建筑，第一阶段建议为“是”。
-
-### 6.2 空地初始等级
-
-原版 `CArea.Construct()` 在空地上建造时会根据区域类型决定部分建筑的初始等级，例如首都、大城市和普通城市。为保留原版行为，建议：
-
-```xml
-initial-level="area-default"
-```
-
-预留值：
-
-```text
-area-default  沿用原版区域类型规则
-one           统一从 1 级开始
-explicit      使用 initial-level-value
-```
-
-第一阶段只要求实现 `area-default`，其他值可以完成解析和校验后返回 `effect-not-implemented`，或暂不接受。
-
-### 6.3 建筑类型冲突
-
-第一阶段默认语义：
-
-```text
-空地         → 可以创建指定建筑
-相同建筑     → 可以调整等级
-不同建筑     → CanApply() 返回 false，不隐式替换
-```
-
-未来若需要替换建筑，可新增明确的 `operation="replace"`，不建议用 `set` 隐式完成替换。
-
-### 6.4 工事操作
-
-添加工事：
-
-```xml
-<effect type="area-structure"
-        slot="installation"
-        structure="fort"
+        slot="installation" structure="fort"
         operation="set" />
 ```
 
-摧毁工事：
+`construction`目前支持`city`、`industry`和`airport`。`operation="adjust"`时，`amount`支持以下写法：
+
+- 正整数：增加指定等级，超过上限时停在上限
+- 负整数：降低指定等级，降到0时拆除建筑
+- `+inf`：直接升到该建筑的最高等级
+- `-inf`：直接拆除当前建筑
+
+例如：
 
 ```xml
+<!-- 城市增加两级；空地先按地图默认方式建造，再继续增加剩余等级 -->
 <effect type="area-structure"
-        slot="installation"
-        operation="clear" />
+        slot="construction" structure="city"
+        operation="adjust" amount="+2"
+        initial-level="area-default" />
+
+<!-- 拆除目标地块当前的建筑，不要求预先写建筑类型 -->
+<effect type="area-structure"
+        slot="construction" operation="clear" />
 ```
 
-第一阶段工事没有等级，因此不允许：
+一个地块不能用这种效果直接把已有建筑替换成另一种类型。目标必须是我方启用的陆地地块；已有建筑类型不同、已经满级或无法继续降低时，该目标不合法。
 
-- `operation="adjust"`；
-- `amount`；
-- `+inf` 或 `-inf`（摧毁统一写 `clear`）。
+`installation`目前支持`fort`、`entrenchment`、`antiaircraft`和`radar`。工事槽同一时间只能放一种工事：
 
-处理器的隐式验证规则：
+```xml
+<!-- 只有当前没有工事时才能设置 -->
+<effect type="area-structure"
+        slot="installation" structure="radar"
+        operation="set" />
 
-```text
-set    目标必须没有工事
-clear  目标必须已有工事
+<!-- 清除当前工事，不填写structure -->
+<effect type="area-structure"
+        slot="installation" operation="clear" />
 ```
 
-工事替换留到后续，不在第一阶段隐式支持。
+`initial-level`目前只支持`area-default`。它表示在空地上新建建筑时沿用地块原本的建造逻辑，而不是直接指定一个任意初始等级。
 
-## 7. 建筑/工事的隐式目标规则
+目前城市和工厂、机场还是互斥的，工事之间也是互斥的，未来考虑添加更多的地块内政支持？
 
-第一阶段不把建筑和工事的目标规则写入 XML。`AreaStructureEffectHandler.CanApply()` 根据效果定义和目标当前状态统一判断。
+### 单位效果 `buff-army`
 
-建筑正向调整：
+添加固定增益：
 
-```text
-目标属于使用者
-目标是陆地
-目标没有建筑，或已有相同类型建筑
-当前等级未达到上限
+```xml
+<effect type="buff-army" operation="add-buff"
+        buff="assault" target="selected">
+    <conditions>
+        <target-army>
+            <condition property="buff" operator="lacks" value="assault" />
+        </target-army>
+    </conditions>
+</effect>
 ```
 
-建筑负向调整或摧毁：
+目前`buff`支持`carrier`、`assault`、`defence`和`commander`。
 
-```text
-目标属于允许操作的一方（第一阶段为使用者）
-目标存在指定类型建筑
-当前等级大于零
+`add-buff`不会自动禁止重复添加。原版卡牌使用`property="buff" operator="lacks"`作为条件来避免重复；如果以后希望重复使用同一增益来触发其他效果，可以有意省略这条条件。
+
+回血：
+
+```xml
+<!-- 回复地块中所有合法单位100%最大生命值 -->
+<effect type="buff-army" operation="health"
+        target="all" amount="+100%" />
 ```
 
-添加工事：
+`amount`可以写定值或百分比，也允许负数。非百分比范围为-16384到16383，不能为0。
 
-```text
-目标属于使用者
-目标是陆地
-目标当前没有工事
+百分比以每个目标单位自己的最大生命值计算。正数不会超过最大生命值；负数会按伤害处理，并且可以杀死和移除单位。`target="all"`时，只要地块中至少存在一个可治疗或可伤害的单位，效果就可以使用，随后会对地块内全部单位逐个结算。
+
+升级或降级：
+
+```xml
+<effect type="buff-army" operation="level"
+        target="front" levels="+1" />
 ```
 
-摧毁工事：
+`levels`支持`-127..-1`、`+1..+126`、`+inf`和`-inf`。
 
-```text
-目标属于允许操作的一方（第一阶段为使用者）
-目标当前存在工事
+升级不会超过单位最高等级，降级不会低于0级。降级后如果当前生命值超过新等级的最大生命值，会回调到新的上限。
+
+三种`target`分别为：
+
+- `selected`: 玩家在侧边栏中选中的单位
+- `front`: 地块顶部单位
+- `all`: 地块中的全部单位
+
+所有`buff-army`操作都自带相同的地块约束：目标必须是己方启用的地块，并且至少有一支单位。这些约束不需要在`conditions`中重复配置。
+
+`selected`只适合需要玩家在右侧叠兵栏中明确选择单位的卡牌。合法目标箭头绘制时还没有这个选择，因此箭头阶段会以地块顶部单位作为候选，真正用卡时再检查实际选中的单位。`front`始终作用于顶部单位；点击叠兵栏中的其他单位可能先改变单位置顶顺序。
+
+### 指挥官卡
+
+指挥官本质上仍然是一个`buff-army operation="add-buff"`效果，但必须同时设置专用价格和冷却模式：
+
+```xml
+<card key="commander" name="Commander" legacy-id="25"
+      type="strategy" price="10" industry="0" round="0"
+      price-scaling="commander-level"
+      cooldown-mode="commander"
+      tech="1" image="card_commander.png" intro="Commander Intro">
+    <effects>
+        <effect type="buff-army" operation="add-buff"
+                buff="commander" target="front">
+            <conditions>
+                <all>
+                    <target-army>
+                        <condition property="buff" operator="lacks"
+                                   value="commander" />
+                    </target-army>
+                    <source-country>
+                        <condition property="buff-count" buff="commander"
+                                   operator="less-than" value="1" />
+                    </source-country>
+                </all>
+            </conditions>
+        </effect>
+    </effects>
+</card>
 ```
 
-同一张建筑卡负责从无建筑到创建、以及之后的连续升级，不为“一升二”“二升三”拆分不同卡牌。AI 只需调用同一个 `CanApply()` 判断目标是否合法；第一阶段不为每个建筑等级建立独立卡牌或独立 AI 分支。
+`price-scaling="commander-level"`会在基础金钱价格上增加`5 * 指挥官等级`。`cooldown-mode="commander"`表示用卡后不进入普通冷却；带指挥官的单位死亡时，如果指挥官卡当前不在冷却，则进入指挥官复活冷却。已经处于冷却时不会重新计时。
 
-如果未来确实出现大量可组合规则，再评估增加 condition 系统；它不属于当前第一阶段。
+指挥官上场数量不是由`commanderAlive`直接限制，而是由`source-country buff-count`条件控制。把上例的`value="1"`改成`value="3"`，即可允许场上同时存在最多三个指挥官。指挥官效果还会按当前指挥官能力提供一次即时回血。
 
-## 8. 公共结算边界
+由于未来可能研发将领系统，因此指挥官卡可能不会引入更多的特性支持。
 
-效果处理器只负责卡牌的业务效果，不负责所有公共结算。以下行为应继续由统一卡牌执行器管理：
+### 研发 `research`
 
-- 扣除金钱和工业；
-- 增加本回合使用次数；
-- 设置冷却；
-- 处理勋章造成的冷却变化；
-- 标记行动完成；
-- 统一错误日志。
+```xml
+<effect type="research" turns="3" max-level="5" />
+```
 
-只有当所有处理器的 `CanApply()` 成功且效果执行成功后，才应扣费和进入冷却。多效果卡需要明确事务语义：第一阶段建议先执行全部 `CanApply()` 和参数校验，再按顺序执行；不支持执行到一半失败后的自动回滚，因此处理器必须避免在验证阶段修改状态。
+`turns`是研发所需回合，`max-level`是科技上限。两者范围均不超过255，其中`max-level`不能为0。研发效果只能用于`strategy`卡，一张卡最多包含一个研发效果。
 
-## 9. 表现层
+`turns="0"`表示科技等级立即增加1；大于0时只设置研发倒计时。已有研发正在进行，或国家科技已经达到`max-level`时，卡牌不可购买。
 
-简单表现：
+考虑到未来的科技树支持，研发或许会变成科技树的入口——或者我们单独拿一个新的入口让ai选择。
+
+### 策略打击 `strategic-strike`
+
+```xml
+<effect type="strategic-strike"
+        payload="1" unit="am-airstrike" />
+```
+
+`unit`引用`armydef.xml`中的具体空袭兵种，其攻击力和图片会用于结算与动画。`payload`用于区分原版的三种结算类型：
+
+- `1`、`airstrike`或`fighter`: 战斗机空袭
+- `2`、`bomb`或`bomber`: 轰炸
+- `3`、`nuclear`或`nuclearbomb`: 核打击
+
+`payload`决定采用哪一类原版结算规则，`unit`决定本次攻击实际使用哪份兵种数据和飞机图片。因此同为战斗机空袭，可以分别引用`airstrike`、`am-airstrike`或其他自行添加的空袭兵种。
+
+策略打击自带以下目标约束，不需要在`conditions`中重复书写：使用国至少有一个机场；目标处于机场范围内且距离不为0；不能攻击自己的地块；目标地块中必须有单位。
+
+### 空降 `airborne-deploy`
+
+```xml
+<effect type="airborne-deploy"
+        unit="de-infantry" occupation="capture" />
+```
+
+`unit`可以引用任意具体兵种。`occupation="capture"`表示落地后占领目标地块，`occupation="none"`表示只生成单位而不改变地块归属。空降和策略打击都只能用于`airforce`卡，而且一张空军任务卡只能包含一个任务效果。
+
+空降同样要求使用国拥有机场且目标位于机场范围内。目标必须是陆地：落在己方地块时，叠兵不能达到容量上限；落在其他地块时，目标必须没有驻军。`occupation="none"`不能投放到非己方地块，因为这种模式不允许改变地块所有权。
+
+未来卡牌的拓展需要建立在新ai的基础上——其实不是为了让ai强化能力，只是让ai能够适配更多种的卡牌设计。
+
+## 用卡条件
+
+条件写在某个`effect`的`conditions`内部。条件必须先说明检测对象，目前有三个范围：
+
+- `target-army`: 目标单位
+- `target-area`: 目标地块
+- `source-country`: 使用卡牌的国家
+
+同一个范围内直接并列的条件默认全部满足。需要更复杂的组合时使用`all`、`any`和`not`：
+
+```xml
+<conditions>
+    <target-area>
+        <any>
+            <condition property="city-level"
+                       operator="greater-than" value="2" />
+            <condition property="industry-level"
+                       operator="greater-than-or-equal" value="1" />
+        </any>
+    </target-area>
+</conditions>
+```
+
+`all`表示所有子条件成立，`any`表示至少一个子条件成立，`not`只能包含一个子条件并对结果取反。这三种组合可以继续嵌套。
+
+### 单位条件
+
+```xml
+<target-army>
+    <condition property="navy" operator="equal" value="false" />
+    <condition property="buff" operator="lacks" value="carrier" />
+    <condition property="army-type" operator="equal" value="infantry" />
+    <condition property="health" operator="less-than" value="max" />
+</target-army>
+```
+
+当前支持的单位属性包括：
+
+- `navy`: `equal|not-equal`，值为`true|false`
+- `buff`: `has|lacks`
+- `level`: 数值比较，值也可以是`max`
+- `health`: 数值或百分比比较，值也可以是`max`
+- `army-id`: 匹配具体兵种`key/id`
+- `army-type`: 匹配`armydef.xml`的二级分类
+- `unit-type`: 匹配`armydef.xml`的一级分类
+
+数值比较符支持`less-than`、`less-than-or-equal`、`equal`、`greater-than-or-equal`和`greater-than`。
+
+`army-id`的值推荐写具体兵种`key`，也可以写数字id。`army-type`和`unit-type`的值必须已经在`armydef.xml`对应的分类表中声明。
+
+`health`写普通整数时和当前生命值直接比较；写百分比时先按该单位最大生命值换算。例如`value="50%"`表示半血，`value="max"`表示当前等级的满血。`level`的`max`表示游戏当前的单位最高等级。
+
+### 地块条件及地块中的单位
+
+```xml
+<target-area>
+    <condition property="airport-level"
+               operator="greater-than-or-equal" value="1" />
+    <army target="any">
+        <condition property="unit-type"
+                   operator="equal" value="armor" />
+        <condition property="health"
+                   operator="less-than" value="100%" />
+    </army>
+</target-area>
+```
+
+地块等级属性目前包括`city-level`、`industry-level`、`airport-level`和`port-level`。
+
+在`target-area`中嵌套`army`可以检查地块中的单位：`front`只检查顶部单位，`any`表示至少有一个单位满足内部的全部条件，`all`表示地块中所有单位都满足。
+
+`army`内部的多个条件始终共同作用于同一个单位。例如`target="any"`不是“地块中有一支坦克并且可能有另一支残血单位”，而是“至少存在一支同时属于坦克且残血的单位”。空地对`front`、`any`和`all`都判定为不满足。
+
+需要判断“地块里是否至少存在一个可回血单位”时，应使用这种嵌套的`<army target="any">`，而不是把`target-army`直接写在地块效果里。直接使用`target-army`时，默认检查这次用卡上下文所指向的单位；在目标箭头阶段通常就是顶部单位。
+
+### 国家条件
+
+```xml
+<source-country>
+    <condition property="buff-count" operator="less-than"
+               buff="commander" value="3" />
+</source-country>
+```
+
+目前国家条件只支持统计场上某种单位增益的数量，主要供指挥官上限使用。
+
+## 展示效果
+
+`presentation`不改变游戏结算，只负责用卡时的展示（目前只支持音效）：
 
 ```xml
 <presentation sound="build" />
 ```
 
-第一阶段可将 `sound` 映射到现有 `SND_EFFECT` 注册表，不在 XML 中保存枚举整数。
+目前音效支持`build`、`buff`、`supply`和`level-up`。
 
-复杂表现预留：
+## AI字段
+
+AI首先按照效果或`ai-role`把卡牌分成用途类别，再在当前国家的CardTab中查找可以买且效果匹配的候选卡。候选卡按`ai-weight`从大到小排列。
 
 ```xml
-<presentation handler="bomber"
-              effect="effect_airstrike.xml"
-              sound="machine-gun"
-              apply-at="impact" />
+<card key="advanced-fort" name="Advanced Fort" legacy-id="82"
+      type="development" price="100" industry="50"
+      round="1" tech="3" ai-role="fortification" ai-weight="20"
+      image="card_landfort.png" intro="Advanced Fort Intro">
 ```
 
-第一阶段复杂表现只解析和校验，不要求替换现有 `CBomber` 流程。
+通常不需要写`ai-role`，因为`strategic-strike`、`area-structure`、`buff-army`和`draft-army`等效果都可以自动分类。只有一张卡的效果组合无法表达你希望的AI用途时，才用`ai-role`覆盖分类。
 
-## 10. 复杂卡牌占位处理器
+`ai-weight`只负责同类卡牌的优先顺序，不代表通用的“使用概率”。AI是否决定造兵、建设、空袭，以及选择哪个目标，仍由对应的原版决策逻辑决定。现有AI也可能假定某类卡的关键效果是唯一的，因此复杂的多效果卡不一定能得到合理评价。
 
-以下卡牌暂时保留旧逻辑，同时建立处理器接口：
+## CardTab变体
 
-- 空袭；
-- 轰炸；
-- 核弹；
-- 空降；
-- 指挥官；
-- 补给线；
-- 王牌部队；
-- 单位状态卡；
-- 普通造兵和勋章加成。
+CardTab变体决定购买界面的标签内容和卡牌顺序。同一变体可以被多个国家复用。
 
-占位处理器必须：
-
-1. 写明 XML 已解析字段；
-2. 写明旧 C# 逻辑位置；
-3. 写明 C++ 对应逻辑位置；
-4. 说明输入、输出和失败语义；
-5. 默认返回 `effect-not-implemented`，不得扣费或静默成功；
-6. 保证工程可以编译。
-
-示例：
-
-```csharp
-public sealed class AirborneCardEffectHandler : ICardEffectHandler
-{
-    public CardEffectResult Apply(CardEffectContext context, CardEffectDef effect)
-    {
-        // TODO(USER): 实现空降后的归属变更、亡国判定和单位生成。
-        // 旧逻辑：Game/BasicElements/GameUseCard.cs，AIRBORNE_FORCE_CARD 分支。
-        // 表现：Game/MapScene/CBomber.cs；效果应在降落伞命中时应用。
-        return CardEffectResult.NotImplemented("airborne");
-    }
-}
+```xml
+<cardtabs>
+    <variant id="0">
+        <cardtabs>
+            <cardtab tab="land">
+                <card key="infantry" />
+                <card key="armour" />
+                <card key="artillery" />
+            </cardtab>
+            <cardtab tab="navy">
+                <card key="destroyer" />
+                <card key="cruiser" />
+            </cardtab>
+            <cardtab tab="airforce">
+                <card key="airstrike" />
+                <card key="airborne-force" />
+            </cardtab>
+            <cardtab tab="development">
+                <card key="city" />
+                <card key="industry" />
+            </cardtab>
+            <cardtab tab="strategy">
+                <card key="research" />
+                <card key="carrier" />
+            </cardtab>
+        </cardtabs>
+    </variant>
+</cardtabs>
 ```
 
-## 11. 加载期错误检查
+支持的标签为`land`、`navy`、`airforce`、`development`和`strategy`。标签不可以省略，卡牌顺序就是XML中的书写顺序。变体`0`必须存在，它也是没有单独映射国家时使用的默认变体。
 
-加载器至少检查：
+CardTab变体及其解析结果在加载`carddef.xml`后长期保存在`CObjectDef`中，不会在切换玩家国家时重复解析。玩家切换国家时，购买界面按CardTab变体id决定是否重建：两个国家使用同一个变体时只重新绑定国家状态，不重建卡牌列表；切换到不同变体时释放旧的列表GUI并按新变体创建。全局CardTab数据本身不会随GUI释放。
 
-- `key` 是否为空或重复；
-- `legacy-id` 是否重复；
-- 国家覆盖是否引用不存在的基础卡；
-- effect/presentation 类型是否已注册；
-- 必填属性是否存在；
-- 枚举字符串是否合法；
-- `amount` 是否为有符号整数、`+inf` 或 `-inf`；
-- construction 是否使用合法建筑类型；
-- installation 是否使用合法工事类型；
-- 工事是否错误使用 `adjust` 或 `amount`；
-- `clear` 是否错误携带 `structure`/`amount`（可警告并忽略，也可严格报错，见待确认事项）；
-- `related-unit` 是否能在兵种注册表中解析；
-- 国家覆盖是否继承未重复声明的 effects/presentation。
+## 国家与CardTab映射
 
-错误信息应包含文件、国家、卡牌 key 和 XML 节点，例如：
-
-```text
-carddef.xml: country=others card=city effect[0]:
-invalid amount "infinity"; expected signed integer, +inf or -inf
+```xml
+<countries>
+    <country name="cn" cardtab="1" />
+    <country name="de" cardtab="2" />
+    <country name="am" cardtab="4" />
+</countries>
 ```
 
-建议开发环境采用严格模式：配置错误阻止进入游戏。发布环境仍应记录完整错误，不应把未知效果当作成功执行。
+这里只保存`国家二字母名称 -> CardTab变体id`。多个国家可以指向同一个变体，因此不需要为内容相同的国家重复定义CardTab。没有出现在这里的国家统一使用变体`0`。
 
-## 12. 国家覆盖与继承
+## 加载期检查
 
-当前国家节点只覆盖同 ID 卡牌的基础字段。扩展后需要明确嵌套列表的继承方式。
+卡牌配置文件位于`WC2/assets/carddef.xml`。由于部分卡牌会引用兵种，自检还会同时读取`WC2/assets/armydef.xml`。
 
-第一阶段建议：
+在项目根目录运行：
 
-- 没有 `<effects>` 时继承基础卡全部效果；
-- 没有 `<presentation>` 时继承基础表现；
-- 一旦提供对应节点，默认整体替换该列表；
-- 暂不支持按索引合并或删除单个基础效果。
-
-如果需要只覆盖价格而不复制逻辑，上述规则最简洁。
-
-## 13. 协作边界
-
-Codex 负责：
-
-- XML 结构与兼容解析；
-- 强类型定义；
-- 接口、上下文和注册表；
-- 加载期校验和错误日志；
-- 建筑/工事通用处理器的框架与确定性逻辑；
-- 复杂处理器的可编译占位和详细注释；
-- 编译验证及 C++ 调用链核对。
-
-用户负责或最终确认：
-
-- 复杂卡牌的游戏规则；
-- 指挥官、空降等特殊状态变化；
-- 动画与逻辑效果的最终触发时机；
-- 新扩展功能的平衡和 AI 语义；
-- 文档中“待确认事项”的最终选择。
-
-为避免冲突，建议文件边界为：
-
-```PlainText
-Codex:
-  CardXmlLoader.cs
-  CardEffectDef.cs
-  CardEffectContext.cs
-  CardHandlerRegistry.cs
-  AreaStructureEffectHandler.cs
-
-用户：
-  CardEffectHandlers/AirstrikeCardEffectHandler.cs
-  CardEffectHandlers/AirborneCardEffectHandler.cs
-  CardEffectHandlers/CommanderCardEffectHandler.cs
-  其他复杂规则处理器
+```powershell
+dotnet run --project WC2/WC2.csproj --no-build -- --test-xml
 ```
 
-## 14. 第一阶段完成标准
+以下配置会在读取`carddef.xml`时直接报错，而不是进入游戏后再失效且很难发现：
 
-- 旧 `carddef.xml` 仍能加载；
-- 新 effects/presentation 节点能解析；
-- 所有定义在进入游戏前完成校验；
-- 注册表能检测未知和重复处理器；
-- 城市、工业、机场卡不再依赖对应 `CARD_ID` 分支执行；
-- 要塞、战壕、防空炮、雷达卡不再依赖对应 `CARD_ID` 分支执行；
-- 建筑支持有限正负等级、`+inf` 和摧毁；
-- 工事支持添加和摧毁；
-- 不同建筑默认不能隐式替换；
-- 公共扣费、次数和冷却仍只有一个入口；
-- 复杂卡牌仍通过旧逻辑工作，或明确处于未迁移状态；
-- 桌面与 Android 工程均能编译；
-- 至少有解析器测试和建筑/工事效果测试。
+- 未知效果、资源、音效、条件属性或操作符
+- 重复的卡牌`key/legacy-id`、CardTab变体id或国家映射
+- CardTab引用不存在的卡牌，或国家引用不存在的变体
+- 缺少变体`0`
+- 兵种效果引用了`armydef.xml`中不存在的兵种
+- `army/navy`卡没有且仅有一个`draft-army`效果
+- 空军任务卡不是恰好包含一个`strategic-strike`或`airborne-deploy`效果
+- 非`strategy`卡使用`research`
+- 指挥官效果与专用价格、冷却字段没有同时出现
 
-## 15. 待确认事项
+加载成功只代表结构和引用有效。价格、合法目标箭头、实际结算、冷却以及AI使用仍然需要在游戏中验证。
 
-以下内容应在动笔前或实现对应功能时确认：
+## 添加一张新卡的步骤
 
-1. `amount="-inf"` 是否正式支持，还是只允许更清晰的 `operation="clear"`；
-2. 有限负数把建筑降到 0 时是否自动删除建筑；
-3. `+inf` 是“设置到当前类型上限”，还是“增加一个不会溢出的极大值”（建议前者）；
-4. 在空地上执行 `adjust +N` 时，是先按 `area-default` 创建再额外增加 `N-1` 级，还是创建后再完整增加 N 级；
-5. `set` 对已有不同类型建筑是否拒绝，还是允许显式替换；
-6. `clear` 携带多余 `structure` 时采用严格报错还是警告；
-7. 多个 effects 中途失败时，未来是否需要事务回滚；
-8. 国家覆盖的嵌套列表采用整体替换是否满足需求；
-9. 第一阶段是否同时把 `relatedArmyId` 迁移到 `related-unit` 字符串 key；
-10. 表现失败是否影响逻辑效果执行（建议表现失败只记录日志，逻辑仍可完成；异步命中流程除外）。
+1. 在`definitions`中复制一张作用接近的卡，分配唯一的`key`和`legacy-id`。
+2. 修改卡牌类型、价格、科技要求、图片和说明文字。
+3. 在`effects`中配置实际效果，并按需要添加目标条件。
+4. 把卡牌`key`加入需要显示它的CardTab变体。
+5. 如果它只属于部分国家，确认这些国家已经映射到正确的CardTab变体。
+6. 运行XML自检，并在游戏中验证价格显示、合法目标箭头、实际生效和AI用卡。
+
+后续还可以继续补充具体的GUI显示规则、各类AI目标评分，以及更多完整卡牌范例。

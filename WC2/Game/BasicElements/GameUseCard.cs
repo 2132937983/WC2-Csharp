@@ -42,7 +42,7 @@ public sealed partial class CCountry
     public bool IsEnoughMoney(CardDef card) => GetCardPrice(card) <= money;
 
     /// <summary>Cool-down of a card.</summary>
-    public int GetCardRounds(CARD_ID cardId) => cardRound[(int)cardId];
+    public int GetCardRounds(CARD_ID cardId) => GetCardRound((int)cardId);
 
     /// <summary>Core card usage logic.</summary>
     /// <param name="cardDef">the card</param>
@@ -313,7 +313,7 @@ public sealed partial class CCountry
         industry -= cardIndustry;
 
         // usage count of this turn
-        cardTimes[(int)cardDef.id]++;
+        int timesUsed = IncrementCardTimes((int)cardDef.id);
         if (cardDef.effects.OfType<ResearchEffectDef>().Any()) return;
         // the commander cool-down is driven by commanderTurn, not by the card use
         if (cardDef.commanderCooldown || cardDef.id == COMMANDER_CARD) return;
@@ -324,7 +324,7 @@ public sealed partial class CCountry
         // a card with a usage limit needs an extra cool-down computation
         if (cardDef.maxTimes > 0)
         {
-            if (cardTimes[(int)cardDef.id] >= cardDef.maxTimes)
+            if (timesUsed >= cardDef.maxTimes)
             {
                 // uses exhausted: at least one turn of cool-down even without a configured one
                 newRound = newRound > 0 ? newRound : 1;
@@ -344,7 +344,7 @@ public sealed partial class CCountry
             newRound = GetWarMedalLevel(AIR_FORCE_MEDAL) > 2 ? 0 : newRound;
         }
 
-        cardRound[(int)cardDef.id] = newRound;
+        SetCardRound((int)cardDef.id, newRound);
     }
 
     /// <summary>Whether the card is unlocked by the country tech level.</summary>
@@ -647,7 +647,7 @@ public sealed partial class CCountry
         else
         {
             // any other card still cooling down
-            if (cardRound[(int)Card.id] > 0) return false;
+            if (GetCardRound((int)Card.id) > 0) return false;
         }
         return IsEnoughMoney(Card) && IsEnoughIndustry(Card);
     }
