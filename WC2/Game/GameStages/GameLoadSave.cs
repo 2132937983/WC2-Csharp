@@ -29,6 +29,9 @@ public sealed partial class CGameManager
             // The file name deciding the area switches. This is why the "area enable state" is hard
             // to save unless it becomes a saved object itself.
             saveHeader.areasEnable = areasEnable;
+            saveHeader.mapRenderMode = mapRenderMode;
+            saveHeader.mapDefinition = mapDefinition;
+            saveHeader.mapWrapX = mapWrapX;
             // player country names
             for (int i = 0; i != 8; i += 2)
             {
@@ -100,7 +103,7 @@ public sealed partial class CGameManager
     public void RealLoadGame(string FileName)
     {
         ClearBattle();
-        g_Scene.Init(areasEnable, mapId);
+        g_Scene.Init(areasEnable, mapId, mapRenderMode, mapDefinition, mapWrapX);
         var pEcFile = new ecFile();
         string Path = GetDocumentPath(FileName);
         if (pEcFile.Open(Path, "rb"))

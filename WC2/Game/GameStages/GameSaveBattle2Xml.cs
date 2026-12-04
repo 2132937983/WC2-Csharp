@@ -14,6 +14,12 @@ public sealed partial class CGameManager
 
         // map and area enable data
         battle_info.SetAttribute("map", mapId);
+        if (mapRenderMode != MAP_RENDER_MODE.LEGACY)
+            battle_info.SetAttribute("map-render-mode", "layered");
+        if (!string.IsNullOrWhiteSpace(mapDefinition))
+            battle_info.SetAttribute("map-definition", mapDefinition);
+        if (mapWrapX)
+            battle_info.SetAttribute("map-wrap-x", "true");
         if (!string.IsNullOrEmpty(areasEnable))
         {
             battle_info.SetAttribute("areasenable", areasEnable);

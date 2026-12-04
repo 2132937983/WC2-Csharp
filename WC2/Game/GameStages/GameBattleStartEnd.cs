@@ -19,6 +19,9 @@ public sealed partial class CGameManager
             x38 = ptr.eq0;
             mapId = ptr.mapId;
             areasEnable = ptr.areasEnable;
+            mapRenderMode = ptr.mapRenderMode;
+            mapDefinition = ptr.mapDefinition;
+            mapWrapX = ptr.mapWrapX;
             for (int i = 0; i < 8; i += 2)
             {
                 playerCountryName[i] = ptr.playerCountryName[i];

@@ -48,6 +48,8 @@ public sealed partial class CBackground
 /// <summary>Scene camera (Camera.cpp). CGameManager::InitCameraPos belongs to CGameManager.</summary>
 public sealed class CCamera
 {
+    public bool wrapX;
+    public float renderOffsetX;
     public float[] centerPos = new float[2];
     public float scale = 1f;
     public float[] speed = new float[2];
@@ -62,8 +64,10 @@ public sealed class CCamera
     public CCamera() { }
 
     /// <summary>Initialises the scene range, movement state and screen size used by the camera.</summary>
-    public void Init(float x, float y, float w, float h)
+    public void Init(float x, float y, float w, float h, bool enableWrapX = false)
     {
+        wrapX = enableWrapX;
+        renderOffsetX = 0.0f;
         topLeftPos[0] = x;
         topLeftPos[1] = y;
         mapSize[0] = w;
@@ -103,6 +107,11 @@ public sealed class CCamera
         bool bFixed = false;
         for (i = 0; i < 2; i++)
         {
+            if (i == 0 && wrapX)
+            {
+                centerPos[0] = NormalizeWrappedX(centerPos[0]);
+                continue;
+            }
             float fMinPos = topLeftPos[i];
             float fMaxPos = fMinPos + mapSize[i];
             if (border)
@@ -130,6 +139,14 @@ public sealed class CCamera
         return bFixed;
     }
 
+    public float NormalizeWrappedX(float x)
+    {
+        if (!wrapX || mapSize[0] <= 0.0f) return x;
+        float local = (x - topLeftPos[0]) % mapSize[0];
+        if (local < 0.0f) local += mapSize[0];
+        return topLeftPos[0] + local;
+    }
+
     public bool Move(float x, float y, bool border)
     {
         return SetPos(centerPos[0] + x / scale, centerPos[1] + y / scale, border);
@@ -143,6 +160,12 @@ public sealed class CCamera
             int i;
             for (i = 0; i < 2; i++)
             {
+                if (i == 0 && wrapX)
+                {
+                    centerPos[0] = NormalizeWrappedX(centerPos[0]);
+                    speed[0] = 0.0f;
+                    continue;
+                }
                 float MinDistance = screenHalfSize[i] / scale;
                 float MinPos = topLeftPos[i] + MinDistance;
                 float MaxPos = topLeftPos[i] + mapSize[i] - MinDistance;
@@ -182,6 +205,25 @@ public sealed class CCamera
         int i;
         for (i = 0; i < 2; i++)
         {
+            if (i == 0 && wrapX)
+            {
+                targetPos[0] = NormalizeWrappedX(targetPos[0]);
+                float delta = targetPos[0] - centerPos[0];
+                if (delta > mapSize[0] * 0.5f) targetPos[0] -= mapSize[0];
+                else if (delta < -mapSize[0] * 0.5f) targetPos[0] += mapSize[0];
+                float step = targetPos[0] - centerPos[0];
+                if (Math.Abs(step) > 1.0f)
+                {
+                    speed[0] = step * SetSpeed[g_GameSettings.speed];
+                    isMoving = true;
+                }
+                else
+                {
+                    speed[0] = 0.0f;
+                    centerPos[0] = NormalizeWrappedX(targetPos[0]);
+                }
+                continue;
+            }
             float fMinPos = topLeftPos[i];
             float fMaxPos = fMinPos + mapSize[i];
             if (border)
@@ -244,6 +286,8 @@ public sealed class CCamera
             isMoving = false;
             autoFixPos = false;
         }
+        if (wrapX && speed[0] == 0.0f)
+            centerPos[0] = NormalizeWrappedX(centerPos[0]);
     }
 
     public void Update(float deltaTimeS) => Upate(deltaTimeS);
@@ -254,7 +298,7 @@ public sealed class CCamera
     /// </summary>
     public void Apply()
     {
-        float viewX = centerPos[0] - screenHalfSize[0] / scale;
+        float viewX = centerPos[0] - screenHalfSize[0] / scale - renderOffsetX;
         float viewY = centerPos[1] - screenHalfSize[1] / scale;
         ecGraphics.Instance().SetViewPoint(viewX, viewY, scale);
     }

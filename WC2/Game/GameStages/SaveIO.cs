@@ -7,8 +7,8 @@ namespace WC2;
 /// </summary>
 public static class SaveIO
 {
-    /// <summary>sizeof(SaveHeader) including the trailing padding after isPause.</summary>
-    public const int SAVE_HEADER_SIZE = 196;
+    /// <summary>Serialized SaveHeader size, including the layered-map extension.</summary>
+    public const int SAVE_HEADER_SIZE = 268;
     /// <summary>Size of the original SaveHeader (without randSeed / isPause); read by GetSaveHeader. Do not change!</summary>
     public const int SAVE_HEADER_LEGACY_SIZE = 0xBC;
     public const int SAVE_ARMY_INFO_SIZE = 44;
@@ -101,7 +101,12 @@ public static class SaveIO
         f.WriteInt32(h.greatVictoryTurn);
         f.WriteInt32(h.randSeed);
         f.WriteBool(h.isPause);
-        return f.WritePadding(3);
+        f.WritePadding(3);
+        f.WriteInt32((int)h.mapRenderMode);
+        f.WriteFixedString(h.mapDefinition, 64);
+        f.WriteBool(h.mapWrapX);
+        f.WritePadding(3);
+        return true;
     }
 
     /// <summary>
@@ -148,6 +153,11 @@ public static class SaveIO
         h.randSeed = f.ReadInt32();
         h.isPause = f.ReadBool();
         bool ok = ReadPadding(f, 3);
+        h.mapRenderMode = (MAP_RENDER_MODE)f.ReadInt32();
+        h.mapDefinition = f.ReadFixedString(64);
+        h.mapWrapX = f.ReadBool();
+        ok &= ReadPadding(f, 3);
+        ok &= Enum.IsDefined(h.mapRenderMode);
         return ok && f.GetCurPos() - start == SAVE_HEADER_SIZE;
     }
 

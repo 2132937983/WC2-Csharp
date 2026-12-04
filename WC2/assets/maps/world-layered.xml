@@ -1,0 +1,4 @@
+<map width="9843" height="5726">
+    <background image="maps/world-gameplay-background.png" />
+    <domains source="maps/world-domains.geojson" wrap-x="true" />
+</map>

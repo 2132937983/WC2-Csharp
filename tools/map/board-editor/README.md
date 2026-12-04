@@ -28,7 +28,7 @@ cd C:\dev\emsdk
 .\emsdk activate latest
 .\emsdk_env.ps1
 
-cd D:\wc2\c#remake\WC2-Csharp
+cd <repository-root>
 .\tools\map\board-editor\build-wasm.ps1
 python -m http.server 8765
 ```

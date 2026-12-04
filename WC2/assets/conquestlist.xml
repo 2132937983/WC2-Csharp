@@ -177,4 +177,10 @@
 			<flag name="ro" x="327" y="295" scale="0.7"/>
 		</list>
 	</battle>
+	<battle name="conquest 10" centerx="4000" centery="1750">
+		<list type="flag" />
+	</battle>
+	<battle name="conquest 11" centerx="1230" centery="715">
+		<list type="flag" />
+	</battle>
 </battlelist>

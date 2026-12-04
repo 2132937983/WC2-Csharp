@@ -271,7 +271,48 @@ public static class DebugTools
             throw new InvalidOperationException("buff-army accepted a duplicate buff");
 
         TestDynamicCardState();
+        TestMapRenderModeState();
         Console.WriteLine("card effects: XML parser and basic handlers ok");
+    }
+
+    private static void TestMapRenderModeState()
+    {
+        if (BattleScenario.ParseMapRenderMode(null, "test.xml") != MAP_RENDER_MODE.LEGACY ||
+            BattleScenario.ParseMapRenderMode("layered", "test.xml") != MAP_RENDER_MODE.LAYERED)
+        {
+            throw new InvalidOperationException("map render mode parsing failed");
+        }
+
+        string tempPath = Path.Combine(Path.GetTempPath(), $"wc2-map-mode-{Guid.NewGuid():N}.bin");
+        try
+        {
+            var saved = new SaveHeader
+            {
+                mapRenderMode = MAP_RENDER_MODE.LAYERED,
+                mapDefinition = "maps/europe-test.xml",
+            };
+            using (var file = new ecFile())
+            {
+                if (!file.Open(tempPath, "wb") || !SaveIO.WriteSaveHeader(file, saved))
+                    throw new InvalidOperationException("map render mode save failed");
+            }
+
+            var loaded = new SaveHeader();
+            using (var file = new ecFile())
+            {
+                if (!file.Open(tempPath, "rb") || !SaveIO.ReadSaveHeader(file, loaded))
+                    throw new InvalidOperationException("map render mode load failed");
+            }
+            if (loaded.mapRenderMode != MAP_RENDER_MODE.LAYERED ||
+                loaded.mapDefinition != saved.mapDefinition)
+            {
+                throw new InvalidOperationException("map render mode did not survive save/load");
+            }
+        }
+        finally
+        {
+            if (File.Exists(tempPath)) File.Delete(tempPath);
+        }
     }
 
     private static void TestDynamicCardState()

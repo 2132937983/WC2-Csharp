@@ -48,7 +48,11 @@ public sealed partial class CScene
         visibleRenderAreaList.Clear();
         if (visibleRenderAreaList.Capacity < renderAreaList.Count)
             visibleRenderAreaList.Capacity = renderAreaList.Count;
-        if (areaData != null && renderAreaList.Count > 0)
+        if (mapWrapX)
+        {
+            visibleRenderAreaList.AddRange(renderAreaList);
+        }
+        else if (areaData != null && renderAreaList.Count > 0)
         {
             CombatSpatialIndex spatialIndex = combatSpatialIndex;
             float halfWidth = camera.screenHalfSize[0] / scale;
@@ -149,6 +153,34 @@ public sealed partial class CScene
     /// <summary>Renders the map scene in the fixed layer order.</summary>
     public void Render()
     {
+        if (!mapWrapX)
+        {
+            camera.renderOffsetX = 0.0f;
+            RenderPass();
+            return;
+        }
+
+        float width = camera.mapSize[0];
+        float halfView = camera.screenHalfSize[0] / camera.scale;
+        float left = camera.centerPos[0] - halfView;
+        float right = camera.centerPos[0] + halfView;
+        if (left < camera.topLeftPos[0])
+        {
+            camera.renderOffsetX = -width;
+            RenderPass();
+        }
+        camera.renderOffsetX = 0.0f;
+        RenderPass();
+        if (right > camera.topLeftPos[0] + width)
+        {
+            camera.renderOffsetX = width;
+            RenderPass();
+        }
+        camera.renderOffsetX = 0.0f;
+    }
+
+    private void RenderPass()
+    {
         if (areaList.Count == 0)
             return;
         float xFactor = g_contenscalefactor != 1.0f ? 1.0f : 2.0f;
@@ -156,6 +188,8 @@ public sealed partial class CScene
         // Reuse the visible area list of the previous frame when the camera did not change.
         EnsureVisibleRenderAreaList();
         background.Render(camera);
+        if (mapRenderMode == MAP_RENDER_MODE.LAYERED)
+            return;
 
         int SelectedAreaID = -1;
         if (!g_GameManager.SkipMode)
@@ -233,7 +267,8 @@ public sealed partial class CScene
                                        0.0f, xFactor, 0.0f);
         }
 
-        background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);
+        if (!mapWrapX && mapRenderMode == MAP_RENDER_MODE.LEGACY)
+            background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);
 
         for (int i = 0; i < visibleAreaCount; ++i)
             visibleRenderAreaList[i].area.RenderBuilding();

@@ -25,6 +25,9 @@ public sealed partial class CGameManager
     public int x38;
     public int mapId;
     public string areasEnable = "";
+    public MAP_RENDER_MODE mapRenderMode;
+    public string mapDefinition = "";
+    public bool mapWrapX;
     public string battleFileName = "";
     public string loadFileName = "";
     public string[] playerCountryName = { "", "", "", "", "", "", "", "" };

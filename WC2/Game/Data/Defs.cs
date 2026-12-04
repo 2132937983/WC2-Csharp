@@ -208,6 +208,9 @@ public sealed class SaveHeader
     public int greatVictoryTurn;
     public int randSeed;
     public bool isPause;
+    public MAP_RENDER_MODE mapRenderMode;
+    public string mapDefinition = "";           // char[64]
+    public bool mapWrapX;
 
     private static string[] NewNames(int n)
     {
@@ -573,6 +576,9 @@ public sealed class BattleScenarioData
     public string fileName = "";
     public int mapId = 1;
     public string areasEnable = "";
+    public MAP_RENDER_MODE mapRenderMode;
+    public string mapDefinition = "";
+    public bool mapWrapX;
     public List<BattleScenarioCountryData> countries = new();
     public List<BattleScenarioAreaData> areas = new();
 
@@ -581,6 +587,9 @@ public sealed class BattleScenarioData
         fileName = "";
         mapId = 1;
         areasEnable = "";
+        mapRenderMode = MAP_RENDER_MODE.LEGACY;
+        mapDefinition = "";
+        mapWrapX = false;
         countries.Clear();
         areas.Clear();
     }

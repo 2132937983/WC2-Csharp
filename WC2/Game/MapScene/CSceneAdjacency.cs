@@ -92,7 +92,7 @@ public sealed partial class CScene
         const int kMaxAdjacentAreas = 16;
 
         LoadAreaTax(mapId);
-        if (areasEnable != null)
+        if (!string.IsNullOrEmpty(areasEnable))
             LoadAreaEnable(areasEnable);
 
         adjoin = null;

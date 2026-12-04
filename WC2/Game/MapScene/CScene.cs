@@ -31,6 +31,9 @@ public sealed partial class CScene
     public float[] topLeftPos = new float[2];
     public float[] size = new float[2];
     public bool newRoundFlashing;
+    public MAP_RENDER_MODE mapRenderMode;
+    public string mapDefinition = "";
+    public bool mapWrapX;
     public CombatSpatialIndex combatSpatialIndex = new();
     // Cache of the areas inside the current camera view, shared by every render layer.
     public List<RenderAreaEntry> visibleRenderAreaList = new();
@@ -173,8 +176,16 @@ public sealed partial class CScene
     /// <summary>Initialises the map scene and its subsystems.</summary>
     /// <param name="areasEnable">Optional area enable file name; null uses the map defaults.</param>
     /// <param name="mapId">Map id to initialise.</param>
-    public void Init(string areasEnable, int mapId)
+    public void Init(string areasEnable, int mapId,
+        MAP_RENDER_MODE renderMode = MAP_RENDER_MODE.LEGACY, string definition = null,
+        bool wrapX = false)
     {
+        mapRenderMode = renderMode;
+        mapDefinition = definition ?? "";
+        mapWrapX = wrapX;
+        if (renderMode == MAP_RENDER_MODE.LAYERED && string.IsNullOrWhiteSpace(mapDefinition))
+            throw new InvalidDataException("layered map requires map-definition");
+
         areaMark.Init(mapId);
         LoadAreaData(mapId);
         LoadAdjoin(mapId);
@@ -191,11 +202,21 @@ public sealed partial class CScene
         int alignedMapHeight = fullMapHeight - fullMapHeight % 100;
 
         background = new CBackground();
-        background.Init(mapId, 0, 0, alignedMapWidth, alignedMapHeight,
-                        topLeftPos[0], topLeftPos[1], size[0], size[1]);
+        if (renderMode == MAP_RENDER_MODE.LAYERED)
+            background.InitLayered(mapDefinition);
+        else
+            background.Init(mapId, 0, 0, alignedMapWidth, alignedMapHeight,
+                            topLeftPos[0], topLeftPos[1], size[0], size[1]);
 
         InitAreaImage(mapId);
-        camera.Init(topLeftPos[0], topLeftPos[1], size[0], size[1]);
+        if (renderMode == MAP_RENDER_MODE.LAYERED)
+        {
+            topLeftPos[0] = 0.0f;
+            topLeftPos[1] = 0.0f;
+            size[0] = background.mapSize[0];
+            size[1] = background.mapSize[1];
+        }
+        camera.Init(topLeftPos[0], topLeftPos[1], size[0], size[1], mapWrapX);
 
         bomber = new CBomber();
         bomber.Init();

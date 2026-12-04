@@ -120,6 +120,7 @@ public sealed partial class CScene
         ecGraphics graphics = ecGraphics.Instance();
         x = camera.centerPos[0] + (x - (float)graphics.screenW * 0.5f) / camera.scale;
         y = camera.centerPos[1] + (y - (float)graphics.screenH * 0.5f) / camera.scale;
+        x = camera.NormalizeWrappedX(x);
     }
 
     /// <summary>Area id under a screen position; 0xFFFF when there is none.</summary>

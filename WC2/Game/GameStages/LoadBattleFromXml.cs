@@ -51,6 +51,27 @@ public static partial class BattleScenario
         return (int)NO_INSTALLATION;
     }
 
+    internal static MAP_RENDER_MODE ParseMapRenderMode(string value, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(value) ||
+            string.Equals(value, "legacy", StringComparison.OrdinalIgnoreCase))
+        {
+            return MAP_RENDER_MODE.LEGACY;
+        }
+        if (string.Equals(value, "layered", StringComparison.OrdinalIgnoreCase))
+            return MAP_RENDER_MODE.LAYERED;
+        throw new InvalidDataException(
+            $"{fileName}: unknown map-render-mode '{value}'");
+    }
+
+    internal static bool ParseMapWrapX(string value, string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value == "0" ||
+            string.Equals(value, "false", StringComparison.OrdinalIgnoreCase)) return false;
+        if (value == "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)) return true;
+        throw new InvalidDataException($"{fileName}: invalid map-wrap-x '{value}'");
+    }
+
     /// <summary>Defeat condition parsing; adds the core defeat to the original.</summary>
     internal static int ParseDefeat(string value)
     {
@@ -136,6 +157,16 @@ public static partial class BattleScenario
         if (battle.QueryIntAttribute("map", out int mapIdValue) == TIXML_SUCCESS) outData.mapId = mapIdValue;
         string enabled = battle.Attribute("areasenable");
         if (enabled != null) outData.areasEnable = enabled;
+        outData.mapRenderMode = ParseMapRenderMode(
+            battle.Attribute("map-render-mode"), fileName);
+        outData.mapDefinition = battle.Attribute("map-definition") ?? "";
+        outData.mapWrapX = ParseMapWrapX(battle.Attribute("map-wrap-x"), fileName);
+        if (outData.mapRenderMode == MAP_RENDER_MODE.LAYERED &&
+            string.IsNullOrWhiteSpace(outData.mapDefinition))
+        {
+            throw new InvalidDataException(
+                $"{fileName}: layered map requires map-definition");
+        }
 
         for (TiXmlElement list = battle.FirstChildElement("list"); list != null;
              list = list.NextSiblingElement("list"))
@@ -323,8 +354,12 @@ public sealed partial class CGameManager
                 {
                     areasEnable = Enable;
                 }
+                mapRenderMode = ParseMapRenderMode(
+                    BattleElement.Attribute("map-render-mode"), FileName);
+                mapDefinition = BattleElement.Attribute("map-definition") ?? "";
+                mapWrapX = ParseMapWrapX(BattleElement.Attribute("map-wrap-x"), FileName);
                 // init g_Scene
-                g_Scene.Init(areasEnable, mapId);
+                g_Scene.Init(areasEnable, mapId, mapRenderMode, mapDefinition, mapWrapX);
                 // all list nodes
                 for (TiXmlElement ListElement = BattleElement.FirstChildElement();
                      ListElement != null; ListElement = ListElement.NextSiblingElement())
@@ -495,12 +530,15 @@ public sealed partial class CGameManager
         }
 
         mapId = data.mapId;
+        mapRenderMode = data.mapRenderMode;
+        mapDefinition = data.mapDefinition;
+        mapWrapX = data.mapWrapX;
         areasEnable = "";
         if (!string.IsNullOrEmpty(data.areasEnable))
         {
             areasEnable = FitBuffer(data.areasEnable, 32);
         }
-        g_Scene.Init(areasEnable, mapId);
+        g_Scene.Init(areasEnable, mapId, mapRenderMode, mapDefinition, mapWrapX);
 
         // the countries were parsed during the preload; runtime only fields come from the node
         foreach (BattleScenarioCountryData countryData in data.countries)

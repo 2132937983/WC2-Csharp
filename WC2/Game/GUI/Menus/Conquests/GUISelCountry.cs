@@ -68,6 +68,9 @@ public sealed class GUISelCountry : GUIElement
                 fileName = source.fileName,
                 mapId = source.mapId,
                 areasEnable = source.areasEnable,
+                mapRenderMode = source.mapRenderMode,
+                mapDefinition = source.mapDefinition,
+                mapWrapX = source.mapWrapX,
             };
             copy.countries.AddRange(source.countries);
             copy.areas.AddRange(source.areas);
@@ -81,16 +84,21 @@ public sealed class GUISelCountry : GUIElement
         /// <param name="mapId">output map id</param>
         /// <param name="areasEnable">output enabled area mask (at most 63 characters like the original buffer)</param>
         /// <returns>whether valid scenario metadata was obtained</returns>
-        public bool LoadScenarioMetadata(string fileName, ref int mapId, out string areasEnable)
+        public bool LoadScenarioMetadata(string fileName, ref int mapId, out string areasEnable,
+            out MAP_RENDER_MODE mapRenderMode, out string mapDefinition, out bool mapWrapX)
         {
             areasEnable = "";
+            mapRenderMode = MAP_RENDER_MODE.LEGACY;
+            mapDefinition = "";
+            mapWrapX = false;
             if (!PreloadBattleScenario(fileName)) return false;
             BattleScenarioData cached = GetPreloadedBattleScenario(fileName);
             if (cached == null) return false;
             scenarioData = CopyScenarioData(cached);
             mapId = scenarioData.mapId;
-            if (string.IsNullOrEmpty(scenarioData.areasEnable))
-                return false;
+            mapRenderMode = scenarioData.mapRenderMode;
+            mapDefinition = scenarioData.mapDefinition;
+            mapWrapX = scenarioData.mapWrapX;
             areasEnable = scenarioData.areasEnable.Length > 63
                         ? scenarioData.areasEnable.Substring(0, 63)
                         : scenarioData.areasEnable;
@@ -485,8 +493,35 @@ public sealed class GUISelCountry : GUIElement
             actualMap.scene.camera.Apply();
             // draw the map background first, then the area color layer
             if (actualMap.scene.background != null)
+            {
+                float width = actualMap.scene.camera.mapSize[0];
+                float halfView = actualMap.scene.camera.screenHalfSize[0] /
+                                 actualMap.scene.camera.scale;
+                if (actualMap.scene.mapWrapX &&
+                    actualMap.scene.camera.centerPos[0] - halfView <
+                    actualMap.scene.camera.topLeftPos[0])
+                {
+                    actualMap.scene.camera.renderOffsetX = -width;
+                    actualMap.scene.camera.Apply();
+                    actualMap.scene.background.Render(actualMap.scene.camera);
+                }
+                actualMap.scene.camera.renderOffsetX = 0.0f;
+                actualMap.scene.camera.Apply();
                 actualMap.scene.background.Render(actualMap.scene.camera);
+                if (actualMap.scene.mapWrapX &&
+                    actualMap.scene.camera.centerPos[0] + halfView >
+                    actualMap.scene.camera.topLeftPos[0] + width)
+                {
+                    actualMap.scene.camera.renderOffsetX = width;
+                    actualMap.scene.camera.Apply();
+                    actualMap.scene.background.Render(actualMap.scene.camera);
+                    actualMap.scene.camera.renderOffsetX = 0.0f;
+                    actualMap.scene.camera.Apply();
+                }
+            }
             int areaCount = Math.Min(actualMap.scene.areaCount, actualMap.scene.areaList.Count);
+            if (actualMap.scene.mapRenderMode == MAP_RENDER_MODE.LAYERED)
+                areaCount = 0;
             // every enabled area: country color for owned areas, a common translucent color for the sea
             for (int areaId = 0; areaId < areaCount; ++areaId)
             {
@@ -647,16 +682,18 @@ public sealed class GUISelCountry : GUIElement
 
             string scenarioFileName = GetBattleFileName(2, 0, 0, ConquestId);
             int mapId = 1;
-            if (!actualMap.LoadScenarioMetadata(scenarioFileName, ref mapId, out string areasEnable))
+            if (!actualMap.LoadScenarioMetadata(scenarioFileName, ref mapId,
+                    out string areasEnable, out MAP_RENDER_MODE mapRenderMode,
+                    out string mapDefinition, out bool mapWrapX))
             {
                 // an invalid scenario id must not hand an unloaded scene to CScene; this was the
                 // crash path when the 0-based ConquestId produced a missing conquest_0
                 pActualConquestMap = null;
                 return;
             }
-            actualMap.scene.Init(areasEnable, mapId);
-            actualMap.mapWidth = actualMap.scene.areaMark.size[0] * 8f;
-            actualMap.mapHeight = actualMap.scene.areaMark.size[1] * 8f;
+            actualMap.scene.Init(areasEnable, mapId, mapRenderMode, mapDefinition, mapWrapX);
+            actualMap.mapWidth = actualMap.scene.size[0];
+            actualMap.mapHeight = actualMap.scene.size[1];
             w = actualMap.mapWidth;
             h = actualMap.mapHeight;
             actualMap.LoadOwnershipFromScenarioData();

@@ -17,6 +17,9 @@ public sealed partial class CBackground
     public ecImage[] backgroundImage = new ecImage[112];
     public ecTexture[] boxTexture = new ecTexture[3];
     public ecImage[] boxImage = new ecImage[3];
+    public ecTexture layeredBackgroundTexture;
+    public ecImage layeredBackgroundImage;
+    public bool layered;
 
     /// <summary>Extending background picture.</summary>
     public CBackground()
@@ -72,11 +75,39 @@ public sealed partial class CBackground
             boxTexture[i] = null;
         }
         ReleaseExtendedBackground();
+        layeredBackgroundImage = null;
+        if (layeredBackgroundTexture != null)
+            ecGraphics.Instance().FreeTexture(layeredBackgroundTexture);
+        layeredBackgroundTexture = null;
+    }
+
+    public void InitLayered(string definition)
+    {
+        ReleaseExtendedBackground();
+        layered = true;
+        var document = new TiXmlDocument(GetPath(definition, null));
+        if (!document.LoadFile(TIXML_ENCODING_UNKNOWN))
+            throw new InvalidDataException($"cannot load layered map definition '{definition}'");
+        TiXmlElement map = document.FirstChildElement("map");
+        if (map == null) throw new InvalidDataException($"{definition}: missing <map>");
+        if (map.QueryIntAttribute("width", out mapSize[0]) != TIXML_SUCCESS || mapSize[0] <= 0 ||
+            map.QueryIntAttribute("height", out mapSize[1]) != TIXML_SUCCESS || mapSize[1] <= 0)
+            throw new InvalidDataException($"{definition}: map width and height must be positive");
+        TiXmlElement background = map.FirstChildElement("background");
+        string backgroundFile = background?.Attribute("image");
+        if (string.IsNullOrWhiteSpace(backgroundFile))
+            throw new InvalidDataException($"{definition}: missing background image");
+        layeredBackgroundTexture = ecGraphics.Instance().LoadTexture(backgroundFile);
+        if (layeredBackgroundTexture == null)
+            throw new InvalidDataException($"{definition}: cannot load background '{backgroundFile}'");
+        layeredBackgroundImage = new ecImage(layeredBackgroundTexture, 0.0f, 0.0f,
+                                             layeredBackgroundTexture.w, layeredBackgroundTexture.h);
     }
 
     public void Init(int MapID, int TotalX, int TotalY, int TotalW, int TotalH, float EnableX,
                      float EnableY, float EnableW, float EnableH)
     {
+        layered = false;
         // Init may run again on a map switch: release the previous set before allocating new arrays.
         ReleaseExtendedBackground();
 
@@ -139,6 +170,11 @@ public sealed partial class CBackground
     /// <summary>Draws the background tiles.</summary>
     public void Render(CCamera camera)
     {
+        if (layered)
+        {
+            layeredBackgroundImage?.Render(0.0f, 0.0f, mapSize[0], mapSize[1]);
+            return;
+        }
         float[] CurrentPos = { 0.0f, 0.0f };
         int i;
         for (i = 0; i < mapCount; i++)
