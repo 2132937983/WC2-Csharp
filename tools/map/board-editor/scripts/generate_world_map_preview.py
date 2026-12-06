@@ -96,7 +96,10 @@ RIVER_NAMES = {
     "orinoco", "mississippi", "missouri", "st. lawrence", "mackenzie", "yukon",
     "volga", "don", "danube", "rhine", "rhein", "nederrijn", "lek", "waal",
     "ijssel", "dnieper", "yangtze", "jinsha",
-    "seine", "marne", "meuse", "maas", "po", "vistula", "oder",
+    "seine", "marne", "meuse", "maas", "loire", "rhone", "po", "vistula", "oder",
+    # The Nile trunk ends at Cairo; its Mediterranean distributaries have
+    # separate feature names in Natural Earth and must be included explicitly.
+    "rosetta branch", "damietta branch",
     "ebro", "douro", "duero", "tagus", "tajo", "tejo", "guadiana",
     "guadalquivir",
     "yalu", "han", "namhan",

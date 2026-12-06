@@ -21,3 +21,12 @@ polygons together with a world-sized ocean base polygon. The coverage is applied
 
 For an existing generated map, `extract_domains_from_svg.py` can bootstrap both files from the
 closed land and water groups in `world-gameplay-background.svg`.
+
+River layer v24 adds Natural Earth `Loire`, `Rhone`, `Rosetta Branch` and
+`Damietta Branch` records (8 additional paths, 282 total). The Nile trunk ends
+near Cairo; the two named delta branches connect it to the Mediterranean.
+All 274 previous river paths retain their coordinates. The editor's updated
+base is `world-gameplay-background-rivers-v24.svg`; the original background SVG
+is retained for existing content-hashed game maps and saves. The same additions
+are included in the independent river layer and the PNG previews. Coastlines,
+island scaling, domain polygons and national boundaries are unchanged.

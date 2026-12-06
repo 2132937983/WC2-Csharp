@@ -19,6 +19,8 @@ const state = {
   selected: new Set(),
   selectedAuxiliaryPathIds: new Set(),
   selectedBlockIds: new Set(),
+  selectedEdges: new Map(),
+  selectionKind: 'select',
   boundaryEdit: null,
   history: [],
   future: [],
@@ -45,11 +47,13 @@ const state = {
   riverPaths: [],
   riverCandidates: [],
   riverNetworks: [],
+  workspaceBrowserStage: null,
+  mergeSourceRegionId: null,
   project: {
     format: "map-board-project",
-    version: 3,
+    version: 4,
     name: "D-Day Coast",
-    source: { image: "world-gameplay-background.svg", width: 9843, height: 5034, format: "svg" },
+    source: { image: "world-gameplay-background-rivers-v24.svg", width: 9843, height: 5034, format: "svg" },
     isolation: { image: "world-domain-boundaries.svg" },
     domains: { source: "world-domains.geojson" },
     workArea: { x: 4580, y: 1780, width: 640, height: 280 },
@@ -74,24 +78,460 @@ const state = {
     partition: null,
     constraintLayout: null,
     blockTargets: {},
+    workspace: { version: 1, stage: "base", lineage: ["base"] },
+    hexWorkspace: null,
+    regionLinks: null,
   },
 };
 
 const ui = Object.fromEntries([
-  "projectName", "backgroundName", "isolationName", "domainName", "guideList", "workAreaText", "modeStatus", "pointerStatus",
+  "projectName", "workspaceStage", "workspaceDocumentCount", "workspaceCurrentDocument", "workspaceFlowOverview", "workspaceDocumentList", "workspaceDocumentDetails", "switchWorkspaceDocumentButton", "captureWorkspaceDocumentButton", "discardWorkspaceDocumentButton", "workspaceCacheUsage", "refreshWorkspaceCacheButton", "cleanupWorkspaceCacheButton", "clearWorkspaceCacheButton", "backgroundName", "isolationName", "domainName", "guideList", "workAreaText", "modeStatus", "pointerStatus",
   "zoomStatus", "cellCount", "oversampleFactor", "boundaryVariation", "smoothingOversample", "smoothingCoreRetention", "smoothingCornerInset", "boundaryDetail", "boundarySmoothing", "junctionEase", "parallelWorkers", "smallRegionThreshold", "blockCellCount", "regionSplitCount",
   "cellMetric", "selectionMetric", "selectionCellMetric", "blockMetric", "blockCellMetric", "validationText", "generationProgress",
   "selectAllTarget", "selectAllButton",
+  "setMergeSourceButton", "mergeIntoSelectedButton", "mergeSourceStatus", "mergeAreaPercent", "mergeAreaHint",
+  "submitHexEditsButton", "manualSplitButton", "hexPartitionHint", "hexShapeRandomness",
   "showCells", "showLines", "showSeeds", "backgroundInput", "isolationInput", "domainInput", "guideInput", "projectInput",
-  "autoGuideCapacity", "generateAutoGuideButton",
   "smoothBoundariesButton", "insetHexCornersButton", "curveInsetCornersButton",
   "constraintGuideName", "constraintProgress", "riverSnapTolerance", "riverConnectionLength", "connectorMinAreaPercent", "generateRiverCandidatesButton",
   "acceptSelectedRiverCandidatesButton", "acceptRiverCandidatesButton", "rejectSelectedRiverCandidatesButton",
   "buildRiverConstraintsButton", "riverCandidateStatus",
   "taskCompleteDialog", "taskCompleteTitle", "taskCompleteMessage",
+  "generateLinksButton", "importLinksInput", "exportLinksButton", "linkStatus", "linkCount", "linkSelection",
+  "selectLinkRegionsButton", "addRegionLinkButton", "removeRegionLinkButton", "restoreRegionLinkButton", "showRegionLinks", "showAllRegionLinks", "exportLinkDocument", "captureLinksButton",
 ].map(id => [id, document.querySelector(`#${id}`)]));
 
 function cloneProject() { return structuredClone(state.project); }
+const WORKSPACE_STAGES = ["base", "hex", "merged", "inset", "smoothed", "presentation", "links", "region-attributes", "link-attributes"];
+const WORKSPACE_LABELS = {
+  base: "底图与约束", hex: "区块修饰", merged: "缩点准备",
+  inset: "缩点结果／待润滑", smoothed: "润滑结果", links: "地块链接",
+  "region-attributes": "地块属性", "link-attributes": "链接属性",
+  presentation: "地图布置",
+};
+const WORKSPACE_DOCUMENT_FIELDS = [
+  "source", "isolation", "domains", "guides", "auxiliaryPaths",
+  "workArea", "cells", "regions", "atomicTopology", "hexWorkspace",
+  "hexInsetCandidates", "hexInsetResult", "seeds", "voronoiSeeds",
+  "partition", "constraintLayout", "vectorBlocks", "blockTargets", "regionLinks", "regionTypes", "regionEconomy", "regionTerrain", "linkAttributes", "attributeDefaults", "regionGeography", "linkGeography", "regionPresentation", "presentationPreviewTypes",
+];
+const WORKSPACE_PARAMETER_IDS = ["cellCount", "oversampleFactor", "smoothingOversample",
+  "smoothingCornerInset", "boundarySmoothing", "junctionEase", "smallRegionThreshold", "mergeAreaPercent",
+  "blockCellCount", "regionSplitCount", "hexShapeRandomness",
+  "riverSnapTolerance", "riverConnectionLength", "connectorMinAreaPercent"];
+function workspaceDocumentId() {
+  return globalThis.crypto?.randomUUID?.() ||
+    `workspace-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+function captureWorkspaceData(project = state.project) {
+  // The archive serializes synchronously into an immutable blob. Avoid first
+  // duplicating the complete geometry and global source layers in JS objects.
+  const copy=globalThis.boardWorkspaceArchive ? value=>value : structuredClone;
+  return {
+    ...Object.fromEntries(WORKSPACE_DOCUMENT_FIELDS.map(field =>
+      [field, copy(project[field] ?? null)])),
+    runtimeVectorDomainComponents: copy(state.vectorDomainComponents || []),
+    runtimeRawVoronoiCells: copy(state.rawVoronoiCells || []),
+    parameters: Object.fromEntries(WORKSPACE_PARAMETER_IDS.map(id => [id, ui[id].value])),
+    inputs: {
+      background: state.background?.src || null,
+      isolationImage: state.isolationImage?.src || null,
+      domainPolygons: copy(state.domainPolygons),
+      isolationPaths: copy(state.isolationPaths),
+      guidePaths: copy([...state.guidePaths]),
+      guideImages: [...state.guideImages].map(([id, image]) => [id, image.src]),
+      guideConstraintPolygons: copy([...state.guideConstraintPolygons]),
+      unifiedConstraintPolygons: copy(state.unifiedConstraintPolygons),
+      unifiedConstraintScope: copy(state.unifiedConstraintScope),
+      unifiedConstraintGuideIds: [...state.unifiedConstraintGuideIds],
+      activeConstraintGuideId: state.activeConstraintGuideId,
+    },
+  };
+}
+async function prepareWorkspaceInputs(inputs, clone = true) {
+  if (!inputs) return null;
+  const [background, isolationImage, guideImages] = await Promise.all([
+    inputs.background ? loadImage(inputs.background) : null,
+    inputs.isolationImage ? loadImage(inputs.isolationImage) : null,
+    Promise.all((inputs.guideImages || []).map(async ([id, src]) => [id, await loadImage(src)])),
+  ]);
+  return { ...(clone ? structuredClone(inputs) : inputs), background, isolationImage,
+    guideImages: new Map(guideImages), guidePaths: new Map(inputs.guidePaths || []),
+    guideConstraintPolygons: new Map(inputs.guideConstraintPolygons || []) };
+}
+function installWorkspaceInputs(inputs) {
+  if (!inputs) return;
+  Object.assign(state, inputs);
+  state.isolationConstraintCache = null;
+  state.riverCandidates = [];
+  state.riverNetworks = [];
+  state.riverPaths = state.guidePaths.get("rivers") || [];
+}
+function inferWorkspaceStage(project) {
+  if (project.hexInsetResult?.length) return "inset";
+  if (project.hexWorkspace || project.atomicTopology?.source === "hex-resample") return "hex";
+  return "base";
+}
+function ensureWorkspace(project = state.project) {
+  project.version = Math.max(4, Number(project.version) || 0);
+  // Earlier MERGED documents were still editable Hex results, not submissions.
+  if (project.workspace && (project.workspace.version || 0) < 3) {
+    if (project.workspace.stage === "merged") project.workspace.stage = "hex";
+    for (const document of project.workspace.documents || []) if (document.stage === "merged") {
+      document.stage = "hex";
+      document.name = (document.name || "修饰文件").replace("MERGED 工作区", "区块修饰");
+    }
+    if (project.workspace.stageSources?.merged) {
+      project.workspace.stageSources.hex = project.workspace.stageSources.merged;
+      delete project.workspace.stageSources.merged;
+    }
+  }
+  const inferred = inferWorkspaceStage(project);
+  const stage = WORKSPACE_STAGES.includes(project.workspace?.stage)
+    ? project.workspace.stage : inferred;
+  let documents = Array.isArray(project.workspace?.documents)
+    ? project.workspace.documents.filter(document => document?.id &&
+      WORKSPACE_STAGES.includes(document.stage) && (document.data || document.archiveKey)) : [];
+  let currentDocumentId = project.workspace?.currentDocumentId;
+  // v2 briefly created a redundant BASE migration document immediately before
+  // a "BASE 输入 N" document. Collapse that pair while preserving descendants.
+  for (const legacy of documents.filter(document =>
+    document.stage === "base" && /^BASE 输入 \d+$/.test(document.name || ""))) {
+    const parent = documents.find(document => document.id === legacy.parentId);
+    const siblingCount = documents.filter(document => document.parentId === parent?.id).length;
+    if (!parent || parent.stage !== "base" || siblingCount !== 1) continue;
+    legacy.name = parent.name || "BASE 工作区 1";
+    legacy.parentId = parent.parentId || null;
+    documents = documents.filter(document => document.id !== parent.id);
+    for (const document of documents)
+      if (document.parentId === parent.id) document.parentId = legacy.id;
+    if (currentDocumentId === parent.id) currentDocumentId = legacy.id;
+    if (project.workspace?.stageSources?.base === parent.id)
+      project.workspace.stageSources.base = legacy.id;
+  }
+  if (!documents.length) {
+    const id = workspaceDocumentId();
+    documents = [{ id, stage, name: `${WORKSPACE_LABELS[stage]} 1`,
+      createdAt: new Date().toISOString(), parentId: null,
+      data: captureWorkspaceData(project) }];
+    currentDocumentId = id;
+  }
+  if (!documents.some(document => document.id === currentDocumentId))
+    currentDocumentId = documents.at(-1).id;
+  const stageSources = Object.fromEntries(WORKSPACE_STAGES.map(item => {
+    const configured = project.workspace?.stageSources?.[item];
+    const fallback = [...documents].reverse().find(document => document.stage === item)?.id || null;
+    return [item, documents.some(document => document.id === configured) ? configured : fallback];
+  }));
+  project.workspace = { version: 3, stage, currentDocumentId, documents, stageSources,
+    linkExportDocumentId: project.workspace?.linkExportDocumentId,
+    regionAttributeExportDocumentId: project.workspace?.regionAttributeExportDocumentId,
+    linkAttributeExportDocumentId: project.workspace?.linkAttributeExportDocumentId,
+    economyExportDocumentId: project.workspace?.economyExportDocumentId,
+    regionGeographyExportDocumentId: project.workspace?.regionGeographyExportDocumentId,
+    linkGeographyExportDocumentId: project.workspace?.linkGeographyExportDocumentId,
+    presentationExportDocumentId: project.workspace?.presentationExportDocumentId,
+    presentationTypeDocumentId: project.workspace?.presentationTypeDocumentId,
+    liveInputs: project.workspace?.liveInputs, liveRuntime: project.workspace?.liveRuntime };
+  project.hexWorkspace ??= null;
+  for(const document of documents)globalThis.boardWorkspaceArchive?.archive(document);
+  return project.workspace;
+}
+function workspaceStage() { return ensureWorkspace().stage; }
+function setWorkspaceStage(stage) {
+  if (!WORKSPACE_STAGES.includes(stage)) throw new Error(`Unknown workspace stage: ${stage}`);
+  const workspace = ensureWorkspace();
+  workspace.stage = stage;
+}
+function workspaceAllows(...stages) { return stages.includes(workspaceStage()); }
+function captureWorkspaceDocument(stage = workspaceStage(), name = null) {
+  if (!WORKSPACE_STAGES.includes(stage)) throw new Error(`Unknown workspace stage: ${stage}`);
+  const workspace = ensureWorkspace();
+  const count = workspace.documents.filter(document => document.stage === stage).length + 1;
+  const document = {
+    id: workspaceDocumentId(), stage,
+    name: name || `${WORKSPACE_LABELS[stage]} ${count}`,
+    createdAt: new Date().toISOString(),
+    parentId: workspace.currentDocumentId || null,
+    data: captureWorkspaceData(),
+  };
+  if(stage === 'links') {
+    // The graph handle is small and immutable; other branches can select it
+    // without deserializing the archived map geometry.
+    document.linkData = state.project.regionLinks;
+    const sourceId=state.project.regionLinks?.sourceDocumentId;
+    if(workspace.documents.some(item=>item.id===sourceId))document.parentId=sourceId;
+    workspace.linkExportDocumentId = document.id;
+  }
+  if(stage==='presentation'){
+    document.presentationData=state.project.regionPresentation;
+    workspace.presentationExportDocumentId=document.id;
+  }
+  for (const [attributeStage, field, selection] of [
+    ['region-attributes','regionTypes','regionAttributeExportDocumentId'],
+    ['region-attributes','regionEconomy','economyExportDocumentId'],
+    ['link-attributes','linkAttributes','linkAttributeExportDocumentId']]) if(stage===attributeStage) {
+    const kind=field==='regionTypes'?'region':field==='regionEconomy'?'economy':'link';
+    document.attributeResources={...document.attributeResources,[kind]:state.project[field]};
+    document.parentId=state.project[field]?.sourceDocumentId||document.parentId;
+    workspace[selection]=document.id;
+  }
+  for(const [kind,field,selection,stages] of [
+    ['region','regionGeography','regionGeographyExportDocumentId',['hex','merged','inset','smoothed','region-attributes']],
+    ['link','linkGeography','linkGeographyExportDocumentId',['links','link-attributes']]])
+    if(stages.includes(stage)&&state.project[field]){
+      document.geographyData={...document.geographyData,[kind]:state.project[field]};workspace[selection]=document.id;
+    }
+  globalThis.boardWorkspaceArchive?.archive(document);
+  workspace.documents.push(document);
+  workspace.currentDocumentId = document.id;
+  workspace.stageSources[stage] = document.id;
+  workspace.stage = stage;
+  state.workspaceBrowserStage = stage;
+  return document;
+}
+async function switchWorkspaceDocument(documentId) {
+  if (state.generating) return;
+  const workspace = ensureWorkspace();
+  const document = workspace.documents.find(item => item.id === documentId);
+  if (!document) throw new Error("所选工作区文件不存在");
+  let inputs,data;
+  const fromArchive=!document.data;
+  try {
+    data=document.data||await globalThis.boardWorkspaceArchive.read(document);
+    inputs = await prepareWorkspaceInputs(data.inputs,!fromArchive);
+  }
+  catch (error) {
+    ui.validationText.textContent = `工作区数据源加载失败：${error.message || error}`;
+    return;
+  }
+  snapshot();
+  for (const field of WORKSPACE_DOCUMENT_FIELDS)
+    if (field in data || ['regionTypes','regionEconomy','regionTerrain','linkAttributes','attributeDefaults','regionGeography','linkGeography','regionPresentation','presentationPreviewTypes'].includes(field))
+      state.project[field] = fromArchive ? data[field] ?? null : structuredClone(data[field] ?? null);
+  installWorkspaceInputs(inputs);
+  for (const [id, value] of Object.entries(data.parameters || {}))
+    if (WORKSPACE_PARAMETER_IDS.includes(id)) ui[id].value = value;
+  state.vectorDomainComponents = fromArchive ? data.runtimeVectorDomainComponents || [] : structuredClone(data.runtimeVectorDomainComponents || []);
+  state.rawVoronoiCells = fromArchive ? data.runtimeRawVoronoiCells || [] : structuredClone(data.runtimeRawVoronoiCells || []);
+  state.project.workspace.currentDocumentId = document.id;
+  state.project.workspace.stage = document.stage;
+  state.project.workspace.stageSources[document.stage] = document.id;
+  state.workspaceBrowserStage = document.stage;
+  state.selected.clear();
+  state.selectedBlockIds.clear();
+  state.selectedAuxiliaryPathIds.clear();
+  state.workAreaDisplayX = null;
+  refreshAll();
+  focusWorkArea();
+}
+function workspaceDocumentLabel(document, currentId = null) {
+  const time = document.createdAt ? new Date(document.createdAt).toLocaleString("zh-CN", {
+    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }) : "未知时间";
+  return `${document.id === currentId ? "● " : ""}${document.name} · ${time}`;
+}
+async function discardWorkspaceDocument(documentId) {
+  if (state.generating) return;
+  let workspace = ensureWorkspace();
+  const selected = workspace.documents.find(item => item.id === documentId);
+  if (!selected || selected.id === workspace.currentDocumentId) return;
+  if (!confirm(`丢弃「${selected.name}」？\n将删除该文件的本地快照，并清空撤销/重做历史。下游文件及当前编辑内容保留。\n已经保存到磁盘的工程文件不受影响。此操作不可撤销。`)) return;
+  state.generating = true;
+  refreshWorkspaceDocuments();
+  try {
+    const revisions = [selected, ...[...state.history, ...state.future].flatMap(entry =>
+      entry.project?.workspace?.documents?.filter(item => item.id === selected.id) || [])];
+    await globalThis.boardWorkspaceArchive?.discard(revisions);
+    workspace = ensureWorkspace();
+    workspace.documents = workspace.documents.filter(item => item.id !== selected.id);
+    if(workspace.linkExportDocumentId === selected.id) workspace.linkExportDocumentId = null;
+    for(const field of ['regionAttributeExportDocumentId','economyExportDocumentId','linkAttributeExportDocumentId','regionGeographyExportDocumentId','linkGeographyExportDocumentId','presentationExportDocumentId','presentationTypeDocumentId'])
+      if(workspace[field]===selected.id)workspace[field]=null;
+    for (const item of workspace.documents)
+      if (item.parentId === selected.id) item.parentId = selected.parentId || null;
+    for (const [stage, id] of Object.entries(workspace.stageSources))
+      if (id === selected.id) workspace.stageSources[stage] =
+        [...workspace.documents].reverse().find(item => item.stage === stage)?.id || null;
+    state.history.length = 0;
+    state.future.length = 0;
+    ui.validationText.textContent = `已丢弃「${selected.name}」及其本地快照；请保存工程以更新磁盘文件。`;
+  } catch (error) {
+    ui.validationText.textContent = `丢弃工作区文件失败：${error.message || error}`;
+  } finally {
+    state.generating = false;
+    refreshAll();
+  }
+}
+function workspaceArchiveReferences() {
+  return [state.project, ...state.history.map(entry => entry.project),
+    ...state.future.map(entry => entry.project)].flatMap(project => project?.workspace?.documents || []);
+}
+async function manageWorkspaceCache(action = "stats") {
+  if (state.generating) return;
+  const archive = globalThis.boardWorkspaceArchive;
+  if (!archive) { ui.workspaceCacheUsage.textContent = "当前浏览器未启用 IndexedDB 历史缓存"; return; }
+  if (action !== "stats" && !confirm(action === "clear"
+    ? "清空本站全部本地历史缓存？\n将移除所有历史文件及撤销/重做记录，仅保留当前编辑内容和一份内存快照。刷新后无法恢复，请保存工程。\n请先关闭其他编辑器页面。磁盘工程和地图包不会删除。"
+    : "清理当前工程及撤销/重做历史均未引用的快照？\n包括刷新后遗留的快照；它们将无法再恢复。请先关闭其他编辑器页面。")) return;
+  state.generating = true;
+  refreshWorkspaceDocuments();
+  ui.workspaceCacheUsage.textContent = "正在处理本地历史缓存…";
+  try {
+    if (action === "clear") {
+      let workspace = ensureWorkspace();
+      const document = { id: workspaceDocumentId(), stage: workspace.stage,
+        name: `${WORKSPACE_LABELS[workspace.stage]}（仅内存）`,
+        parentId: null, createdAt: new Date().toISOString(), data: captureWorkspaceData() };
+      await archive.clearKeeping(document);
+      workspace = ensureWorkspace();
+      workspace.documents = [document];
+      workspace.currentDocumentId = document.id;
+      workspace.linkExportDocumentId = document.stage === 'links' ? document.id : null;
+      workspace.regionAttributeExportDocumentId = document.stage === 'region-attributes' ? document.id : null;
+      workspace.economyExportDocumentId = document.stage === 'region-attributes' ? document.id : null;
+      workspace.linkAttributeExportDocumentId = document.stage === 'link-attributes' ? document.id : null;
+      workspace.regionGeographyExportDocumentId=state.project.regionGeography?document.id:null;
+      workspace.presentationExportDocumentId=workspace.stage==='presentation'&&state.project.regionPresentation?document.id:null;
+      workspace.presentationTypeDocumentId=null;
+      workspace.linkGeographyExportDocumentId=state.project.linkGeography?document.id:null;
+      workspace.stageSources = Object.fromEntries(WORKSPACE_STAGES.map(stage =>
+        [stage, stage === document.stage ? document.id : null]));
+      state.workspaceBrowserStage = document.stage;
+      state.history.length = 0; state.future.length = 0;
+      ui.validationText.textContent = "已清空本地历史缓存，当前编辑内容保留于内存；请保存工程。";
+    } else if (action === "cleanup") {
+      const removed = await archive.cleanup(workspaceArchiveReferences());
+      ui.validationText.textContent = `已清理 ${removed.count} 份无引用快照。`;
+    }
+    const stats = await archive.stats(workspaceArchiveReferences());
+    const size = bytes => `${(bytes / 1048576).toFixed(2)} MiB`;
+    ui.workspaceCacheUsage.textContent = `IndexedDB 快照数据：${size(stats.bytes)}（${stats.count} 份）；` +
+      `其中无引用：${size(stats.unusedBytes)}（${stats.unusedCount} 份）；内存保留：${size(stats.memoryBytes)}。`;
+  } catch (error) {
+    ui.workspaceCacheUsage.textContent = `缓存操作失败：${error.message || error}`;
+  } finally {
+    state.generating = false;
+    refreshAll();
+  }
+}
+function refreshWorkspaceDocuments() {
+  const workspace = ensureWorkspace();
+  const current = workspace.documents.find(item => item.id === workspace.currentDocumentId);
+  state.workspaceBrowserStage = WORKSPACE_STAGES.includes(state.workspaceBrowserStage)
+    ? state.workspaceBrowserStage : (current?.stage || workspace.stage);
+  const previousSelection = ui.workspaceDocumentList.value;
+  const visibleDocuments = workspace.documents.filter(item =>
+    item.stage === state.workspaceBrowserStage);
+  ui.workspaceDocumentList.replaceChildren(...[...visibleDocuments].reverse().map(item => {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = workspaceDocumentLabel(item, workspace.currentDocumentId);
+    return option;
+  }));
+  const preferred = workspace.stageSources[state.workspaceBrowserStage];
+  ui.workspaceDocumentList.value = visibleDocuments.some(item => item.id === previousSelection)
+    ? previousSelection : visibleDocuments.some(item => item.id === preferred)
+      ? preferred : visibleDocuments.at(-1)?.id || "";
+  const selected = workspace.documents.find(document => document.id === ui.workspaceDocumentList.value);
+  const parent = selected?.parentId && workspace.documents.find(document => document.id === selected.parentId);
+  ui.workspaceCurrentDocument.innerHTML = current
+    ? `<span>当前正在使用</span><b>${current.name}</b>${WORKSPACE_LABELS[current.stage]}`
+    : "当前文件尚未建立";
+  ui.workspaceDocumentDetails.innerHTML = selected
+    ? `<b>${selected.name}</b><br>${WORKSPACE_LABELS[selected.stage]}<br>` +
+      `${new Date(selected.createdAt).toLocaleString("zh-CN")}` +
+      (parent ? `<br>来源：${parent.name}` : "<br>根文件")
+      + (selected.archiveError ? '<br>本地历史写入失败，暂存于内存；请保存工程。' : selected.archiveKey?.includes(":memory:")
+        ? '<br>历史数据：仅存于内存，请保存工程。' : selected.archiveKey ? '<br>历史数据：本地数据库，切换时按需加载。' : '')
+    : `该阶段还没有文件。请先从前一阶段生成，或保存当前状态。`;
+  ui.workspaceDocumentCount.textContent = `${workspace.documents.length} 份文件`;
+  ui.discardWorkspaceDocumentButton.disabled = state.generating || !selected ||
+    selected.id === workspace.currentDocumentId;
+  ui.captureWorkspaceDocumentButton.disabled = state.generating;
+  for (const control of [ui.refreshWorkspaceCacheButton, ui.cleanupWorkspaceCacheButton, ui.clearWorkspaceCacheButton])
+    control.disabled = state.generating || !globalThis.boardWorkspaceArchive;
+  ui.switchWorkspaceDocumentButton.disabled = state.generating || !selected ||
+    selected.id === workspace.currentDocumentId;
+  ui.switchWorkspaceDocumentButton.textContent = selected && selected.id !== workspace.currentDocumentId
+    ? `切换到「${selected.name}」` : "当前已在使用这份文件";
+  const activePath = new Set();
+  for (let cursor = current; cursor && !activePath.has(cursor.id);) {
+    activePath.add(cursor.id);
+    cursor = cursor.parentId
+      ? workspace.documents.find(item => item.id === cursor.parentId) : null;
+  }
+  ui.workspaceFlowOverview.replaceChildren(...WORKSPACE_STAGES.map(stageName => {
+    const column = document.createElement("div");
+    column.className = "workspace-flow-stage";
+    column.dataset.stage = stageName;
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "workspace-flow-stage-title";
+    title.textContent = WORKSPACE_LABELS[stageName];
+    title.classList.toggle("active", stageName === state.workspaceBrowserStage);
+    title.addEventListener("click", () => {
+      state.workspaceBrowserStage = stageName;
+      refreshWorkspaceDocuments();
+    });
+    const nodes = document.createElement("div");
+    nodes.className = "workspace-flow-nodes";
+    const stageDocuments = workspace.documents.filter(item => item.stage === stageName);
+    if (!stageDocuments.length) {
+      const empty = document.createElement("div");
+      empty.className = "workspace-flow-empty";
+      empty.textContent = "尚无";
+      nodes.append(empty);
+    } else for (const item of stageDocuments) {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = "workspace-flow-node";
+      node.dataset.documentId = item.id;
+      node.classList.toggle("on-path", activePath.has(item.id));
+      node.classList.toggle("current", item.id === workspace.currentDocumentId);
+      node.textContent = item.name;
+      node.title = `${item.name}\n${new Date(item.createdAt).toLocaleString("zh-CN")}`;
+      node.addEventListener("click", () => {
+        state.workspaceBrowserStage = stageName;
+        workspace.stageSources[stageName] = item.id;
+        ui.workspaceDocumentList.value = "";
+        refreshWorkspaceDocuments();
+      });
+      nodes.append(node);
+    }
+    column.append(title, nodes);
+    return column;
+  }));
+  requestAnimationFrame(() => drawWorkspaceFlowLinks(activePath));
+}
+function drawWorkspaceFlowLinks(activePath) {
+  const overview = ui.workspaceFlowOverview;
+  overview.querySelector("svg")?.remove();
+  const nodes = new Map([...overview.querySelectorAll("[data-document-id]")]
+    .map(node => [node.dataset.documentId, node]));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const width = overview.scrollWidth, height = overview.scrollHeight;
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.classList.add("workspace-flow-links");
+  const bounds = overview.getBoundingClientRect();
+  const point = (node, right) => {
+    const box = node.getBoundingClientRect();
+    return { x: (right ? box.right : box.left) - bounds.left + overview.scrollLeft,
+      y: box.top + box.height / 2 - bounds.top + overview.scrollTop };
+  };
+  for (const item of ensureWorkspace().documents) {
+    const parent = nodes.get(item.parentId), child = nodes.get(item.id);
+    if (!parent || !child) continue;
+    const a = point(parent, true), b = point(child, false);
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    const bend = Math.max(14, Math.abs(b.x - a.x) / 2);
+    path.setAttribute("d", `M ${a.x} ${a.y} C ${a.x + bend} ${a.y}, ${b.x - bend} ${b.y}, ${b.x} ${b.y}`);
+    path.classList.toggle("on-path", activePath.has(item.id) && activePath.has(item.parentId));
+    svg.append(path);
+  }
+  overview.prepend(svg);
+}
 function normalizeAuxiliaryPaths(project = state.project) {
   project.auxiliaryPaths ??= [];
   if (project.constraintPaths?.length) {
@@ -129,13 +569,15 @@ function showTaskComplete(message, title = "任务完成") {
   ui.taskCompleteDialog.showModal();
 }
 function snapshot() {
-  state.history.push(JSON.stringify(state.project));
-  if (state.history.length > 60) state.history.shift();
   state.future.length = 0;
+  if(globalThis.boardEditorHistory)boardEditorHistory.pushUndo(state,state.history);
+  else {state.history.push(JSON.stringify(state.project));if(state.history.length>8)state.history.shift();}
   syncUndoButtons();
 }
 function restore(serialized) {
-  state.project = JSON.parse(serialized);
+  state.project = typeof serialized==='string' ? JSON.parse(serialized) : boardEditorHistory.cloneEditable(serialized.project);
+  if(typeof serialized!=='string')state.vectorDomainComponents=structuredClone(serialized.vectorDomainComponents||[]);
+  ensureWorkspace();
   state.project.voronoiSeeds ??= [];
   state.workAreaDisplayX = null;
   normalizeAuxiliaryPaths();
@@ -147,13 +589,17 @@ function restore(serialized) {
 }
 function undo() {
   if (!state.history.length) return;
-  state.future.push(JSON.stringify(state.project));
-  restore(state.history.pop());
+  const target=state.history.pop();
+  if(globalThis.boardEditorHistory)boardEditorHistory.pushUndo(state,state.future);
+  else state.future.push(JSON.stringify(state.project));
+  restore(target);
 }
 function redo() {
   if (!state.future.length) return;
-  state.history.push(JSON.stringify(state.project));
-  restore(state.future.pop());
+  const target=state.future.pop();
+  if(globalThis.boardEditorHistory)boardEditorHistory.pushUndo(state,state.history);
+  else state.history.push(JSON.stringify(state.project));
+  restore(target);
 }
 function syncUndoButtons() {
   document.querySelector("#undoButton").disabled = !state.history.length;
@@ -166,6 +612,14 @@ function loadImage(url) {
     image.onload = () => resolve(image);
     image.onerror = reject;
     image.src = url;
+  });
+}
+function readImageSource(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
   });
 }
 
@@ -271,7 +725,7 @@ async function loadConstraintGeoJson(source) {
 
 async function loadDefaults() {
   try {
-    state.background = await loadImage("../../../WC2/assets/maps/world-gameplay-background.svg?v=23");
+    state.background = await loadImage("../../../WC2/assets/maps/world-gameplay-background-rivers-v24.svg?v=24");
   } catch {
     ui.validationText.textContent = "默认底图加载失败，请通过左侧按钮选择底图。";
   }
@@ -282,7 +736,7 @@ async function loadDefaults() {
     state.guidePaths.set("national-borders", loaded[1].map(path => path.points));
   } catch { /* Optional authoring guide. */ }
   try {
-    const source = "../../../WC2/assets/maps/world-rivers.svg?v=23";
+    const source = "../../../WC2/assets/maps/world-rivers.svg?v=24";
     const loaded = await Promise.all([loadImage(source), loadIsolationSvg(source)]);
     state.guideImages.set("rivers", loaded[0]);
     state.riverPaths = loaded[1].map(path => path.points);
@@ -375,29 +829,38 @@ function drawScopedGuidePaths(paths, alpha = 1) {
 function drawHexResampleOutlines() {
   if (state.project.atomicTopology?.source !== "hex-resample" ||
       !state.project.cells.length || !state.project.regions.length) return;
-  if (!state.hexResampleOutlinePath) {
-    const cellsById = new Map(state.project.cells.map(cell => [cell.id, cell]));
-    const path = new Path2D();
-    for (const region of state.project.regions) {
-      if (region.outline?.length) {
-        for (const polygon of coordinatesToPoints(region.outline))
-          tracePointPolygon(path, polygon);
-        continue;
-      }
-      for (const cellId of region.cellIds) {
-        const cell = cellsById.get(cellId);
-        if (!cell) continue;
-        for (const polygon of cellPolygons(cell)) tracePointPolygon(path, polygon);
-      }
+  const cache = state.vectorRenderCache;
+  if (!cache || cache.cells !== state.project.cells) return;
+  const traceRegion = (path, region, cellsById) => {
+    if (region.outline?.length) {
+      for (const polygon of coordinatesToPoints(region.outline)) tracePointPolygon(path, polygon);
+    } else for (const cellId of region.cellIds) {
+      const cell = cellsById.get(cellId);
+      if (cell) for (const polygon of cellPolygons(cell)) tracePointPolygon(path, polygon);
     }
-    state.hexResampleOutlinePath = path;
+  };
+  if (!cache.hexBoundaryPath) {
+    const cellsById = new Map(state.project.cells.map(cell => [cell.id, cell]));
+    cache.hexBoundaryPath = cache.directEdgePath || new Path2D();
+    if (!cache.directEdgePath) for (const region of state.project.regions)
+      traceRegion(cache.hexBoundaryPath, region, cellsById);
   }
   ctx.save();
   ctx.strokeStyle = "rgba(10,14,17,.96)";
   ctx.lineWidth = 1.15 / state.transform.scale;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  ctx.stroke(state.hexResampleOutlinePath);
+  ctx.miterLimit = 1;
+  ctx.stroke(cache.hexBoundaryPath);
+  if (state.selected.size) {
+    const cellsById = new Map(state.project.cells.map(cell => [cell.id, cell]));
+    const path = new Path2D();
+    for (const region of state.project.regions)
+      if (region.cellIds.some(id => state.selected.has(id))) traceRegion(path, region, cellsById);
+    ctx.strokeStyle = "#ffd56d";
+    ctx.lineWidth = 1.8 / state.transform.scale;
+    ctx.stroke(path);
+  }
   ctx.restore();
 }
 
@@ -436,6 +899,10 @@ function draw() {
   // The resampler supplies topology, not drawable edge segments. Keep this as
   // the final map-layer pass so later fills and guide rasters cannot cover it.
   if (ui.showCells.checked) drawHexResampleOutlines();
+  globalThis.boardLinkUI?.draw(ctx);
+  globalThis.boardAttributeUI?.draw(ctx);
+  globalThis.boardPresentationUI?.draw(ctx);
+  globalThis.boardSelection?.draw(ctx);
   if (state.boundaryEdit) {
     ctx.beginPath();
     ctx.arc(state.boundaryEdit.point.x, state.boundaryEdit.point.y,
@@ -917,6 +1384,12 @@ function drawCells() {
     ctx.fillStyle = "rgba(255,199,68,.55)";
     ctx.fill("evenodd");
   }
+
+  // Hex outlines are stroked once, after all map fills, from this render cache.
+  // A second earlier stroke with miter joins leaves whiskers at clipped corners
+  // which the later rounded stroke cannot erase.
+  if (state.project.atomicTopology?.source === "hex-resample" &&
+      !state.generationPreviewCells) return;
 
   const outlinedCellIds = new Set(outlinedRegions.flatMap(region => region.cellIds));
   const outlineTag = outlinedRegions.map(region => region.id).sort().join(",");
@@ -1773,7 +2246,7 @@ function drawSeeds() {
   }
 }
 function drawActiveGesture() {
-  if (!state.dragStart || !state.dragCurrent || !["frame", "line"].includes(state.mode)) return;
+  if (!state.dragStart || !state.dragCurrent || !["frame", "line", "split", "edge-redraw"].includes(state.mode)) return;
   ctx.save();
   ctx.strokeStyle = state.mode === "frame" ? "#fff" : "#ff4f87";
   ctx.lineWidth = 2 / state.transform.scale;
@@ -5193,16 +5666,17 @@ function downloadBoundarySmoothingDiagnostics(diagnostics) {
     new Blob([JSON.stringify(diagnostics, null, 2)], { type: "application/json" }));
 }
 
-async function smoothCurrentBoundaries() {
-  if (state.generating || !state.project.cells.length) return;
+async function smoothCurrentBoundaries(options = {}) {
+  const embedded = Boolean(options.embedded);
+  if ((!embedded && state.generating) || !state.project.cells.length) return false;
   if (state.project.partition) {
     ui.validationText.textContent = "栅格分区仍使用动态显示平滑；当前独立操作只处理矢量地块。";
     return;
   }
   const vectorCells = state.project.cells.filter(cell => cellPolygons(cell).length);
   if (!vectorCells.length) return;
-  snapshot();
-  state.generating = true;
+  if (!embedded) snapshot();
+  if (!embedded) state.generating = true;
   ui.smoothBoundariesButton.disabled = true;
   ui.generationProgress.hidden = false;
   ui.generationProgress.value = 0;
@@ -5246,13 +5720,14 @@ async function smoothCurrentBoundaries() {
       throw new Error(`重采样返回了 ${geometries.length}/${vectorCells.length} 个 owner`);
     const replacementsById = new Map();
     const primaryCellByOwner = new Map();
+    const componentCellsByOwner = new Map();
     const discardedCellIds = new Set();
     let nextCellId = state.project.cells.reduce((maximum, cell) =>
       Math.max(maximum, cell.id), -1) + 1;
     for (let index = 0; index < vectorCells.length; index++) {
       const source = vectorCells[index];
-      const components = geometries[index].map(polygon =>
-        vectorCellFromGeometry([polygon], { ...source, polygons: undefined }))
+      const components = geometries[index].map((polygon, componentIndex) =>
+        vectorCellFromGeometry([polygon], { ...source, polygons: undefined, hexOwnerComponent: componentIndex }))
         .filter(Boolean);
       if (!components.length) {
         discardedCellIds.add(source.id);
@@ -5263,6 +5738,7 @@ async function smoothCurrentBoundaries() {
         cell.id = componentIndex ? nextCellId++ : source.id;
       });
       primaryCellByOwner.set(index, components[0].id);
+      componentCellsByOwner.set(index, components.map(cell => cell.id));
       replacementsById.set(source.id, components);
     }
     state.project.cells = state.project.cells.flatMap(cell =>
@@ -5273,42 +5749,62 @@ async function smoothCurrentBoundaries() {
           ? [] : (replacementsById.get(cellId)?.map(cell => cell.id) || [cellId])) }))
       .filter(region => region.cellIds.length);
     ui.validationText.textContent = "正在从六边形重采样结果重建拓扑…";
-    installHexResampleAtomicTopology(geometries.adjacency || [], primaryCellByOwner);
+    installHexResampleAtomicTopology(
+      geometries.hexWorkspace, primaryCellByOwner, componentCellsByOwner);
+    const atomsByOriginalOwner = new Map();
+    for (const atom of state.project.hexWorkspace.atoms) {
+      if (!atomsByOriginalOwner.has(atom.originalOwner)) atomsByOriginalOwner.set(atom.originalOwner, []);
+      atomsByOriginalOwner.get(atom.originalOwner).push(atom);
+    }
+    const componentAt = (owner, point) => {
+      const atom = (atomsByOriginalOwner.get(owner) || [])
+        .reduce((nearest, candidate) => {
+          const distance = Math.hypot(candidate.center.x - point.x, candidate.center.y - point.y);
+          return !nearest || distance < nearest.distance ? { atom: candidate, distance } : nearest;
+        }, null)?.atom;
+      return atom?.currentCellId ?? primaryCellByOwner.get(owner);
+    };
     state.project.hexInsetCandidates = (geometries.insetCandidates || []).map(candidate => ({
-      cellId: primaryCellByOwner.get(candidate.owner),
-      firstNeighborCellId: primaryCellByOwner.get(candidate.firstNeighbor),
-      secondNeighborCellId: primaryCellByOwner.get(candidate.secondNeighbor),
+      cellId: componentAt(candidate.owner, candidate.point),
+      firstNeighborCellId: componentAt(candidate.firstNeighbor, candidate.point),
+      secondNeighborCellId: componentAt(candidate.secondNeighbor, candidate.point),
       point: candidate.point,
       center: candidate.center,
     })).filter(candidate => candidate.cellId != null &&
       candidate.firstNeighborCellId != null && candidate.secondNeighborCellId != null);
     const disconnectedRegionCount = splitDisconnectedRegionsAlongAtomicTopology();
     await rebuildTopologyGeometry(state.project.regions, "重建六边形采样地块轮廓");
+    setWorkspaceStage("hex");
+    captureWorkspaceDocument("hex");
     refreshAll();
-    showTaskComplete(
+    if (!embedded) showTaskComplete(
       `已用 ${geometries.sampledCount ?? targetCellCount} 个规则六边形重采样 ` +
       `${logicalRegionCount} 个逻辑地块（目标 ${targetCellCount}）；` +
       `地形、国界和岛屿硬边界已保留；拆除了 ${disconnectedRegionCount} 个离散地块分量；` +
       "本轮未执行内缩和端点平滑。",
       "范围六边形重采样完成");
+    return { sampledCount: geometries.sampledCount ?? targetCellCount,
+      logicalRegionCount, disconnectedRegionCount };
   } catch (error) {
+    if (embedded) throw error;
     ui.validationText.textContent = `范围六边形重采样失败：${error?.message || error}`;
     showTaskComplete(ui.validationText.textContent, "范围六边形重采样失败");
+    return false;
   } finally {
-    state.generating = false;
-    ui.smoothBoundariesButton.disabled = false;
-    ui.generationProgress.hidden = true;
+    if (!embedded) state.generating = false;
+    if (!embedded) ui.generationProgress.hidden = true;
+    if (!embedded) refreshAll();
   }
 }
 
 async function insetResampledOuterPoints() {
-  if (state.generating) return;
+  if (state.generating || !workspaceAllows("merged")) return;
   if (state.project.atomicTopology?.source !== "hex-resample" ||
       !state.project.hexInsetCandidates?.length) {
     ui.validationText.textContent = "请先执行当前工作框的六边形重采样";
     return;
   }
-  const maximum = Math.max(0, Math.min(.6,
+  const maximum = Math.max(0, Math.min(.8,
     (Number(ui.smoothingCornerInset?.value) || 0) / 100));
   if (!maximum) return;
   snapshot();
@@ -5373,6 +5869,8 @@ async function insetResampledOuterPoints() {
     }));
     state.project.hexInsetCandidates = [];
     await rebuildTopologyGeometry(state.project.regions, "重建外点内缩后的地块轮廓");
+    setWorkspaceStage("inset");
+    captureWorkspaceDocument("inset");
     refreshAll();
     showTaskComplete(`已内缩 ${moves.size} 个共享外点，共同步修改 ${movedOccurrences} 个轮廓顶点；` +
       "地块 owner、数量和底层邻接保持不变。", "外点内缩完成");
@@ -5381,277 +5879,74 @@ async function insetResampledOuterPoints() {
     showTaskComplete(ui.validationText.textContent, "外点内缩失败");
   } finally {
     state.generating = false;
-    ui.insetHexCornersButton.disabled = false;
+    refreshAll();
   }
 }
 
 async function curveInsetEndpoints() {
   if (state.generating) return;
   const candidates = state.project.hexInsetResult || [];
-  if (!candidates.length) {
+  if (!state.project.cells.length || workspaceStage() !== "inset") {
     ui.validationText.textContent = "请先执行外点内缩";
+    return;
+  }
+  if (!globalThis.geometryBackend?.smoothHexBoundaries) {
+    ui.validationText.textContent = "润滑 Worker 尚未加载，请刷新编辑器";
     return;
   }
   const range = Math.max(.05, Math.min(.49,
     (Number(ui.junctionEase?.value) || 28) / 100));
-  const curveSamples = range >= .49 ? 12 : range >= .42 ? 10 : range >= .35 ? 8 : 6;
-  snapshot();
+  const smoothingPasses = Math.max(1, Math.min(5,
+    Math.round(Number(ui.boundarySmoothing?.value) || 1)));
   state.generating = true;
   ui.curveInsetCornersButton.disabled = true;
+  ui.generationProgress.hidden = false;
+  ui.generationProgress.value = 0;
+  ui.validationText.textContent = "正在准备边线润滑任务…";
+  const startedAt = performance.now();
   try {
-    const vertexKey = point => `${point.x.toFixed(4)},${point.y.toFixed(4)}`;
-    const edgeKey = (first, second) => {
-      const a = vertexKey(first), b = vertexKey(second);
-      return a < b ? `${a}|${b}` : `${b}|${a}`;
-    };
-    // Dropping a shared junction from just one ring would open a hole. Collapse
-    // a sharp junction onto the chord between its two boundary neighbours
-    // instead: this removes the spike from that boundary while preserving the
-    // single shared attachment point used by the third branch.
-    const spikeMoves = new Map();
-    for (const candidate of candidates) {
-      const first = { x: candidate.previous.x - candidate.point.x,
-        y: candidate.previous.y - candidate.point.y };
-      const second = { x: candidate.next.x - candidate.point.x,
-        y: candidate.next.y - candidate.point.y };
-      const denominator = Math.hypot(first.x, first.y) * Math.hypot(second.x, second.y);
-      if (denominator < 1e-9) continue;
-      const angle = Math.acos(Math.max(-1, Math.min(1,
-        (first.x * second.x + first.y * second.y) / denominator)));
-      const sharpLimit = Math.PI * 2 / 3;
-      if (angle >= sharpLimit) continue;
-      spikeMoves.set(vertexKey(candidate.point), {
-        x: (candidate.previous.x + candidate.next.x) / 2,
-        y: (candidate.previous.y + candidate.next.y) / 2,
-      });
-    }
-    // The C++ outer-point list only contains three-way logical junctions. A
-    // hex boundary can also contain degree-2 teeth between two logical owners.
-    // Find those through the persistent atom adjacency (rank 0 only), then
-    // collapse a non-adjacent set so a whole zigzag cannot flip in one pass.
-    const regionByCell = new Map();
-    for (const region of state.project.regions)
-      for (const cellId of region.cellIds) regionByCell.set(cellId, region.id);
-    const cellByAtom = new Map();
-    for (const cell of state.project.cells)
-      for (const atomId of cell.atomicCellIds || []) cellByAtom.set(atomId, cell.id);
-    const pairKey = (first, second) => first < second ? `${first}|${second}` : `${second}|${first}`;
-    const rankByCellPair = new Map();
-    for (const edge of state.project.atomicTopology?.edges || []) {
-      const first = cellByAtom.get(edge.first), second = cellByAtom.get(edge.second);
-      if (first == null || second == null || first === second) continue;
-      const key = pairKey(first, second);
-      rankByCellPair.set(key, Math.max(rankByCellPair.get(key) ?? 0, edge.rank ?? 0));
-    }
-    const edgeUses = new Map();
-    const vertexPoints = new Map();
-    for (const cell of state.project.cells) for (const polygon of cellPolygons(cell))
-      for (const ring of polygon) for (let index = 0; index < ring.length; index++) {
-        const first = ring[index], second = ring[(index + 1) % ring.length];
-        const key = edgeKey(first, second);
-        if (!edgeUses.has(key)) edgeUses.set(key, []);
-        edgeUses.get(key).push({ cellId: cell.id, regionId: regionByCell.get(cell.id), first, second });
-        vertexPoints.set(vertexKey(first), first);
-        vertexPoints.set(vertexKey(second), second);
-      }
-    const boundaryGraph = new Map();
-    const connect = (first, second) => {
-      const a = vertexKey(first), b = vertexKey(second);
-      if (!boundaryGraph.has(a)) boundaryGraph.set(a, new Set());
-      if (!boundaryGraph.has(b)) boundaryGraph.set(b, new Set());
-      boundaryGraph.get(a).add(b);
-      boundaryGraph.get(b).add(a);
-    };
-    for (const uses of edgeUses.values()) {
-      if (uses.length !== 2 || uses[0].regionId == null ||
-          uses[0].regionId === uses[1].regionId) continue;
-      if ((rankByCellPair.get(pairKey(uses[0].cellId, uses[1].cellId)) ?? 1) !== 0) continue;
-      connect(uses[0].first, uses[0].second);
-    }
-    const smoothingPasses = Math.max(1, Math.min(5,
-      Math.round(Number(ui.boundarySmoothing?.value) || 1)));
-    const middleToothByKey = new Map();
-    for (let pass = 0; pass < smoothingPasses; pass++) {
-      const passTeeth = [];
-      for (const [key, neighbors] of boundaryGraph) {
-        if (neighbors.size !== 2) continue;
-        const point = spikeMoves.get(key) || vertexPoints.get(key);
-        const [firstKey, secondKey] = [...neighbors];
-        const previous = spikeMoves.get(firstKey) || vertexPoints.get(firstKey);
-        const next = spikeMoves.get(secondKey) || vertexPoints.get(secondKey);
-        if (!point || !previous || !next) continue;
-        const a = { x: previous.x - point.x, y: previous.y - point.y };
-        const b = { x: next.x - point.x, y: next.y - point.y };
-        const denominator = Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y);
-        if (denominator < 1e-9) continue;
-        const angle = Math.acos(Math.max(-1, Math.min(1,
-          (a.x * b.x + a.y * b.y) / denominator)));
-        if (angle >= Math.PI * 5 / 6) continue;
-        const tooth = { key, neighbors: [firstKey, secondKey], previous, next, angle };
-        passTeeth.push(tooth);
-        middleToothByKey.set(key, tooth);
-      }
-      passTeeth.sort((first, second) => first.angle - second.angle);
-      const blockedTeeth = new Set();
-      const passMoves = new Map();
-      for (const tooth of passTeeth) {
-        if (blockedTeeth.has(tooth.key)) continue;
-        passMoves.set(tooth.key, {
-          x: (tooth.previous.x + tooth.next.x) / 2,
-          y: (tooth.previous.y + tooth.next.y) / 2,
-        });
-        blockedTeeth.add(tooth.key);
-        tooth.neighbors.forEach(key => blockedTeeth.add(key));
-      }
-      for (const [key, point] of passMoves) spikeMoves.set(key, point);
-      if (!passMoves.size) break;
-    }
-    const middleTeeth = [...middleToothByKey.values()].map(tooth => {
-      const point = spikeMoves.get(tooth.key) || vertexPoints.get(tooth.key);
-      const previous = spikeMoves.get(tooth.neighbors[0]) || vertexPoints.get(tooth.neighbors[0]);
-      const next = spikeMoves.get(tooth.neighbors[1]) || vertexPoints.get(tooth.neighbors[1]);
-      if (!point || !previous || !next) return null;
-      const a = { x: previous.x - point.x, y: previous.y - point.y };
-      const b = { x: next.x - point.x, y: next.y - point.y };
-      const denominator = Math.hypot(a.x, a.y) * Math.hypot(b.x, b.y);
-      if (denominator < 1e-9) return null;
-      const angle = Math.acos(Math.max(-1, Math.min(1,
-        (a.x * b.x + a.y * b.y) / denominator)));
-      return angle < Math.PI * 5 / 6 ? { ...tooth, previous, next, angle } : null;
-    }).filter(Boolean);
-    if (spikeMoves.size) {
-      for (const cell of state.project.cells) cell.polygons = cellPolygons(cell).map(polygon =>
-        polygon.map(ring => ring.map(point => {
-          const moved = spikeMoves.get(vertexKey(point));
-          return moved ? { ...moved } : point;
-        })));
-    }
-    const smoothingCandidates = candidates.map(candidate => ({
-      ...candidate,
-      collapsedSpike: spikeMoves.has(vertexKey(candidate.point)),
-      point: spikeMoves.get(vertexKey(candidate.point)) || candidate.point,
-      previous: spikeMoves.get(vertexKey(candidate.previous)) || candidate.previous,
-      next: spikeMoves.get(vertexKey(candidate.next)) || candidate.next,
-    }));
-    const scheduledKeys = new Set(candidates.map(candidate => vertexKey(candidate.point)));
-    for (const tooth of middleTeeth) {
-      if (scheduledKeys.has(tooth.key)) continue;
-      const point = vertexPoints.get(tooth.key);
-      if (!point) continue;
-      smoothingCandidates.push({
-        originalKey: tooth.key,
-        collapsedSpike: spikeMoves.has(tooth.key),
-        point: spikeMoves.get(tooth.key) || point,
-        previous: spikeMoves.get(vertexKey(tooth.previous)) || tooth.previous,
-        next: spikeMoves.get(vertexKey(tooth.next)) || tooth.next,
-      });
-      scheduledKeys.add(tooth.key);
-    }
-    const edgePlans = new Map();
-    const candidateEdges = [];
-    const addEndpointPlan = (first, second, endpoint, points) => {
-      const key = edgeKey(first, second);
-      let plan = edgePlans.get(key);
-      if (!plan) {
-        plan = { vertices: new Map(), endpoints: new Map() };
-        edgePlans.set(key, plan);
-      }
-      plan.vertices.set(vertexKey(first), { ...first });
-      plan.vertices.set(vertexKey(second), { ...second });
-      plan.endpoints.set(vertexKey(endpoint), points.map(point => ({ ...point })));
-      return key;
-    };
-    const cubic = (a, firstControl, secondControl, b, t) => ({
-      x: (1 - t) ** 3 * a.x + 3 * (1 - t) ** 2 * t * firstControl.x +
-        3 * (1 - t) * t ** 2 * secondControl.x + t ** 3 * b.x,
-      y: (1 - t) ** 3 * a.y + 3 * (1 - t) ** 2 * t * firstControl.y +
-        3 * (1 - t) * t ** 2 * secondControl.y + t ** 3 * b.y,
+    await nextPaint();
+    snapshot();
+    const { cells, statistics } = await globalThis.geometryBackend.smoothHexBoundaries({
+      cells: state.project.cells.map(cell => ({ id: cell.id,
+        atomicCellIds: cell.atomicCellIds, polygons: cellPolygons(cell) })),
+      regions: state.project.regions.map(region => ({ id: region.id, cellIds: region.cellIds })),
+      atomicTopology: { edges: (state.project.atomicTopology?.edges || []).map(edge => ({
+        first: edge.first, second: edge.second, rank: edge.rank })) },
+      candidates, range, smoothingPasses,
+    }, (done, total, progress) => {
+      const phase = progress.phase;
+      const fraction = done / Math.max(1, total);
+      ui.generationProgress.value = phase === "边界索引" ? .2 :
+        phase === "去除毛刺" ? .2 + fraction * .3 : .7;
+      ui.validationText.textContent = `边线润滑：${phase} ${done}/${total}`;
     });
-    for (const candidate of smoothingCandidates) {
-      const point = candidate.point, previous = candidate.previous, next = candidate.next;
-      const first = { x: point.x + (previous.x - point.x) * range,
-        y: point.y + (previous.y - point.y) * range };
-      const second = { x: point.x + (next.x - point.x) * range,
-        y: point.y + (next.y - point.y) * range };
-      const normalize = vector => {
-        const length = Math.hypot(vector.x, vector.y) || 1;
-        return { x: vector.x / length, y: vector.y / length };
-      };
-      const incoming = normalize({ x: point.x - previous.x, y: point.y - previous.y });
-      const outgoing = normalize({ x: next.x - point.x, y: next.y - point.y });
-      const middleTangent = normalize({ x: second.x - first.x, y: second.y - first.y });
-      const firstLength = Math.hypot(point.x - first.x, point.y - first.y);
-      const secondLength = Math.hypot(second.x - point.x, second.y - point.y);
-      const middleHandle = Math.min(firstLength, secondLength) *
-        (candidate.collapsedSpike ? .28 : .58);
-      const firstControls = [
-        { x: first.x + incoming.x * firstLength / 3,
-          y: first.y + incoming.y * firstLength / 3 },
-        { x: point.x - middleTangent.x * middleHandle,
-          y: point.y - middleTangent.y * middleHandle },
-      ];
-      const secondControls = [
-        { x: point.x + middleTangent.x * middleHandle,
-          y: point.y + middleTangent.y * middleHandle },
-        { x: second.x - outgoing.x * secondLength / 3,
-          y: second.y - outgoing.y * secondLength / 3 },
-      ];
-      const firstCurve = Array.from({ length: curveSamples }, (_, index) =>
-        cubic(first, firstControls[0], firstControls[1], point, index / (curveSamples - 1)));
-      const secondCurve = Array.from({ length: curveSamples }, (_, index) =>
-        cubic(point, secondControls[0], secondControls[1], second, index / (curveSamples - 1)));
-      firstCurve[firstCurve.length - 1] = { ...point };
-      secondCurve[0] = { ...point };
-      const firstKey = addEndpointPlan(previous, point, point, [...firstCurve].reverse());
-      const secondKey = addEndpointPlan(point, next, point, secondCurve);
-      candidateEdges.push([firstKey, secondKey]);
+    const replacements = new Map(cells.map(cell => [cell.id, cell.polygons]));
+    for (const cell of state.project.cells) {
+      const polygons = replacements.get(cell.id);
+      if (polygons) cell.polygons = polygons;
     }
-    const replacements = new Map();
-    for (const [key, plan] of edgePlans) {
-      const keys = [...plan.vertices.keys()].sort();
-      if (keys.length !== 2) continue;
-      const [startKey, endKey] = keys;
-      const start = plan.vertices.get(startKey), end = plan.vertices.get(endKey);
-      const startCurve = plan.endpoints.get(startKey);
-      const endCurve = plan.endpoints.get(endKey);
-      const points = startCurve ? [...startCurve] : [{ ...start }];
-      if (endCurve) points.push(...[...endCurve].reverse());
-      else points.push({ ...end });
-      replacements.set(key, { from: startKey, points });
-    }
-    const useCounts = new Map();
-    const closeEnough = (first, second) => Math.abs(first.x - second.x) < 1e-7 &&
-      Math.abs(first.y - second.y) < 1e-7;
-    for (const cell of state.project.cells) cell.polygons = cellPolygons(cell).map(polygon =>
-      polygon.map(ring => {
-        const output = [];
-        for (let index = 0; index < ring.length; index++) {
-          const start = ring[index], end = ring[(index + 1) % ring.length];
-          const key = edgeKey(start, end), replacement = replacements.get(key);
-          const points = !replacement ? [start] :
-            (replacement.from === vertexKey(start)
-              ? replacement.points.slice(0, -1)
-              : [...replacement.points].reverse().slice(0, -1));
-          if (replacement) useCounts.set(key, (useCounts.get(key) || 0) + 1);
-          for (const point of points)
-            if (!output.length || !closeEnough(output.at(-1), point)) output.push({ ...point });
-        }
-        return output;
-      }));
-    const successful = candidateEdges.filter(keys => keys.every(key => useCounts.has(key))).length;
+    ui.generationProgress.value = .75;
+    const affectedRegions = state.project.regions.filter(region =>
+      region.cellIds.some(cellId => replacements.has(cellId)));
+    await rebuildTopologyGeometry(affectedRegions, "重建润滑后的地块轮廓");
     state.project.hexInsetResult = [];
-    await rebuildTopologyGeometry(state.project.regions, "重建边线润滑后的地块轮廓");
-    refreshAll();
-    showTaskComplete(`边线润滑成功 ${successful}/${smoothingCandidates.length}，执行 ${smoothingPasses} 轮，` +
-      `每半边采样 ${curveSamples} 点，` +
-      `折叠毛刺点 ${spikeMoves.size} 个；` +
-      "共享边两侧使用同一组曲线采样点，底层邻接保持不变。", "边线润滑完成");
+    setWorkspaceStage("smoothed");
+    captureWorkspaceDocument("smoothed");
+    const elapsed = ((performance.now() - startedAt) / 1000).toFixed(1);
+    ui.validationText.textContent = `润滑完成：共享边 ${statistics.pairedEdges}/${statistics.sharedEdges}，已用 ${elapsed} 秒`;
+    showTaskComplete(
+      `处理共享边 ${statistics.pairedEdges}/${statistics.sharedEdges}，润滑拐点 ${statistics.successful}/${statistics.candidates}；` +
+      `收整毛刺点 ${statistics.movedVertices} 个，保留硬边界拐点 ${statistics.protectedCandidates} 个；` +
+      `自适应曲线点 ${statistics.curvePoints} 个，未双侧匹配边 ${statistics.unmatchedEdges} 条。已用 ${elapsed} 秒。`,
+      "边线润滑完成");
   } catch (error) {
     ui.validationText.textContent = `边线润滑失败：${error?.message || error}`;
     showTaskComplete(ui.validationText.textContent, "边线润滑失败");
   } finally {
     state.generating = false;
-    ui.curveInsetCornersButton.disabled = false;
+    ui.generationProgress.hidden = true;
+    refreshAll();
   }
 }
 
@@ -6694,9 +6989,177 @@ async function generateRangeAuxiliaryGuide() {
   }
 }
 
+function rebuildHexInsetCandidatesFromAtoms() {
+  const {atoms, grid} = state.project.hexWorkspace;
+  const slots = new Map(), links = new Map();
+  for (const atom of atoms) if (!atom.partial) slots.set(`${atom.column},${atom.row}`, atom);
+  for (const edge of state.project.atomicTopology.edges) if (!edge.rank) {
+    if (!links.has(edge.first)) links.set(edge.first, new Set());
+    if (!links.has(edge.second)) links.set(edge.second, new Set());
+    links.get(edge.first).add(edge.second); links.get(edge.second).add(edge.first);
+  }
+  const candidates = [];
+  for (const atom of slots.values()) {
+    const odd = atom.column & 1;
+    const offsets = [[1,odd],[0,1],[-1,odd],[-1,odd-1],[0,-1],[1,odd-1]];
+    const neighbors = offsets.map(([dc,dr]) => slots.get(`${atom.column+dc},${atom.row+dr}`));
+    if (neighbors.some(other => !other || !links.get(atom.id)?.has(other.id))) continue;
+    const center = {x:grid.x-2*grid.radius+atom.column*grid.columnStep,
+      y:grid.y-grid.rowStep+atom.row*grid.rowStep+odd*grid.rowStep*.5};
+    for (let corner=0;corner<6;corner++) {
+      const first = neighbors[corner], second = neighbors[(corner+5)%6];
+      if (first.logicalOwner === atom.logicalOwner || second.logicalOwner === atom.logicalOwner) continue;
+      candidates.push({cellId:atom.currentCellId,firstNeighborCellId:first.currentCellId,
+        secondNeighborCellId:second.currentCellId,center:{...center},point:{
+          x:Math.round((center.x+grid.radius*Math.cos(corner*Math.PI/3))*1048576)/1048576,
+          y:Math.round((center.y+grid.radius*Math.sin(corner*Math.PI/3))*1048576)/1048576}});
+    }
+  }
+  state.project.hexInsetCandidates = candidates;
+}
+
+function rebuildHexInsetCandidatesFromCells(regionByCell) {
+  const vertices = new Map();
+  const atomByCell = new Map(state.project.hexWorkspace.atoms.map(atom => [atom.currentCellId, atom]));
+  const keyOf = point => `${point.x.toFixed(4)},${point.y.toFixed(4)}`;
+  for (const cell of state.project.cells) for (const polygon of cellPolygons(cell))
+    for (const ring of polygon) for (const point of ring) {
+      const key = keyOf(point);
+      if (!vertices.has(key)) vertices.set(key, { point, cellIds: new Set() });
+      vertices.get(key).cellIds.add(cell.id);
+    }
+  const cellsById = new Map(state.project.cells.map(cell => [cell.id, cell]));
+  const candidates = [];
+  for (const entry of vertices.values()) {
+    const cellIds = [...entry.cellIds];
+    if (cellIds.length < 3) continue;
+    for (const cellId of cellIds) {
+      const others = cellIds.filter(id => id !== cellId &&
+        regionByCell.get(id) !== regionByCell.get(cellId));
+      if (others.length < 2) continue;
+      const atom = atomByCell.get(cellId);
+      if (!atom) continue;
+      candidates.push({ cellId, firstNeighborCellId: others[0], secondNeighborCellId: others[1],
+        point: { ...entry.point }, center: { ...atom.center } });
+    }
+  }
+  return candidates;
+}
+
+async function generateDirectHexCells(area, targetCount, reportProgress) {
+  if (!wasmGeometryAvailable() || !globalThis.geometryBackend?.resampleHexGrid)
+    throw new Error("Direct Hex generation requires the WASM geometry backend");
+  const components = (await clippedDomainComponents(area)).map((component, id) => ({ ...component, id }));
+  if (!components.length) throw new Error("No isolation domains were found in the work area");
+  allocateVectorComponentSeeds(components, targetCount, state.project.blockTargets || {});
+  const factor = Math.max(4, Math.min(128,
+    Math.floor(Number(ui.smoothingOversample?.value) || 64)));
+  const atomTarget = Math.max(components.length, targetCount * factor);
+  const geographicCounts = new Map();
+  for (const component of components) geographicCounts.set(component.geographicDomainId,
+    (geographicCounts.get(component.geographicDomainId) || 0) + 1);
+  const meanHexArea = components.reduce((sum, component) => sum + component.area, 0) / atomTarget;
+  const sources = components.map((component, owner) => ({ owner, hardDomain: owner,
+    discardableDomain: component.kind === "land" && component.area < meanHexArea &&
+      component.geographicDomainId != null && geographicCounts.get(component.geographicDomainId) === 1,
+    polygons: [component.polygon] }));
+  const geometries = await globalThis.geometryBackend.resampleHexGrid(
+    sources, area, atomTarget, (done, total, progress) => {
+      ui.generationProgress.value = total ? done / total * .55 : 0;
+      ui.validationText.textContent = `铺设 Hex：${done}/${total}，已落入硬域 ${progress?.sampled ?? 0}`;
+    }, components.map(component => component.seedCount),{
+      variation:Math.max(0,Math.min(1,(Number(ui.hexShapeRandomness?.value)||0)/100)),
+      seed:hashText(JSON.stringify(['hex-generation',area,targetCount,atomTarget]))||1,
+    });
+  const workspace = geometries.hexWorkspace;
+  if (!workspace?.atoms?.length) throw new Error("Hex backend returned no lattice atoms");
+  const atomsByOwner = new Map();
+  for (const atom of workspace.atoms) {
+    if (!atomsByOwner.has(atom.owner)) atomsByOwner.set(atom.owner, []);
+    atomsByOwner.get(atom.owner).push(atom);
+  }
+  const cells = [];
+  const cellsByOwner = new Map();
+  let nextCellId = 0;
+  for (let owner = 0; owner < geometries.length; owner++) {
+    const ownerAtoms = atomsByOwner.get(owner) || [];
+    if (!ownerAtoms.length) continue;
+    const component = components[ownerAtoms[0].hardDomain];
+    const ownerCells = geometries[owner].map((polygon, componentIndex) => vectorCellFromGeometry([polygon], {
+      id: nextCellId++, isolationBlockId: component.id, domainKind: component.kind,
+      geographicDomainId: component.geographicDomainId, atomicCellIds: [], hexOwnerComponent: componentIndex,
+    })).filter(Boolean);
+    if (!ownerCells.length) continue;
+    ownerCells.sort((first, second) => vectorCellArea(second) - vectorCellArea(first));
+    cells.push(...ownerCells);
+    cellsByOwner.set(owner, ownerCells);
+    ui.generationProgress.value = .55 + .35 * (owner + 1) / geometries.length;
+    if (owner % 64 === 0) await nextPaint();
+  }
+  const regionGroups = [...cellsByOwner.entries()].map(([id, ownerCells]) => ({
+    id, cellIds: ownerCells.map(cell => cell.id),
+  }));
+  const regionByCell = new Map();
+  for (const region of regionGroups) for (const cellId of region.cellIds)
+    regionByCell.set(cellId, region.id);
+  workspace.atoms = workspace.atoms.map(atom => {
+    const ownerCells = cellsByOwner.get(atom.owner) || [];
+    const currentCell = atom.componentIndex != null
+      ? ownerCells.find(cell => cell.hexOwnerComponent === atom.componentIndex)
+      : ownerCells.find(cell => pointInCell(atom.center, cell)) || ownerCells[0];
+    if (!currentCell) throw new Error(`Hex 碎片 ${atom.id} 无法绑定到后端返回的裁剪组件`);
+    currentCell?.atomicCellIds.push(atom.id);
+    return { ...atom, originalOwner: atom.owner,
+      sourceCellId: currentCell?.id ?? null, currentCellId: currentCell?.id ?? null,
+      logicalOwner: atom.owner };
+  }).filter(atom => atom.currentCellId != null);
+  const atomIds = new Set(workspace.atoms.map(atom => atom.id));
+  workspace.edges = workspace.edges.filter(edge => atomIds.has(edge.first) && atomIds.has(edge.second));
+  workspace.edges = workspace.edges.map(edge => ({ ...edge,
+    length: edge.length ?? workspace.grid.radius, segments: edge.segments || [] }));
+  const edges = workspace.edges;
+  const workspaceAtomById = new Map(workspace.atoms.map(atom => [atom.id, atom]));
+  state.project.cells = cells;
+  state.project.regions = regionGroups;
+  state.project.atomicTopology = { version: 3, source: "hex-resample",
+    atomCount: workspace.atoms.length, edges };
+  state.project.hexWorkspace = workspace;
+  state.project.vectorBlocks = components.map(component => ({
+    id: component.id, kind: component.kind, area: component.area,
+  }));
+  state.vectorDomainComponents = components;
+  state.project.partition = null;
+  state.project.constraintLayout = null;
+  state.project.seeds = [];
+  state.project.voronoiSeeds = [];
+  const componentAt = (owner, point) => {
+    const atom = (atomsByOwner.get(owner) || []).reduce((nearest, candidate) => {
+      const distance = Math.hypot(candidate.center.x - point.x, candidate.center.y - point.y);
+      return !nearest || distance < nearest.distance ? { atom: candidate, distance } : nearest;
+    }, null)?.atom;
+    return workspaceAtomById.get(atom?.id)?.currentCellId;
+  };
+  state.project.hexInsetCandidates = (geometries.insetCandidates || []).map(candidate => ({
+    cellId: componentAt(candidate.owner, candidate.point),
+    firstNeighborCellId: componentAt(candidate.firstNeighbor, candidate.point),
+    secondNeighborCellId: componentAt(candidate.secondNeighbor, candidate.point),
+    point: candidate.point, center: candidate.center,
+  })).filter(candidate => candidate.cellId != null &&
+    candidate.firstNeighborCellId != null && candidate.secondNeighborCellId != null);
+  state.project.hexInsetResult = [];
+  await rebuildTopologyGeometry(regionGroups, "整理 Hex 地块外轮廓");
+  setWorkspaceStage("hex");
+  captureWorkspaceDocument("hex");
+  return { sampledCount: workspace.atoms.length, logicalRegionCount: regionGroups.length,
+    disconnectedRegionCount: 0 };
+}
+
 async function generateCells(takeSnapshot = true) {
   const area = state.project.workArea;
   if (!area || !state.background || state.generating) return;
+  const generationBackup = JSON.stringify(state.project);
+  const previousVectorDomainComponents = state.vectorDomainComponents;
+  const previousRawVoronoiCells = state.rawVoronoiCells;
   state.generating = true;
   const generateButton = document.querySelector("#generateButton");
   generateButton.disabled = true;
@@ -6706,6 +7169,15 @@ async function generateCells(takeSnapshot = true) {
   if (takeSnapshot) snapshot();
   const generationStartedAt = performance.now();
   try {
+    if (workspaceStage() === "base") {
+      const workspace = ensureWorkspace();
+      const currentBase = workspace.documents.find(document =>
+        document.id === workspace.currentDocumentId && document.stage === "base");
+      if (currentBase) {
+        currentBase.data = captureWorkspaceData();
+        workspace.stageSources.base = currentBase.id;
+      }
+    }
     const count = Math.max(2, Math.min(60000, Number(ui.cellCount.value) || 32));
     const reportProgress = (stageName, componentIndex, componentCount, done, total,
       cells, seeds, previewCells = null) => {
@@ -6733,40 +7205,23 @@ async function generateCells(takeSnapshot = true) {
         draw();
       }
     };
-    const generated = state.domainPolygons.length
-      ? await buildVectorPartition(area, count, reportProgress)
-      : buildConstrainedPartition(area, count);
-  state.project.partition = generated.partition || null;
-  state.project.constraintLayout = generated.partition ? {
-    width: generated.partition.width,
-    height: generated.partition.height,
-    sampleSize: generated.partition.sampleSize,
-    isolationBlockIds: generated.partition.isolationBlockIds,
-    isolationBlocks: generated.partition.isolationBlocks,
-  } : null;
-  state.project.vectorBlocks = generated.components?.map(component => ({
-    id: component.id, kind: component.kind, area: component.area,
-  })) || null;
-  state.vectorDomainComponents = generated.components || [];
-  state.rawVoronoiCells = generated.rawVoronoiCells || [];
-  state.project.voronoiSeeds = generated.voronoiSeeds || generated.seeds.map((seed, id) => ({
-    id, x: seed.x, y: seed.y,
-  }));
-  state.project.seeds = generated.seeds;
-  state.project.cells = generated.cells;
-  state.project.regions = generated.regions ||
-    state.project.cells.map(cell => ({ id: cell.id, cellIds: [cell.id] }));
-  await rebuildAtomicTopology("固化 Voronoi 子块邻接…");
-  regroupRegionsAlongAtomicTopology();
-  await rebuildTopologyGeometry(state.project.regions, "重建逻辑地块边界");
-  syncVoronoiSeedOwnership();
+    const hexResult = await generateDirectHexCells(area, count, reportProgress);
+    state.rawVoronoiCells = [];
     state.selected.clear();
     refreshAll();
-    const completionMessage = `已生成 ${state.project.regions.length} 个地块（${state.project.cells.length} 个 Voronoi 原子单元）；临时分区已通过共享 Voronoi 种子消除。`;
+    const completionMessage = `已生成 ${state.project.regions.length} 个逻辑地块，` +
+      `${hexResult.sampledCount} 个规则 Hex 基础碎片；当前已进入 HEX 工作区。`;
     ui.validationText.textContent = completionMessage;
     showTaskComplete(completionMessage, "地块生成完成");
   } catch (error) {
     console.error("Failed to generate cells.", error);
+    state.project = JSON.parse(generationBackup);
+    state.vectorDomainComponents = previousVectorDomainComponents;
+    state.rawVoronoiCells = previousRawVoronoiCells;
+    ensureWorkspace();
+    normalizeAuxiliaryPaths();
+    state.selected.clear();
+    refreshAll();
     const message = `地块生成失败：${error?.message || error}`;
     ui.validationText.textContent = message;
     showTaskComplete(message, "地块生成失败");
@@ -6776,7 +7231,7 @@ async function generateCells(takeSnapshot = true) {
     ui.generationProgress.hidden = true;
     state.generating = false;
     generateButton.disabled = false;
-    draw();
+    refreshAll();
   }
 }
 
@@ -7128,6 +7583,7 @@ function blockAt(point) {
 }
 
 function selectBlockAt(point, additive = false) {
+  if(state.mode!=='block')setMode('block');
   const blockId = blockAt(point);
   if (!additive) state.selectedBlockIds.clear();
   if (blockId != null) {
@@ -7138,17 +7594,27 @@ function selectBlockAt(point, additive = false) {
     const target = state.project.blockTargets?.[[...state.selectedBlockIds][0]];
     if (target != null) ui.blockCellCount.value = target;
   }
+  updateSelectedHexBlockCount();
   refreshMetrics();
   draw();
 }
 
 function selectBlocksByKind(kind = null) {
+  setMode('block');
   const blocks = state.project.vectorBlocks || state.vectorDomainComponents || [];
   state.selectedBlockIds = new Set(blocks
     .filter(block => kind == null || block.kind === kind)
     .map(block => block.id));
+  updateSelectedHexBlockCount();
   refreshMetrics();
   draw();
+}
+
+function updateSelectedHexBlockCount() {
+  if(state.project.atomicTopology?.source!=='hex-resample'||!state.selectedBlockIds.size)return;
+  const byId=new Map(state.project.cells.map(cell=>[cell.id,cell]));
+  const count=state.project.regions.filter(region=>region.cellIds.some(id=>state.selectedBlockIds.has(byId.get(id)?.isolationBlockId))).length;
+  if(count)ui.blockCellCount.value=count;
 }
 
 async function regroupSelectedBlocksFromExistingAtoms(selectedIds) {
@@ -7384,6 +7850,7 @@ async function regenerateSelectedBlocks() {
 }
 
 async function applyBlockTarget() {
+  if (state.project.atomicTopology?.source === "hex-resample") return repartitionSelectedHexBlocks();
   if (!state.selectedBlockIds.size) return;
   snapshot();
   state.project.blockTargets ??= {};
@@ -7455,6 +7922,10 @@ function selectAt(point, additive) {
       for (const cellId of region.cellIds) state.selected.add(cellId);
     }
   }
+  if(state.project.atomicTopology?.source==='hex-resample'){
+    const count=state.project.regions.filter(r=>r.cellIds.some(id=>state.selected.has(id))).length;
+    if(count)ui.blockCellCount.value=count;
+  }
   refreshMetrics(); draw();
 }
 
@@ -7506,6 +7977,7 @@ function selectAllByTarget() {
     ui.riverCandidateStatus.textContent = `已选择当前辅助层的 ${state.selectedAuxiliaryPathIds.size} 条辅助线。`;
   } else {
     state.selectedAuxiliaryPathIds.clear();
+    setMode('select');
     state.selected.clear();
     if (state.project.regions.length) {
       for (const region of state.project.regions)
@@ -7517,7 +7989,152 @@ function selectAllByTarget() {
   refreshMetrics();
   draw();
 }
+function smallRegionMergeScope() {
+  const cellsById=new Map(state.project.cells.map(cell=>[cell.id,cell]));
+  const hasSelection=Boolean(state.selectedBlockIds.size||state.selected.size);
+  const regions=state.project.regions.filter(region=>!hasSelection||region.cellIds.some(id=>
+    state.selected.has(id)||state.selectedBlockIds.has(cellsById.get(id)?.isolationBlockId)));
+  const ids=new Set(regions.flatMap(region=>region.cellIds));
+  const area=state.project.workArea;
+  const referenceArea=hasSelection ? [...ids].reduce((sum,id)=>sum+vectorCellArea(cellsById.get(id)),0)
+    : (area?.width||0)*(area?.height||0);
+  return {regions,hasSelection,referenceArea};
+}
+
+function refreshMergeControls() {
+  if (!ui.mergeSourceStatus) return;
+  const selected = state.project.regions.filter(region => region.cellIds.some(id => state.selected.has(id)));
+  const source = state.project.regions.find(region => region.id === state.mergeSourceRegionId);
+  if (!source) state.mergeSourceRegionId = null;
+  if (ui.manualSplitButton) {
+    ui.manualSplitButton.disabled=state.generating||!workspaceAllows('hex')||selected.length!==1;
+    ui.submitHexEditsButton.disabled=state.generating||!state.project.regions.length||!workspaceAllows('hex');
+    const cellsById=new Map(state.project.cells.map(cell=>[cell.id,cell]));
+    const count=selected.reduce((sum,region)=>sum+region.cellIds.reduce((sum,id)=>sum+(cellsById.get(id)?.atomicCellIds?.length||0),0),0);
+    ui.hexPartitionHint.textContent=`已选 ${selected.length} 个逻辑地块，含 ${count} 个 Hex 基础碎片；按数量拆分只作用于单选地块。`;
+  }
+  ui.mergeSourceStatus.textContent = source ? `待合并源地块：#${source.id}` : "先单选一个地块并设为源，再选择接收地块。";
+  ui.setMergeSourceButton.disabled = state.generating || selected.length !== 1 || !workspaceAllows("hex");
+  ui.mergeIntoSelectedButton.disabled = state.generating || !source ||
+    !selected.some(region => region.id !== source.id) || !workspaceAllows("hex");
+  const percent = Number(ui.mergeAreaPercent.value);
+  const scope=smallRegionMergeScope();
+  ui.mergeAreaHint.textContent = Number.isFinite(percent)
+    ? `按${scope.hasSelection?`所选 ${scope.regions.length} 个地块总面积`:'全图面积'} ${scope.referenceArea.toFixed(3)} 计算，阈值面积 ${(scope.referenceArea*percent/100).toFixed(3)}。`
+    : "有选择时按所选地块总面积，无选择时按全图面积计算阈值。";
+}
+
+async function runHexMerge(command, manual = false) {
+  if (state.generating || !workspaceAllows("hex")) return;
+  if (!globalThis.geometryBackend?.mergeHexRegions || !state.project.hexWorkspace?.atoms?.length) {
+    showTaskComplete("请先生成 Hex 地块，再进行合并。", "无法合并"); return;
+  }
+  const baselineCells = state.project.cells, baselineRegions = state.project.regions;
+  const cellsById = new Map(baselineCells.map(cell => [cell.id,cell]));
+  const regionByCell = new Map();
+  for (const region of baselineRegions) for (const id of region.cellIds) regionByCell.set(id,region.id);
+  const cellByAtom = new Map();
+  for (const cell of baselineCells) for (const id of cell.atomicCellIds || []) cellByAtom.set(id,cell);
+  const classify = buildMergeBoundaryClassifier();
+  const edges = [];
+  state.generating = true; ui.generationProgress.hidden = false; ui.generationProgress.value = 0;
+  const started = performance.now();
+  try {
+    ui.validationText.textContent = "正在准备 Hex 合并邻接…";
+    await nextPaint();
+    const original = state.project.atomicTopology.edges;
+    for (let index=0;index<original.length;index++) {
+      const edge = original[index], first=cellByAtom.get(edge.first), second=cellByAtom.get(edge.second);
+      let rankType = edge.rankType;
+      if (!rankType) {
+        if (first?.domainKind !== second?.domainKind) rankType="terrain";
+        else if (!(edge.rank ?? 0)) rankType="ordinary";
+        else {
+          const rank = edge.segments?.length ? Math.max(...edge.segments.map(segment =>
+            classify(segment.a,segment.b,first,second))) : edge.rank;
+          rankType=rank>=2?"geographic":rank>=1?"national":"ordinary";
+        }
+      }
+      edges.push({...edge,rankType});
+      if(index && index%8192===0)await nextPaint();
+    }
+    if (manual) {
+      const selected = new Set(command.mode === "selected" ? command.regionIds : [command.sourceId,...command.targetIds]);
+      const categories = new Set();
+      for (const edge of edges) {
+        const first=regionByCell.get(cellByAtom.get(edge.first)?.id),second=regionByCell.get(cellByAtom.get(edge.second)?.id);
+        if(first===second||!selected.has(first)||!selected.has(second))continue;
+        if(command.mode==="into"&&first!==command.sourceId&&second!==command.sourceId)continue;
+        if(edge.rankType==="national")categories.add("国家边界");
+        if(edge.rankType==="geographic"||edge.rankType==="terrain")categories.add("地理／海陆边界");
+      }
+      if(categories.size && !confirm(`此次手动合并将跨越${[...categories].join("、")}。是否继续？`))return;
+    }
+    const regions = baselineRegions.map(region => {
+      const attribute=dominantRegionMergeAttribute(region,cellsById);
+      const template=region.cellIds.map(id=>cellsById.get(id)).filter(cell=>cellMergeAttribute(cell)===attribute)
+        .sort((a,b)=>vectorCellArea(b)-vectorCellArea(a))[0];
+      return {...region,attribute,mergeTemplateCellId:template?.id};
+    });
+    const result = await geometryBackend.mergeHexRegions({cells:baselineCells,regions,
+      grid:state.project.hexWorkspace.grid,atoms:state.project.hexWorkspace.atoms,edges,
+      area:state.project.workArea},command,(done,total,progress)=>{
+        ui.generationProgress.value = progress.phase==="重建合并轮廓" ? .85+.14*done/Math.max(1,total) :
+          .1+.75*done/Math.max(1,total);
+        ui.validationText.textContent=`${progress.phase}：${done}/${total}，已用 ${((performance.now()-started)/1000).toFixed(1)} 秒`;
+      });
+    if(state.project.cells!==baselineCells||state.project.regions!==baselineRegions)
+      throw Error("计算期间工作区发生变化，合并结果未提交");
+    if(result.merges) {
+      snapshot();
+      state.project.cells=result.cells; state.project.regions=result.regions;
+      state.project.hexWorkspace={...state.project.hexWorkspace,version:4,atoms:result.atoms,edges:result.edges};
+      state.project.atomicTopology={version:4,source:"hex-resample",atomCount:result.atoms.length,edges:result.edges};
+      ui.validationText.textContent="正在更新合并后的隔离区块…";
+      await rebuildIsolationBlocksFromRegions("更新合并后的隔离区块");
+      rebuildHexInsetCandidatesFromAtoms();
+      state.project.hexInsetResult=[];
+      syncVoronoiSeedOwnership();
+      setWorkspaceStage("hex");captureWorkspaceDocument("hex");
+      state.mergeSourceRegionId=null;state.selected.clear();
+      const targets=new Set(command.targetIds || command.regionIds || []);
+      if(manual)for(const region of result.regions)if(targets.has(region.id))
+        region.cellIds.forEach(id=>state.selected.add(id));
+    }
+    const text=result.merges
+      ? `已合并 ${result.merges} 个源地块，恢复 ${result.restoredSlots} 个 Hex 格位；当前 ${result.regions.length} 个地块。`
+      : "当前范围内没有可合并的阈值内地块。";
+    showTaskComplete(text,"Hex 合并完成");
+    return result;
+  } catch(error) {
+    showTaskComplete(`合并失败：${error?.message || error}`,"Hex 合并失败");
+  } finally {
+    state.generating=false;ui.generationProgress.hidden=true;refreshAll();
+  }
+}
+
+async function mergeHexRegionIntoNeighbors(sourceId,targetIds) {
+  return runHexMerge({mode:"into",sourceId,targetIds},true);
+}
+globalThis.mergeHexRegionIntoNeighbors = mergeHexRegionIntoNeighbors;
+
 async function mergeSelected() {
+  if(state.project.atomicTopology?.source!=="hex-resample")return mergeSelectedLegacy();
+  const ids=state.project.regions.filter(region=>region.cellIds.some(id=>state.selected.has(id))).map(region=>region.id);
+  if(ids.length<2){ui.validationText.textContent="请至少选择两个相邻地块。";return;}
+  return runHexMerge({mode:"selected",regionIds:ids},true);
+}
+
+async function autoMergeSmallRegions() {
+  if(state.project.atomicTopology?.source!=="hex-resample")return autoMergeSmallRegionsLegacy();
+  const percent=Number(ui.mergeAreaPercent.value);
+  if(!Number.isFinite(percent)||percent<0||percent>100){ui.validationText.textContent="请输入 0～100 的面积百分比。";return;}
+  const scope=smallRegionMergeScope();
+  return runHexMerge({mode:"auto",areaPercent:percent,regionIds:scope.regions.map(region=>region.id),
+    areaBasis:scope.hasSelection?'selection':'map'});
+}
+
+async function mergeSelectedLegacy() {
   const selectedRegions = state.project.regions.filter(region => region.cellIds.some(id => state.selected.has(id)));
   if (selectedRegions.length < 2) {
     ui.validationText.textContent = "请在“选择”模式下使用 Ctrl/Shift 选中至少两个相邻地块。";
@@ -7582,6 +8199,8 @@ async function mergeSelected() {
   await rebuildTopologyGeometry([mergedRegion], "重建合并地块边界");
   syncVoronoiSeedOwnership();
   state.selected = new Set(cellIds);
+  setWorkspaceStage("merged");
+  captureWorkspaceDocument("merged");
   refreshAll();
   ui.validationText.textContent = `已手动合并 ${selectedRegions.length} 个地块。`;
   } catch (error) {
@@ -7792,7 +8411,113 @@ async function splitSelectedVectorRegion(region, sourceCells, count) {
   return { actualCount: splitRegions.length };
 }
 
+async function runHexPartition(command) {
+  if (state.generating || !workspaceAllows("hex")) return;
+  command.randomSeed??=hashText(JSON.stringify(['hex-partition',state.project.workArea,
+    command.plans.map(plan=>({count:plan.count,regionIds:[...plan.regionIds].sort((a,b)=>a-b)}))]))||1;
+  command.shapeRandomness??=Math.max(0,Math.min(1,(Number(ui.hexShapeRandomness?.value)||0)/100));
+  const cells=state.project.cells,regions=state.project.regions;
+  const previousProject={...state.project},previousComponents=state.vectorDomainComponents;
+  const previousSelection=new Set(state.selected),previousBlocks=new Set(state.selectedBlockIds);
+  let applied=false;
+  const input={cells,regions,atoms:state.project.hexWorkspace.atoms,
+    edges:state.project.atomicTopology.edges,grid:state.project.hexWorkspace.grid,area:state.project.workArea};
+  state.generating=true;ui.generationProgress.hidden=false;ui.generationProgress.value=0;
+  try {
+    refreshMergeControls();
+    const result=await geometryBackend.partitionHexRegions(input,command,(done,total,event)=>{
+      ui.generationProgress.value=.9*done/Math.max(1,total);
+      ui.validationText.textContent=`${event.phase}：${done}/${total}`;
+    });
+    if(state.project.cells!==cells||state.project.regions!==regions)throw Error('计算期间工作区发生变化，未提交');
+    if(result.actualCount!==command.plans.reduce((sum,plan)=>sum+plan.count,0))throw Error('目标数量不一致，未提交');
+    snapshot();
+    applied=true;
+    state.project.cells=result.cells;state.project.regions=result.regions;
+    state.project.hexWorkspace={...state.project.hexWorkspace,atoms:result.atoms,edges:result.edges};
+    state.project.atomicTopology={...state.project.atomicTopology,atomCount:result.atoms.length,edges:result.edges};
+    ui.validationText.textContent='正在更新隔离区块和外点…';ui.generationProgress.value=.95;
+    await rebuildIsolationBlocksFromRegions('更新重划分后的隔离区块');
+    rebuildHexInsetCandidatesFromAtoms();state.project.hexInsetResult=[];
+    state.selected.clear();state.mergeSourceRegionId=null;
+    const affected=new Set(result.affectedRegionIds);
+    for(const region of result.regions)if(affected.has(region.id))for(const id of region.cellIds)state.selected.add(id);
+    setMode('select');syncVoronoiSeedOwnership();setWorkspaceStage('hex');captureWorkspaceDocument('hex');
+    const sizes=result.fragmentCounts||[];
+    const distribution=command.plans.length===1&&sizes.length<=12 ? `基础碎片分配：${sizes.join(' / ')}。` : '';
+    const limited=!command.path&&sizes.length===2&&Math.min(...sizes)<sizes.reduce((sum,n)=>sum+n,0)*.4-.5
+      ? '连通性限制使本次比例未能达到 4:6～6:4。' : '';
+    showTaskComplete(`所选范围已严格划分为 ${result.actualCount} 个逻辑地块；范围外地块保持原样。${distribution}${limited}`,'区块修饰完成');
+  } catch(error) {
+    if(applied) {
+      for(const key of Object.keys(state.project))if(!(key in previousProject))delete state.project[key];
+      Object.assign(state.project,previousProject);state.vectorDomainComponents=previousComponents;
+      state.selected=previousSelection;state.selectedBlockIds=previousBlocks;
+    }
+    showTaskComplete(`拆分／重划分未完成：${error.message||error}`,'区块修饰未提交');
+  } finally {
+    state.generating=false;ui.generationProgress.hidden=true;refreshAll();
+  }
+}
+
+function allocateHexBlockCounts(blocks,total) {
+  if(!Number.isInteger(total)||total<blocks.length||total>60000)
+    throw Error(`总数量必须是 ${blocks.length}～60000 的整数，每个隔离区块至少一个地块`);
+  if(total>blocks.reduce((sum,block)=>sum+block.capacity,0))throw Error('指定数量超过所选范围可用 Hex 基础碎片数');
+  const allocations=blocks.map(block=>({...block,count:1}));let remaining=total-blocks.length;
+  while(remaining) {
+    const active=allocations.filter(block=>block.count<block.capacity);
+    const weight=active.reduce((sum,block)=>sum+(block.area||1),0),budget=remaining;
+    for(const block of active) {
+      const exact=budget*(block.area||1)/weight;
+      const add=Math.min(block.capacity-block.count,Math.floor(exact));
+      block.count+=add;remaining-=add;block.remainder=exact-Math.floor(exact);
+    }
+    active.sort((a,b)=>b.remainder-a.remainder||b.area-a.area||a.id-b.id);
+    for(const block of active)if(remaining&&block.count<block.capacity){block.count++;remaining--;}
+  }
+  return allocations;
+}
+
+async function repartitionSelectedHexBlocks() {
+  if(state.generating||!workspaceAllows('hex')||!state.selectedBlockIds.size)return;
+  try {
+    const cellsById=new Map(state.project.cells.map(cell=>[cell.id,cell]));
+    const blocks=[...state.selectedBlockIds].map(id=>{
+      const regions=state.project.regions.filter(region=>region.cellIds.some(cellId=>cellsById.get(cellId)?.isolationBlockId===id));
+      const cells=regions.flatMap(region=>region.cellIds.map(cellId=>cellsById.get(cellId)));
+      return {id,regionIds:regions.map(region=>region.id),area:cells.reduce((sum,cell)=>sum+vectorCellArea(cell),0),
+        capacity:cells.reduce((sum,cell)=>sum+(cell.atomicCellIds?.length||0),0)};
+    });
+    if(blocks.some(block=>!block.capacity))throw Error('所选隔离区块没有 Hex 基础碎片');
+    const plans=allocateHexBlockCounts(blocks,Number(ui.blockCellCount.value));
+    await runHexPartition({plans:plans.map(({regionIds,count})=>({regionIds,count}))});
+  } catch(error) {showTaskComplete(error.message||String(error),'不能重新划分');}
+}
+
+function beginManualHexSplit() {
+  if(state.generating||!workspaceAllows('hex'))return;
+  const regions=state.project.regions.filter(region=>region.cellIds.some(id=>state.selected.has(id)));
+  if(regions.length!==1){ui.validationText.textContent='请先单选一个完整地块，再从边界外向另一侧边界外拖画切线。';return;}
+  state.splitRegionId=regions[0].id;setMode('split');
+  ui.validationText.textContent='拖画切线，将所选地块分为两块；切线沿 Hex 基础碎片边缘切开。';
+}
+
+function submitHexEdits() {
+  if(state.generating||!workspaceAllows('hex')||!state.project.regions.length)return;
+  snapshot();rebuildHexInsetCandidatesFromAtoms();
+  setWorkspaceStage('merged');captureWorkspaceDocument('merged');
+  state.selected.clear();state.selectedBlockIds.clear();setMode('pan');refreshAll();
+}
+
 async function splitSelectedRegion() {
+  if(state.project.atomicTopology?.source==='hex-resample') {
+    const regions=state.project.regions.filter(region=>region.cellIds.some(id=>state.selected.has(id)));
+    if(regions.length!==1){ui.validationText.textContent='请单选一个完整地块后再拆分。';return;}
+    const count=Number(ui.regionSplitCount.value);
+    if(!Number.isInteger(count)||count<2||count>60000){ui.validationText.textContent='拆分数量必须是 2～60000 的整数。';return;}
+    return runHexPartition({plans:[{regionIds:[regions[0].id],count}]});
+  }
   const partition = state.project.partition;
   const selectedRegions = state.project.regions.filter(region =>
     region.cellIds.some(cellId => state.selected.has(cellId)));
@@ -8017,26 +8742,36 @@ function buildAtomicRegionAdjacency(options = {}) {
   return adjacency;
 }
 
-function installHexResampleAtomicTopology(adjacency, primaryCellByOwner) {
-  let nextAtomicId = 0;
-  const atomByCell = new Map();
-  for (const cell of state.project.cells) {
-    cell.atomicCellIds = [nextAtomicId];
-    atomByCell.set(cell.id, nextAtomicId++);
-  }
-  const edges = [];
-  for (const edge of adjacency) {
-    const firstCell = primaryCellByOwner.get(edge.first);
-    const secondCell = primaryCellByOwner.get(edge.second);
-    const first = atomByCell.get(firstCell), second = atomByCell.get(secondCell);
-    if (first == null || second == null || first === second) continue;
-    edges.push({ first, second, length: edge.length,
-      rank: edge.rank, segments: [] });
-  }
+function installHexResampleAtomicTopology(
+  hexWorkspace, primaryCellByOwner, componentCellsByOwner = new Map()) {
+  if (!hexWorkspace?.atoms?.length)
+    throw new Error("Hex resampling did not return its authoritative lattice");
+  for (const cell of state.project.cells) cell.atomicCellIds = [];
+  const cellsById = new Map(state.project.cells.map(cell => [cell.id, cell]));
+  const regionByCell = new Map();
+  for (const region of state.project.regions)
+    for (const cellId of region.cellIds) regionByCell.set(cellId, region.id);
+  const atoms = hexWorkspace.atoms.map(atom => {
+    const sourceCellId = primaryCellByOwner.get(atom.owner);
+    const candidates = (componentCellsByOwner.get(atom.owner) || [])
+      .map(cellId => cellsById.get(cellId)).filter(Boolean);
+    const currentCellId = atom.componentIndex != null
+      ? candidates.find(cell => cell.hexOwnerComponent === atom.componentIndex)?.id
+      : candidates.find(cell => pointInCell(atom.center, cell))?.id ?? sourceCellId;
+    if (currentCellId == null) throw new Error(`Hex 碎片 ${atom.id} 缺少裁剪组件归属`);
+    cellsById.get(currentCellId)?.atomicCellIds.push(atom.id);
+    return { ...atom, originalOwner: atom.owner, sourceCellId, currentCellId,
+      logicalOwner: regionByCell.get(currentCellId) ?? null };
+  });
+  const edgeLength = hexWorkspace.grid.radius;
+  const edges = hexWorkspace.edges.map(edge => ({ ...edge,
+    length: edge.length ?? edgeLength, segments: edge.segments || [] }));
+  state.project.hexWorkspace = { ...hexWorkspace, atoms,
+    edges: hexWorkspace.edges.map(edge => ({ ...edge })) };
   state.project.atomicTopology = {
-    version: 2,
+    version: 3,
     source: "hex-resample",
-    atomCount: nextAtomicId,
+    atomCount: atoms.length,
     edges,
   };
 }
@@ -8863,7 +9598,7 @@ async function dissolveVectorRegion(source, targets, regionsById) {
   }
 }
 
-async function autoMergeSmallRegions() {
+async function autoMergeSmallRegionsLegacy() {
   if (state.project.regions.length < 2 || state.generating) return;
   const allRegions = [...state.project.regions];
   const cellBlock = new Map(state.project.cells.map(cell => [cell.id, cell.isolationBlockId]));
@@ -9089,6 +9824,10 @@ async function autoMergeSmallRegions() {
     return { ...point, cellId: cell.id };
   });
   state.selected.clear();
+  if (mergeCount) {
+    setWorkspaceStage("merged");
+    captureWorkspaceDocument("merged");
+  }
   refreshAll();
   ui.validationText.textContent = mergeCount
     ? `已合并 ${mergeCount} 个小地块；当前 ${state.project.regions.length} 个地块。`
@@ -9105,11 +9844,24 @@ async function autoMergeSmallRegions() {
 }
 
 function setMode(mode) {
+  if(state.mode==='placement'&&mode!=='placement')globalThis.boardPresentationUI?.end(true);
+  if(mode!==state.mode)globalThis.boardSelectionBrush?.cancel();
+  if(state.mode==='edge-redraw'&&mode!=='edge-redraw')state.edgeAdjustment=null;
+  globalThis.boardSelection?.changedMode(mode);
+  if(mode==='split') {
+    if(state.generating||!workspaceAllows('hex'))return;
+    const regions=state.project.regions.filter(region=>region.cellIds.some(id=>state.selected.has(id)));
+    if(regions.length!==1){ui.validationText.textContent='请先单选一个完整地块再手动切分。';return;}
+    state.splitRegionId=regions[0].id;
+  }
   state.mode = mode;
   document.querySelectorAll(".tool").forEach(button => button.classList.toggle("active", button.dataset.mode === mode));
-  const labels = { pan: "平移", frame: "框选工作区域", line: "绘制辅助线候选", select: "选择地块", block: "选择隔离区块", boundary: "手工修复边界" };
+  const labels = { pan: "平移", frame: "框选工作区域", line: "绘制辅助线候选", select: "选择地块", edge: "选择边", 'edge-redraw':'重画所选边', block: "选择隔离分区", boundary: "手工修复边界", split:"拖画切线拆分地块" };
   ui.modeStatus.textContent = labels[mode];
+  if(mode==='placement')ui.modeStatus.textContent='地图布置：拖动点位';
   canvas.style.cursor = mode === "pan" ? "grab" : ["select", "block"].includes(mode) ? "default" : "crosshair";
+  const selector=document.querySelector('#selectionMode');
+  if(selector){selector.value=state.selectionKind||'select';selector.classList.toggle('active',['select','edge','block'].includes(mode));}
 }
 
 function refreshGuides() {
@@ -9223,6 +9975,13 @@ function refreshGuides() {
     ? activeGuide.name || guideNameFromSource(activeGuide.source) : "未选择辅助层";
 }
 function refreshMetrics() {
+  globalThis.boardLinkUI?.refresh();
+  globalThis.boardAttributeUI?.refresh();
+  globalThis.boardSelection?.refresh();
+  globalThis.boardSelectionBrush?.refresh();
+  globalThis.boardGeographyUI?.refresh();
+  globalThis.boardPresentationUI?.refresh();
+  refreshMergeControls();
   ui.cellMetric.textContent = state.project.regions.length || state.project.cells.length;
   const selectedCellIds = new Set();
   if (state.project.regions.length) {
@@ -9237,16 +9996,18 @@ function refreshMetrics() {
         region.cellIds.some(cellId => state.selected.has(cellId))).length
       : state.selected.size;
   ui.selectionCellMetric.textContent = ui.selectAllTarget.value === "auxiliary"
-    ? "-" : selectedCellIds.size;
+    ? "-" : state.project.cells.reduce((sum,cell)=>sum+(selectedCellIds.has(cell.id)?cell.atomicCellIds?.length||1:0),0);
   const cellBlock = new Map(state.project.cells.map(cell => [cell.id, cell.isolationBlockId]));
   const selectedBlockAtomCount = state.project.cells.reduce((count, cell) =>
-    count + Number(state.selectedBlockIds.has(cell.isolationBlockId)), 0);
+    count + (state.selectedBlockIds.has(cell.isolationBlockId) ? cell.atomicCellIds?.length || 1 : 0), 0);
   const selectedBlockRegionCount = state.project.regions.filter(region =>
     region.cellIds.some(cellId => state.selectedBlockIds.has(cellBlock.get(cellId)))).length;
   const regionMembershipCount = [...state.selectedBlockIds].reduce((sum, blockId) =>
     sum + state.project.regions.filter(region =>
       region.cellIds.some(cellId => cellBlock.get(cellId) === blockId)).length, 0);
-  ui.blockCellMetric.textContent = state.selectedBlockIds.size > 1
+  ui.blockCellMetric.textContent = state.project.atomicTopology?.source==='hex-resample'
+    ? `${selectedBlockRegionCount}（基础碎片 ${selectedBlockAtomCount}）`
+    : state.selectedBlockIds.size > 1
     ? `${selectedBlockRegionCount}（平均 ${(regionMembershipCount /
       state.selectedBlockIds.size).toFixed(1)}；原子 ${selectedBlockAtomCount}）`
     : `${selectedBlockRegionCount}（原子 ${selectedBlockAtomCount}）`;
@@ -9277,11 +10038,14 @@ function refreshMetrics() {
   }
 }
 function refreshAll() {
+  globalThis.boardPresentationUI?.invalidateGeometry();
+  ensureWorkspace();
   state.vectorEdgeCache = null;
   state.vectorRenderCache = null;
   state.vectorBitmapCache = null;
   state.vectorDomainSelectionCache = null;
   ui.projectName.textContent = state.project.name;
+  ui.workspaceStage.textContent = WORKSPACE_LABELS[workspaceStage()];
   ui.backgroundName.textContent = state.project.source.image;
   ui.isolationName.textContent = state.project.isolation?.image || "未设置";
   ui.domainName.textContent = state.project.domains?.source || "未设置";
@@ -9289,7 +10053,25 @@ function refreshAll() {
   ui.workAreaText.textContent = a
     ? `x ${a.x.toFixed(1)}  y ${a.y.toFixed(1)}\nw ${a.width.toFixed(1)}  h ${a.height.toFixed(1)}${a.wrapX ? "\n水平循环" : ""}`
     : "尚未框选";
-  refreshGuides(); refreshMetrics(); syncUndoButtons(); draw();
+  const stageName = workspaceStage();
+  document.body.dataset.workspaceStage = stageName;
+  const shapeControls=document.querySelector('#hexShapeParameters');
+  const shapeSlot=document.querySelector(stageName==='hex'?'#hexShapeRefineParameters':'#hexShapeGenerationParameters');
+  if(shapeControls.parentElement!==shapeSlot)shapeSlot.append(shapeControls);
+  for (const element of document.querySelectorAll("[data-workspace-stages]"))
+    element.hidden = !element.dataset.workspaceStages.split(" ").includes(stageName);
+  document.querySelector("#workspaceProcessingTitle").textContent =
+    stageName === "inset" ? "边线润滑" : stageName === "smoothed" ? "加工完成" : "外点内缩";
+  ui.smoothBoundariesButton.disabled = state.generating || stageName !== "base";
+  ui.insetHexCornersButton.disabled = state.generating || stageName !== "merged";
+  ui.curveInsetCornersButton.disabled = state.generating || stageName !== "inset";
+  document.querySelector("#mergeButton").disabled = state.generating ||
+    stageName !== "hex";
+  document.querySelector("#splitRegionButton").disabled = state.generating ||
+    stageName !== "hex";
+  document.querySelector("#autoMergeButton").disabled = state.generating ||
+    stageName !== "hex";
+  refreshWorkspaceDocuments(); refreshGuides(); refreshMetrics(); syncUndoButtons(); draw();
 }
 
 function download(name, blob) {
@@ -9297,8 +10079,7 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 function saveProject() {
-  download(`${state.project.name.replace(/[^a-z0-9_-]+/gi, "-").toLowerCase() || "map"}.board.json`,
-    new Blob([JSON.stringify(state.project, null, 2)], { type: "application/json" }));
+  void globalThis.boardProjectSaver.save(state);
 }
 
 function escapeXml(value) {
@@ -9432,54 +10213,21 @@ async function buildExportAreas(area) {
   return result;
 }
 
-function drawExportMask(areas, width, height) {
-  const output = document.createElement("canvas");
-  output.width = width; output.height = height;
-  const context = output.getContext("2d", { willReadFrequently: true });
-  context.imageSmoothingEnabled = false;
-  for (const area of areas) {
-    context.fillStyle = `rgb(${area.id & 255},${(area.id >> 8) & 255},${(area.id >> 16) & 255})`;
-    context.beginPath();
-    for (const polygon of area.geometry) for (const ring of polygon) {
-      if (!ring.length) continue;
-      context.moveTo(ring[0][0], ring[0][1]);
-      for (const point of ring.slice(1)) context.lineTo(point[0], point[1]);
-      context.closePath();
-    }
-    context.fill("evenodd");
-  }
-  return { output, context };
-}
-
-function exportAreaMetrics(area, pixels, width, height) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const polygon of area.geometry) for (const ring of polygon) for (const [x, y] of ring) {
-    minX = Math.min(minX, x); minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
-  }
-  const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
-  let label = null, bestDistance = Infinity;
-  const step = Math.max(1, Math.floor(Math.min(maxX - minX, maxY - minY) / 24));
-  for (let y = Math.max(0, Math.floor(minY)); y <= Math.min(height - 1, Math.ceil(maxY)); y += step)
-    for (let x = Math.max(0, Math.floor(minX)); x <= Math.min(width - 1, Math.ceil(maxX)); x += step) {
-      const offset = (x + y * width) * 4;
-      const id = pixels[offset + 3] ? pixels[offset] + (pixels[offset + 1] << 8) +
-        (pixels[offset + 2] << 16) : -1;
-      if (id !== area.id) continue;
-      const distance = (x - center.x) ** 2 + (y - center.y) ** 2;
-      if (distance < bestDistance) { bestDistance = distance; label = { x, y }; }
-    }
-  return { bounds: { minX, minY, maxX, maxY }, center, label };
-}
-
 function buildMeshBinary(triangulation) {
+  if (!Number.isSafeInteger(triangulation[0]) || triangulation[0] < 1)
+    throw new Error("三角网格缺少地块记录");
   let cursor = 1, triangleCount = 0;
   const records = [];
   for (let area = 0; area < triangulation[0]; area++) {
     const count = triangulation[cursor++];
+    if (!Number.isSafeInteger(count) || count < 1 || cursor + count * 6 > triangulation.length)
+      throw new Error(`地块 ${area} 的三角网格为空或损坏`);
+    for (let i = cursor; i < cursor + count * 6; i++)
+      if (!Number.isFinite(triangulation[i])) throw new Error(`地块 ${area} 的三角网格坐标无效`);
     records.push({ firstIndex: triangleCount * 3, indexCount: count * 3, offset: cursor });
     triangleCount += count; cursor += count * 6;
   }
+  if (cursor !== triangulation.length) throw new Error("三角网格长度不匹配");
   const headerSize = 20 + records.length * 8;
   const vertexCount = triangleCount * 3;
   const buffer = new ArrayBuffer(headerSize + vertexCount * 8 + vertexCount * 4);
@@ -9501,8 +10249,17 @@ function buildMeshBinary(triangulation) {
   return buffer;
 }
 
-function canvasBlob(canvas, type = "image/png") {
-  return new Promise(resolve => canvas.toBlob(resolve, type));
+function buildExportGeometry(areas, area, topologyId) {
+  const repeatX = Math.abs(area.width - state.project.source.width) < .001;
+  return new Blob([JSON.stringify({ type: "FeatureCollection",
+      metadata: { format: "wc2-board", version: 2, width: area.width, height: area.height, wrapX: repeatX,
+        topologyId: topologyId || null },
+      features: areas.map(item => ({ type: "Feature", properties: {
+        areaId: item.id, sourceRegionId: item.sourceRegionId,
+        domainKind: item.domainKind, geographicDomainId: item.geographicDomainId,
+      }, geometry: { type: item.geometry.length === 1 ? "Polygon" : "MultiPolygon",
+        coordinates: item.geometry.length === 1 ? item.geometry[0] : item.geometry } })),
+    })], { type: "application/geo+json" });
 }
 
 async function sha256(blob) {
@@ -9511,105 +10268,128 @@ async function sha256(blob) {
   return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
 }
 
-async function writeExportPackage(packageId, files) {
-  if (globalThis.showDirectoryPicker) {
-    const root = await showDirectoryPicker({ mode: "readwrite" });
-    const generated = await root.getDirectoryHandle("generated", { create: true });
-    const directory = await generated.getDirectoryHandle(packageId, { create: true });
-    for (const [path, blob] of files) {
-      const parts = path.split("/");
-      let target = directory;
-      for (const part of parts.slice(0, -1)) target = await target.getDirectoryHandle(part, { create: true });
-      const handle = await target.getFileHandle(parts.at(-1), { create: true });
-      const writable = await handle.createWritable();
-      await writable.write(blob); await writable.close();
-    }
-    return `generated/${packageId}/`;
+async function writeExportPackage(packageId, files, baseFile) {
+  if (!globalThis.showDirectoryPicker)
+    throw new Error("请使用支持目录保存的 Chrome/Edge 浏览器导出完整地图包");
+  const root = await showDirectoryPicker({ mode: "readwrite" });
+  const generated = await root.getDirectoryHandle("generated", { create: true });
+  const bases = await generated.getDirectoryHandle("bases", { create: true });
+  let exists = false;
+  try {
+    const existing = await (await bases.getFileHandle(baseFile.name)).getFile();
+    exists = existing.size === baseFile.blob.size && await sha256(existing) === baseFile.hash;
+  } catch (error) { if (error.name !== "NotFoundError") throw error; }
+  if (!exists) {
+    const handle = await bases.getFileHandle(baseFile.name, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(baseFile.blob); await writable.close();
   }
-  for (const [path, blob] of files) download(`${packageId}-${path.replaceAll("/", "-")}`, blob);
-  return "浏览器下载目录（文件名带包前缀）";
+  const directory = await generated.getDirectoryHandle(packageId, { create: true });
+  // Publish the document last, after all resources it references are written.
+  for (const [path, blob] of files) {
+    const handle = await directory.getFileHandle(path, { create: true });
+    const writable = await handle.createWritable();
+    await writable.write(blob); await writable.close();
+  }
+  return `generated/${packageId}/map.document.json`;
 }
 
 async function exportBoard() {
   const area = state.project.workArea;
-  if (!area || !state.project.cells.length || !state.project.regions.length) return;
-  if (state.generating) return;
+  if (!area || !state.project.cells.length || !state.project.regions.length || state.generating) return;
   state.generating = true;
   const button = document.querySelector("#exportButton"); button.disabled = true;
   ui.generationProgress.hidden = false; ui.generationProgress.value = 0;
   try {
     const packageId = exportPackageId();
-    const width = Math.max(1, Math.round(area.width)), height = Math.max(1, Math.round(area.height));
     const areas = await buildExportAreas(area);
-    if (areas.length >= 0xffff) throw new Error("地块数量超过 RAW 的 ushort 编号容量（65535 保留为空值）");
+    if (areas.some(item => !item.geometry.length)) throw new Error("存在空地块，无法导出");
+    const linkBasis = state.project.hexWorkspace?.atoms?.length ? await boardLinkUI.basis(.18) : null;
+    const linkGraph = globalThis.boardLinkUI ? await boardLinkUI.graphForExport() : state.project.regionLinks;
+    if (linkGraph && (!linkBasis || linkGraph.topologyId !== linkBasis.topologyId))
+      throw new Error("链接资源与当前地块组成不匹配，请重新生成或导入对应链接");
+    if (linkBasis && linkBasis.regions.some((item,index)=>item.sourceRegionId!==areas[index]?.sourceRegionId))
+      throw new Error("链接 ID 对应表与导出地块不一致");
+    const attributeResources={...(globalThis.boardAttributeUI?await boardAttributeUI.resourcesForExport(linkBasis,linkGraph):{}),
+      ...(globalThis.boardGeographyUI?await boardGeographyUI.resourcesForExport(linkBasis,linkGraph):{})};
     ui.generationProgress.value = .2;
-    const { output, context } = drawExportMask(areas, width, height);
-    const pixels = context.getImageData(0, 0, width, height).data;
-    const metrics = areas.map(item => exportAreaMetrics(item, pixels, width, height));
-    const sampleSize = 8, hitWidth = Math.ceil(width / sampleSize), hitHeight = Math.ceil(height / sampleSize);
-    const raw = new ArrayBuffer(8 + hitWidth * hitHeight * 2), rawView = new DataView(raw);
-    rawView.setInt32(0, hitWidth, true); rawView.setInt32(4, hitHeight, true);
-    const rawCoverage = new Uint32Array(areas.length);
-    for (let y = 0; y < hitHeight; y++) for (let x = 0; x < hitWidth; x++) {
-      const px = Math.min(width - 1, Math.floor(x * sampleSize + sampleSize / 2));
-      const py = Math.min(height - 1, Math.floor(y * sampleSize + sampleSize / 2));
-      const offset = (px + py * width) * 4;
-      const id = pixels[offset + 3] ? pixels[offset] + (pixels[offset + 1] << 8) +
-        (pixels[offset + 2] << 16) : 0xffff;
-      rawView.setUint16(8 + (x + y * hitWidth) * 2, id, true);
-      if (id < areas.length) rawCoverage[id]++;
-    }
     ui.validationText.textContent = "正在生成运行时三角网格…";
     const triangulation = await globalThis.geometryBackend.triangulateAreas(areas.map(item => item.geometry));
-    const mesh = buildMeshBinary(triangulation);
-    ui.generationProgress.value = .55;
-    const geojson = {
-      type: "FeatureCollection",
-      metadata: { format: "wc2-board", version: 1, width, height, wrapX: Boolean(area.wrapX) },
-      features: areas.map(item => ({ type: "Feature", properties: {
-        areaId: item.id, sourceRegionId: item.sourceRegionId,
-        domainKind: item.domainKind, geographicDomainId: item.geographicDomainId,
-      }, geometry: { type: item.geometry.length === 1 ? "Polygon" : "MultiPolygon",
-        coordinates: item.geometry.length === 1 ? item.geometry[0] : item.geometry } })),
-    };
-    const areasXml = `<?xml version="1.0" encoding="utf-8"?>\n<areas version="1" count="${areas.length}">\n${areas.map((item, index) => {
-      const value = metrics[index], b = value.bounds, p = value.label;
-      return `  <area id="${item.id}" source-region-id="${escapeXml(item.sourceRegionId)}"${item.domainKind ? ` type="${escapeXml(item.domainKind)}"` : ""}${item.geographicDomainId != null ? ` geographic-domain-id="${escapeXml(item.geographicDomainId)}"` : ""} min-x="${b.minX.toFixed(3)}" min-y="${b.minY.toFixed(3)}" max-x="${b.maxX.toFixed(3)}" max-y="${b.maxY.toFixed(3)}" center-x="${value.center.x.toFixed(3)}" center-y="${value.center.y.toFixed(3)}"${p ? ` label-x="${p.x.toFixed(3)}" label-y="${p.y.toFixed(3)}"` : ""} />`;
-    }).join("\n")}\n</areas>\n`;
-    const background = document.createElement("canvas"); background.width = width; background.height = height;
-    const backgroundContext = background.getContext("2d");
-    if (state.background) {
-      const worldWidth = state.project.source.width;
-      for (let copy = Math.floor(area.x / worldWidth); copy * worldWidth < area.x + area.width; copy++)
-        backgroundContext.drawImage(state.background, copy * worldWidth - area.x, -area.y,
-          state.project.source.width, state.project.source.height);
+    if (triangulation[0] !== areas.length) throw new Error("三角网格地块数不匹配");
+    if(globalThis.boardPresentation){
+      const authored=globalThis.boardPresentationUI?await boardPresentationUI.resourceForExport():null;
+      attributeResources.regionPresentation=authored||boardPresentation.create(areas,linkBasis?.topologyId??'',triangulation);
     }
-    const files = new Map([
-      ["board.geojson", new Blob([JSON.stringify(geojson)], { type: "application/geo+json" })],
-      ["board.mesh.bin", new Blob([mesh], { type: "application/octet-stream" })],
-      ["areamark.raw", new Blob([raw], { type: "application/octet-stream" })],
-      ["areas.xml", new Blob([areasXml], { type: "application/xml" })],
-      ["background-cache/background.png", await canvasBlob(background)],
-    ]);
-    const validation = {
-      format: "wc2-board-validation", version: 1, valid: true,
-      areaCount: areas.length, areaIdRange: areas.length ? [0, areas.length - 1] : [],
-      emptyGeometry: areas.filter(item => !item.geometry.length).map(item => item.id),
-      zeroRawCoverage: areas.filter(item => !rawCoverage[item.id]).map(item => item.id),
-      missingPresentationPoint: areas.filter((item, index) => !metrics[index].label).map(item => item.id),
-      files: {},
+    const mesh = new Blob([buildMeshBinary(triangulation)], { type: "application/octet-stream" });
+    // Crossing the source SVG seam does not make the regional board repeat.
+    const repeatX = Math.abs(area.width - state.project.source.width) < .001;
+    const geojson = buildExportGeometry(areas,area,linkBasis?.topologyId);
+    ui.generationProgress.value = .55;
+    ui.validationText.textContent = "正在整理共享底图与地图对象…";
+    if (!state.background?.src) throw new Error("缺少底图源");
+    const response = await fetch(state.background.src);
+    if (!response.ok) throw new Error(`读取底图失败：${response.status}`);
+    let sourceBlob = await response.blob();
+    const neutralBase=!!document.querySelector('#exportNeutralBase')?.checked;
+    if(neutralBase){
+      ui.validationText.textContent='准备去色底图：移除河流，镂空海洋与湖泊…';await nextPaint();
+      sourceBlob=await boardBaseAppearance.neutralize(sourceBlob);
+    }
+    const sourceHash = await sha256(sourceBlob);
+    if (!sourceHash) throw new Error("浏览器无法计算资源校验值，请通过 localhost 打开编辑器");
+    const svg = sourceBlob.type.includes("svg") || /<svg[\s>]/i.test(await sourceBlob.slice(0, 4096).text());
+    const extension = svg ? "svg" : sourceBlob.type.includes("jpeg") ? "jpg" : sourceBlob.type.includes("webp") ? "webp" : "png";
+    const baseStem = String(state.project.source.image || "base").split(/[\\/]/).pop().replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '-') || 'base';
+    const sourceName = `${baseStem}${neutralBase ? '-neutral' : ''}.${extension}`;
+    const sourceUri = `../bases/${sourceName}`;
+    const geometryHash = await sha256(geojson);
+    if(attributeResources.regionPresentation)attributeResources.regionPresentation=globalThis.boardPresentationUI?.validate
+      ?await boardPresentationUI.validate(areas,linkBasis?.topologyId??'',geometryHash,attributeResources.regionPresentation)
+      :boardPresentation.importTable(areas,linkBasis?.topologyId??'',geometryHash,attributeResources.regionPresentation);
+    // Re-export deliberately replaces the named resources in this package.
+    const geometryName = "board.geojson", meshName = "board.mesh.bin";
+    const linksBlob = linkGraph ? new Blob([JSON.stringify(boardLinks.serialize(linkGraph))], {type:"application/json"}) : null;
+    const linksName = linksBlob ? "links.json" : null;
+    const attributeFiles=new Map(),attributeRefs={};
+    for(const [kind,value] of Object.entries(attributeResources)) {
+      const blob=new Blob([JSON.stringify(value)],{type:'application/json'});
+      const name=`${kind}.json`;attributeFiles.set(name,blob);attributeRefs[kind]={uri:name};
+    }
+    const map = {
+      format: "wc2-map-document", version: 1, id: packageId, name: state.project.name,
+      revision: geometryHash,
+      source: { uri: sourceUri, width: state.project.source.width,
+        height: state.project.source.height, repeatX: true,...(neutralBase?{appearance:'geography-neutral'}:{}) },
+      crop: { x: area.x, y: area.y, width: area.width, height: area.height }, repeatX,
+      geometry: { uri: geometryName },
+      mesh: { uri: meshName },
+      topologyId: linkBasis?.topologyId ?? "",
+      ...(linksName ? { links: {uri:linksName} } : {}),
+      ...attributeRefs,
+      view: { x: area.width / 2, y: area.height / 2, zoom: 0 }, regionColors: {}, selectedRegion: null,
     };
-    validation.valid = !validation.emptyGeometry.length && !validation.zeroRawCoverage.length &&
-      !validation.missingPresentationPoint.length;
-    for (const [path, blob] of files) validation.files[path] = { bytes: blob.size, sha256: await sha256(blob) };
-    files.set("validation.json", new Blob([JSON.stringify(validation, null, 2)], { type: "application/json" }));
-    const manifestXml = `<?xml version="1.0" encoding="utf-8"?>\n<board-package id="${escapeXml(packageId)}" name="${escapeXml(state.project.name)}" version="1">\n  <scene width="${width}" height="${height}" wrap-x="${Boolean(area.wrapX)}" />\n  <source image="${escapeXml(state.project.source.image)}" width="${state.project.source.width}" height="${state.project.source.height}" crop-x="${area.x}" crop-y="${area.y}" crop-width="${area.width}" crop-height="${area.height}" />\n  <areas count="${areas.length}" geometry="board.geojson" presentation="areas.xml" mesh="board.mesh.bin" />\n  <hit-map file="areamark.raw" sample-size="${sampleSize}" width="${hitWidth}" height="${hitHeight}" empty-value="65535" />\n  <background file="background-cache/background.png" generated="true" />\n  <validation file="validation.json" />\n</board-package>\n`;
-    files.set("manifest.xml", new Blob([manifestXml], { type: "application/xml" }));
+    const manifest = `<?xml version="1.0" encoding="utf-8"?>
+<board-package id="${escapeXml(packageId)}" name="${escapeXml(state.project.name)}" version="2" scene-scale="8" revision="${geometryHash}" topology-id="${linkBasis?.topologyId ?? ""}">
+  <scene width="${area.width}" height="${area.height}" wrap-x="${repeatX}" />
+  <source image="${sourceUri}"${neutralBase ? ' appearance="geography-neutral"' : ''} width="${map.source.width}" height="${map.source.height}" repeat-x="true" crop-x="${area.x}" crop-y="${area.y}" crop-width="${area.width}" crop-height="${area.height}" />
+  <areas count="${areas.length}" geometry="${geometryName}" mesh="${meshName}" />
+  ${linksName ? `<links file="${linksName}" topology-id="${linkBasis.topologyId}" />` : ""}
+  ${Object.entries(attributeRefs).map(([kind,ref])=>`<${kind} file="${ref.uri}" />`).join('\n  ')}
+  <background generated="runtime-tiles" />
+</board-package>
+`;
+    const files = new Map([
+      [geometryName, geojson], [meshName, mesh],
+      ["manifest.xml", new Blob([manifest], { type: "application/xml" })],
+    ]);
+    if (linksBlob) files.set(linksName,linksBlob);
+    for(const [name,blob] of attributeFiles)files.set(name,blob);
+    files.set("map.document.json",new Blob([JSON.stringify(map,null,2)],{type:"application/json"}));
     ui.generationProgress.value = .85;
-    const destination = await writeExportPackage(packageId, files);
+    const destination = await writeExportPackage(packageId, files, { name: sourceName, blob: sourceBlob, hash: sourceHash });
     ui.generationProgress.value = 1;
     ui.validationText.textContent = `已导出 ${areas.length} 个地块到 ${destination}`;
-    showTaskComplete(`已导出 ${areas.length} 个地块。\n位置：${destination}`, "地图包导出完成");
+    showTaskComplete(`已导出 ${areas.length} 个地块。\n地图对象：${destination}\n底图由游戏按范围生成缓存。\n\n游戏预览是独立窗口，导出后不会自动打开。\n在项目根目录运行：\npowershell -ExecutionPolicy Bypass -File .\\tools\\map\\preview-map.ps1 -MapFile '所选导出目录\\${destination.replaceAll("/", "\\")}'\n\n预览操作：拖动平移、滚轮缩放、点击选中，R 聚焦，S 保存地图。`, "地图包导出完成");
   } catch (error) {
     if (error?.name !== "AbortError") {
       ui.validationText.textContent = `导出失败：${error?.message || error}`;
@@ -9621,6 +10401,7 @@ async function exportBoard() {
 }
 
 canvas.addEventListener("pointerdown", event => {
+  if(state.generating && !['pan','select','block'].includes(state.mode))return;
   canvas.setPointerCapture(event.pointerId);
   const screen = eventPoint(event), map = screenToMap(screen);
   state.pointer = {
@@ -9629,14 +10410,18 @@ canvas.addEventListener("pointerdown", event => {
     transform: { ...state.transform },
   };
   state.dragStart = map; state.dragCurrent = map;
-  if (state.mode === "line") state.activePath = [map];
-  if (state.mode === "select" && !selectRiverCandidateAt(map, event.shiftKey || event.ctrlKey))
+  if (["line","split","edge-redraw"].includes(state.mode)) state.activePath = [map];
+  const brushed=state.mode==='select'&&globalThis.boardSelectionBrush?.begin(map,event);
+  if (state.mode === "select" && !brushed && !selectRiverCandidateAt(map, event.shiftKey || event.ctrlKey))
     selectAt(map, event.shiftKey || event.ctrlKey);
   if (state.mode === "block") selectBlockAt(map, event.shiftKey || event.ctrlKey);
+  if (state.mode === "edge") globalThis.boardSelection?.pick(map,event.shiftKey||event.ctrlKey);
   if (state.mode === "boundary") beginBoundaryEdit(map);
+  if(state.mode==='placement')globalThis.boardPresentationUI?.begin(map,event);
 });
 canvas.addEventListener("pointermove", event => {
   const screen = eventPoint(event), map = screenToMap(screen);
+  globalThis.boardSelectionBrush?.move(map,event,screen.x>=0&&screen.y>=0&&screen.x<=canvas.clientWidth&&screen.y<=canvas.clientHeight);
   const displayX = ((map.x % state.project.source.width) + state.project.source.width) % state.project.source.width;
   ui.pointerStatus.textContent = `x ${displayX.toFixed(1)} · y ${map.y.toFixed(1)}`;
   if (!state.pointer || state.pointer.id !== event.pointerId) return;
@@ -9646,18 +10431,23 @@ canvas.addEventListener("pointermove", event => {
   } else {
     state.dragCurrent = map;
     if (state.mode === "boundary") moveBoundaryEdit(map);
-    if (state.mode === "line" && state.activePath) {
+    if(state.mode==='placement')globalThis.boardPresentationUI?.move(map,event);
+    if (["line","split","edge-redraw"].includes(state.mode) && state.activePath) {
       const previous = state.activePath[state.activePath.length - 1];
       if (Math.hypot(map.x - previous.x, map.y - previous.y) >= 1 / Math.sqrt(state.transform.scale))
         state.activePath.push(map);
     }
   }
-  scheduleDraw();
+  if(!globalThis.boardSelectionBrush?.enabled())scheduleDraw();
 });
 canvas.addEventListener("pointerup", event => {
   if (!state.pointer || state.pointer.id !== event.pointerId) return;
   const completedMode = state.mode;
+  if(completedMode==='placement')globalThis.boardPresentationUI?.end();
   const end = screenToMap(eventPoint(event));
+  const local=eventPoint(event);
+  const brushed=globalThis.boardSelectionBrush?.end(end,event,local.x>=0&&local.y>=0&&local.x<=canvas.clientWidth&&local.y<=canvas.clientHeight);
+  const manualPath=['split','edge-redraw'].includes(completedMode) ? [...(state.activePath||[]),end] : null;
   if (state.mode === "frame") {
     const area = rectFromPoints(state.dragStart, end);
     if (area.width > 4 && area.height > 4) {
@@ -9677,13 +10467,20 @@ canvas.addEventListener("pointerup", event => {
     addDrawnRiverCandidate(state.activePath || []);
   }
   if (state.mode === "boundary" && state.boundaryEdit) {
+    globalThis.boardSelectionBrush?.invalidate();
     state.boundaryEdit = null;
     ui.validationText.textContent = "共享边界顶点已更新。";
   }
   state.pointer = null; state.dragStart = null; state.dragCurrent = null; state.activePath = null;
+  if(manualPath) {
+    if(completedMode==='edge-redraw'){void boardSelection.finishAdjust(manualPath);return;}
+    const regionId=state.splitRegionId;setMode('select');
+    runHexPartition({plans:[{regionIds:[regionId],count:2}],path:manualPath});
+    return;
+  }
   // Panning changes only the camera. Clearing geometry and bitmap caches here
   // made the first frame after every drag rebuild the complete vector layer.
-  if (completedMode === "pan") draw(); else refreshAll();
+  if(brushed||completedMode==='placement'){refreshMetrics();draw();}else if (completedMode === "pan") draw(); else refreshAll();
 });
 canvas.addEventListener("wheel", event => {
   event.preventDefault();
@@ -9695,20 +10492,40 @@ canvas.addEventListener("wheel", event => {
   scheduleDraw();
 }, { passive: false });
 
-document.querySelectorAll(".tool").forEach(button => button.addEventListener("click", () => setMode(button.dataset.mode)));
+document.querySelectorAll(".tool[data-mode]").forEach(button => button.addEventListener("click", () => {setMode(button.dataset.mode);refreshMetrics();draw();}));
 document.querySelector("#focusButton").addEventListener("click", focusWorkArea);
 document.querySelector("#generateButton").addEventListener("click", generateCells);
 ui.smoothBoundariesButton.addEventListener("click", smoothCurrentBoundaries);
 ui.insetHexCornersButton.addEventListener("click", insetResampledOuterPoints);
+ui.submitHexEditsButton.addEventListener('click',submitHexEdits);
+ui.manualSplitButton.addEventListener('click',beginManualHexSplit);
 ui.curveInsetCornersButton.addEventListener("click", curveInsetEndpoints);
-ui.generateAutoGuideButton.addEventListener("click", generateRangeAuxiliaryGuide);
+ui.generateLinksButton.addEventListener("click", () => boardLinkUI.run('generate'));
+ui.importLinksInput.addEventListener("change", async () => {
+  const file=ui.importLinksInput.files[0];if(file)await boardLinkUI.run('import',file);ui.importLinksInput.value='';
+});
+ui.exportLinksButton.addEventListener("click", () => boardLinkUI.run('export'));
+ui.selectLinkRegionsButton.addEventListener("click", () => setMode('select'));
+ui.addRegionLinkButton.addEventListener("click", () => boardLinkUI.edit('add'));
+ui.removeRegionLinkButton.addEventListener("click", () => boardLinkUI.edit('remove'));
+ui.restoreRegionLinkButton.addEventListener("click", () => boardLinkUI.edit('restore'));
+ui.showRegionLinks.addEventListener("change", draw);
+ui.showAllRegionLinks.addEventListener("change", draw);
+ui.exportLinkDocument.addEventListener("change", () => {
+  ensureWorkspace().linkExportDocumentId=ui.exportLinkDocument.value||null;boardLinkUI.refresh();
+});
+ui.captureLinksButton.addEventListener("click", () => {
+  if(state.generating||!workspaceAllows('links'))return;
+  snapshot();const document=captureWorkspaceDocument('links');refreshAll();
+  ui.workspaceDocumentList.value=document.id;refreshWorkspaceDocuments();
+});
 document.querySelector("#extractBlocksButton").addEventListener("click", extractIsolationBlocks);
 ui.generateRiverCandidatesButton.addEventListener("click", generateRiverCandidates);
 ui.acceptSelectedRiverCandidatesButton.addEventListener("click", acceptSelectedRiverCandidates);
 ui.acceptRiverCandidatesButton.addEventListener("click", acceptAllRiverCandidates);
 ui.rejectSelectedRiverCandidatesButton.addEventListener("click", rejectSelectedRiverCandidates);
 ui.buildRiverConstraintsButton.addEventListener("click", buildRiverConstraintFaces);
-document.querySelector("#applyBlockCountButton").addEventListener("click", applyBlockTarget);
+document.querySelector("#applyBlockCountButton").addEventListener("click", () => boardSelection.repartition());
 document.querySelector("#clearBlockCountButton").addEventListener("click", clearBlockTarget);
 document.querySelector("#selectLandBlocksButton").addEventListener("click", () => selectBlocksByKind("land"));
 document.querySelector("#selectSeaBlocksButton").addEventListener("click", () => selectBlocksByKind("ocean"));
@@ -9717,12 +10534,26 @@ document.querySelector("#clearBlockSelectionButton").addEventListener("click", (
   state.selectedBlockIds.clear(); refreshMetrics(); draw();
 });
 document.querySelector("#mergeButton").addEventListener("click", mergeSelected);
+ui.mergeAreaPercent.addEventListener("input", refreshMergeControls);
+ui.setMergeSourceButton.addEventListener("click", () => {
+  const selected = state.project.regions.filter(region => region.cellIds.some(id => state.selected.has(id)));
+  if (selected.length !== 1) return;
+  state.mergeSourceRegionId = selected[0].id;
+  refreshMergeControls();
+});
+ui.mergeIntoSelectedButton.addEventListener("click", () => {
+  const targetIds = state.project.regions.filter(region => region.id !== state.mergeSourceRegionId &&
+    region.cellIds.some(id => state.selected.has(id))).map(region => region.id);
+  if (state.mergeSourceRegionId == null || !targetIds.length) return;
+  mergeHexRegionIntoNeighbors(state.mergeSourceRegionId, targetIds);
+});
 document.querySelector("#splitRegionButton").addEventListener("click", splitSelectedRegion);
 document.querySelector("#autoMergeButton").addEventListener("click", autoMergeSmallRegions);
 ui.selectAllButton.addEventListener("click", selectAllByTarget);
 ui.selectAllTarget.addEventListener("change", refreshMetrics);
 document.querySelector("#clearSelectionButton").addEventListener("click", () => {
   state.selected.clear();
+  state.selectedEdges?.clear();state.selectedBlockIds.clear();
   state.selectedAuxiliaryPathIds.clear();
   refreshMetrics();
   draw();
@@ -9731,7 +10562,38 @@ document.querySelector("#undoButton").addEventListener("click", undo);
 document.querySelector("#redoButton").addEventListener("click", redo);
 document.querySelector("#saveButton").addEventListener("click", saveProject);
 document.querySelector("#exportButton").addEventListener("click", exportBoard);
+document.querySelector('#openWorkspaceProjectButton').addEventListener('click',()=>ui.projectInput.click());
+document.querySelector('#exportBaseMapButton').addEventListener('click',async()=>{
+  if(state.generating||!state.background?.src)return;
+  try {const response=await fetch(state.background.src);if(!response.ok)throw Error(`读取失败 ${response.status}`);
+    download(state.project.source.image||'background.svg',await response.blob());
+  }catch(error){ui.validationText.textContent=`底图导出失败：${error.message}`;}
+});
 document.querySelector("#openButton").addEventListener("click", () => ui.projectInput.click());
+ui.workspaceDocumentList.addEventListener("change", () => {
+  const workspace = ensureWorkspace();
+  if (ui.workspaceDocumentList.value)
+    workspace.stageSources[state.workspaceBrowserStage || workspace.stage] =
+      ui.workspaceDocumentList.value;
+  refreshWorkspaceDocuments();
+});
+ui.switchWorkspaceDocumentButton.addEventListener("click", () => {
+  if (ui.workspaceDocumentList.value)
+    switchWorkspaceDocument(ui.workspaceDocumentList.value);
+});
+ui.captureWorkspaceDocumentButton.addEventListener("click", () => {
+  snapshot();
+  const document = captureWorkspaceDocument();
+  refreshAll();
+  ui.workspaceDocumentList.value = document.id;
+  refreshWorkspaceDocuments();
+});
+ui.discardWorkspaceDocumentButton.addEventListener("click", () => {
+  if (ui.workspaceDocumentList.value) discardWorkspaceDocument(ui.workspaceDocumentList.value);
+});
+ui.refreshWorkspaceCacheButton.addEventListener("click", () => manageWorkspaceCache("stats"));
+ui.cleanupWorkspaceCacheButton.addEventListener("click", () => manageWorkspaceCache("cleanup"));
+ui.clearWorkspaceCacheButton.addEventListener("click", () => manageWorkspaceCache("clear"));
 [ui.showCells, ui.showLines, ui.showSeeds].forEach(input => input.addEventListener("change", draw));
 if (globalThis.geometryBackend) {
   ui.parallelWorkers.max = String(globalThis.geometryBackend.maximumWorkerCount);
@@ -9744,19 +10606,23 @@ if (globalThis.geometryBackend) {
 
 ui.backgroundInput.addEventListener("change", async () => {
   const file = ui.backgroundInput.files[0]; if (!file) return;
-  snapshot(); state.background = await loadImage(URL.createObjectURL(file));
+  const svg=file.type==='image/svg+xml'||file.name.toLowerCase().endsWith('.svg');
+  const header=svg?await file.slice(0,4096).text():'';
+  const viewBox=header.match(/<svg\b[^>]*\bviewBox\s*=\s*["']([^"']+)["']/i)?.[1].trim().split(/[\s,]+/).map(Number);
+  const logicalSize=viewBox?.length===4&&viewBox.every(Number.isFinite)&&viewBox[2]>0&&viewBox[3]>0?viewBox.slice(2):null;
+  snapshot(); state.background = await loadImage(await readImageSource(file));
   state.project.source = {
     image: file.name,
-    width: state.background.naturalWidth,
-    height: state.background.naturalHeight,
-    format: file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg") ? "svg" : "raster",
+    width: logicalSize?.[0]??state.background.naturalWidth,
+    height: logicalSize?.[1]??state.background.naturalHeight,
+    format: svg ? "svg" : "raster",
   };
   refreshAll();
 });
 ui.isolationInput.addEventListener("change", async () => {
   const file = ui.isolationInput.files[0]; if (!file) return;
   snapshot();
-  state.isolationImage = await loadImage(URL.createObjectURL(file));
+  state.isolationImage = await loadImage(await readImageSource(file));
   state.isolationPaths = file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg")
     ? await loadIsolationSvg(file) : [];
   state.project.isolation = { image: file.name };
@@ -9789,7 +10655,7 @@ ui.domainInput.addEventListener("change", async () => {
 ui.guideInput.addEventListener("change", async () => {
   for (const file of ui.guideInput.files) {
     const id = crypto.randomUUID();
-    state.guideImages.set(id, await loadImage(URL.createObjectURL(file)));
+    state.guideImages.set(id, await loadImage(await readImageSource(file)));
     if (file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg"))
       state.guidePaths.set(id, (await loadIsolationSvg(file)).map(path => path.points));
     state.project.guides.push({ id, name: guideNameFromSource(file.name), source: file.name, visible: true, opacity: .85 });
@@ -9798,19 +10664,55 @@ ui.guideInput.addEventListener("change", async () => {
 });
 ui.projectInput.addEventListener("change", async () => {
   const file = ui.projectInput.files[0]; if (!file) return;
-  const project = JSON.parse(await file.text());
-  if (project.format !== "map-board-project") throw new Error("Unsupported project format");
-  snapshot(); state.project = project; state.project.blockTargets ??= {};
-  state.project.voronoiSeeds ??= [];
-  state.workAreaDisplayX = null;
-  normalizeAuxiliaryPaths();
-  state.riverCandidates = [];
-  state.riverNetworks = [];
-  state.selected.clear(); state.selectedAuxiliaryPathIds.clear();
-  state.selectedBlockIds.clear(); refreshAll(); focusWorkArea();
+  if(state.generating||state.saving){ui.projectInput.value='';return;}
+  state.generating=true;refreshWorkspaceDocuments();
+  const dialog=document.createElement('dialog');dialog.className='task-dialog';
+  const body=document.createElement('div');body.style.cssText='display:grid;gap:14px;padding:20px';
+  const title=document.createElement('h2');title.textContent='打开工程';
+  const status=document.createElement('p');status.textContent='正在准备流式读取…';
+  const progress=document.createElement('progress');progress.max=1;progress.value=0;progress.style.width='100%';
+  const cancel=document.createElement('button');cancel.textContent='取消';
+  const controller=new AbortController();cancel.addEventListener('click',()=>controller.abort());
+  dialog.addEventListener('cancel',event=>{event.preventDefault();controller.abort();});
+  body.append(title,status,progress,cancel);dialog.append(body);document.body.append(dialog);dialog.showModal();
+  let project,installed=false;
+  try {
+    project=await boardProjectOpener.load(file,{signal:controller.signal,progress:message=>{
+      const fraction=message.done/Math.max(1,message.total);
+      progress.value=message.phase==='扫描工程结构'?.45*fraction:message.phase==='导入历史快照'?.45+.25*fraction:.7+.25*fraction;
+      status.textContent=message.phase==='扫描工程结构'
+        ? `${message.phase}：${(message.done/1048576).toFixed(1)} / ${(message.total/1048576).toFixed(1)} MiB`
+        : `${message.phase}：${message.done}/${message.total}`;
+    }});
+    if(!Array.isArray(project.cells)||!Array.isArray(project.regions)||!project.source)
+      throw Error('工程缺少当前地块或底图信息');
+    status.textContent='正在安装当前工作区与地图图层…';cancel.disabled=true;
+    // The Worker has transferred fresh objects. Do not deep-copy global source
+    // layers, or retain a full cross-project undo clone of the previous map.
+    const preparedInputs=await prepareWorkspaceInputs(project.workspace?.liveInputs,false);
+    if(controller.signal.aborted)throw new DOMException('已取消打开工程','AbortError');
+    const parameters=project.workspace?.liveParameters||{};
+    installed=true;state.history.length=0;state.future.length=0;state.project=project;state.project.blockTargets??={};
+    installWorkspaceInputs(preparedInputs);
+    state.vectorDomainComponents=project.workspace?.liveRuntime?.vectorDomainComponents||[];
+    state.rawVoronoiCells=project.workspace?.liveRuntime?.rawVoronoiCells||[];
+    for(const [id,value] of Object.entries(parameters))if(WORKSPACE_PARAMETER_IDS.includes(id))ui[id].value=value;
+    delete project.workspace?.liveParameters;
+    state.workspaceBrowserStage=null;ensureWorkspace();state.project.voronoiSeeds??=[];state.workAreaDisplayX=null;
+    normalizeAuxiliaryPaths();state.riverCandidates=[];state.riverNetworks=[];
+    state.selected.clear();state.selectedAuxiliaryPathIds.clear();state.selectedBlockIds.clear();
+    dialog.close();dialog.remove();state.generating=false;refreshAll();focusWorkArea();
+    showTaskComplete(`已打开 ${file.name}，保留 ${state.project.workspace.documents.length} 份历史文件。\n历史快照按需加载；当前跨工程撤销记录已清空。`,'工程打开完成');
+  } catch(error) {
+    if(project&&!installed)await boardWorkspaceArchive.discard(project.workspace?.documents||[]);
+    if(error.name!=='AbortError')showTaskComplete(`打开工程失败：${error.message||error}`,'打开工程失败');
+  } finally {
+    dialog.close();dialog.remove();state.generating=false;ui.projectInput.value='';refreshAll();
+  }
 });
 window.addEventListener("keydown", event => {
   const editing = ["INPUT", "TEXTAREA", "SELECT"].includes(event.target?.tagName);
+  if(!editing&&event.key==='Escape'&&state.mode==='edge-redraw'){setMode('edge');refreshMetrics();draw();return;}
   if (!editing && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
     event.preventDefault(); selectAllByTarget(); return;
   }

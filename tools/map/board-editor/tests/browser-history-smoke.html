@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><title>History storage smoke test</title>
+<pre id="result">RUNNING</pre>
+<script src="../project-save.js"></script>
+<script src="../editor-history.js"></script>
+<script>
+(async()=>{
+  try {
+    if(!globalThis.boardWorkspaceArchive)throw Error('IndexedDB unavailable');
+    const document={id:crypto.randomUUID(),stage:'hex',data:{cells:Array.from({length:1000},(_,id)=>({id,label:'海洋'}))}};
+    boardWorkspaceArchive.archive(document);
+    if(document.data)throw Error('expanded snapshot was retained');
+    const loaded=await boardWorkspaceArchive.read(document);
+    if(document.archiveError)throw Error(document.archiveError);
+    if(loaded.cells.length!==1000)throw Error('snapshot round trip failed');
+    const chunks=[];
+    for await(const chunk of boardWorkspaceArchive.projectChunks({workspace:{documents:[document]}}))chunks.push(chunk);
+    const saved=JSON.parse(chunks.join(''));
+    if(saved.workspace.documents[0].data.cells[999].label!=='海洋')throw Error('export failed');
+    window.document.querySelector('#result').textContent='PASS: IndexedDB write/read, snapshot eviction, portable streaming export';
+  } catch(error) {window.document.querySelector('#result').textContent='FAIL: '+error.stack;}
+})();
+</script>

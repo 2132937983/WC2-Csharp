@@ -39,6 +39,18 @@ public sealed class ecGraphics
 
     // ---- view ---------------------------------------------------------------------------
     private float viewX, viewY, viewScale = 1f;
+    private float objectX, objectY, objectScale = 1;
+    public readonly struct ObjectScaleScope : IDisposable
+    {
+        private readonly ecGraphics graphics;
+        private readonly float x,y,scale;
+        public ObjectScaleScope(ecGraphics graphics,float pivotX,float pivotY,float value){
+            this.graphics=graphics;x=graphics.objectX;y=graphics.objectY;scale=graphics.objectScale;
+            graphics.objectX=pivotX;graphics.objectY=pivotY;graphics.objectScale=value;
+        }
+        public void Dispose(){graphics.objectX=x;graphics.objectY=y;graphics.objectScale=scale;}
+    }
+    public ObjectScaleScope ScaleObject(float x,float y,float scale) => new(this,x,y,scale);
 
     // ---- MonoGame objects ---------------------------------------------------------------
     public GraphicsDevice device;
@@ -278,6 +290,7 @@ public sealed class ecGraphics
     private void AddVertex(float x, float y, uint color, float u, float v)
     {
         if (vertexCount >= MaxVertices) Flush();
+        if(objectScale!=1){x=objectX+(x-objectX)*objectScale;y=objectY+(y-objectY)*objectScale;}
         vertices[vertexCount++] = new VertexPositionColorTexture(new Vector3(x, y, 0f), ToColor(color), new Vector2(u, v));
     }
 

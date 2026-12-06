@@ -9,6 +9,12 @@ public static class DebugTools
         if (args.Length == 0) return false;
         switch (args[0])
         {
+            case "--test-scenario-editor":
+                ScenarioEditorSelfTest.Run(args.Length > 1 ? args[1] : null);
+                return true;
+            case "--test-map-runtime":
+                MapRuntimeSelfTest.Run(args.Length > 1 ? args[1] : null);
+                return true;
             case "--decode-pkm" when args.Length >= 3:
                 DecodePkm(args[1], args[2]);
                 return true;

@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <Panel>
+    <HorizontalStackPanel Id="toolbar" Height="48" VerticalAlignment="Top" Spacing="6" Padding="8" Background="#18232D">
+      <Button Id="exit"><Label Text="返回" /></Button>
+      <TextBox Id="openPath" Width="270" Height="32" />
+      <Button Id="browse"><Label Text="浏览" /></Button>
+      <Button Id="load"><Label Text="打开" /></Button>
+      <Button Id="new"><Label Text="仅保留地图" /></Button>
+      <TextBox Id="saveName" Text="custom-level" Width="145" Height="32" />
+      <Button Id="save"><Label Text="保存关卡" /></Button>
+      <Button Id="undo"><Label Text="撤销" /></Button>
+      <Button Id="redo"><Label Text="重做" /></Button>
+      <Button Id="selectCard"><Label Text="取消部署" /></Button>
+      <Button Id="fit"><Label Text="全图" /></Button>
+      <Button Id="zoomIn"><Label Text="＋" /></Button>
+      <Button Id="zoomOut"><Label Text="－" /></Button>
+    </HorizontalStackPanel>
+    <Panel Id="leftPanel" Width="280" HorizontalAlignment="Left" Margin="0,50,0,34" Padding="10" Background="#202C38">
+      <ScrollViewer>
+        <VerticalStackPanel Spacing="7">
+          <Label Text="关卡编辑器 · 填图工具" />
+          <HorizontalStackPanel Spacing="6">
+            <Button Id="enableCard" Width="78" Height="54"><Label Text="启用地块" Wrap="True" /></Button>
+            <Button Id="disableCard" Width="78" Height="54"><Label Text="禁用地块" Wrap="True" /></Button>
+            <Button Id="ownerCard" Width="78" Height="54"><Label Text="领土归属" Wrap="True" /></Button>
+          </HorizontalStackPanel>
+          <Label Text="一级分类" />
+          <ComboView Id="unitTypes" Height="34" />
+          <Label Text="二级分类" />
+          <ComboView Id="armyTypes" Height="34" />
+          <TextBox Id="prefix" HintText="兵种名称前缀（可与分类并用）" Height="34" />
+          <Label Id="catalogCount" Wrap="True" />
+          <ScrollViewer Id="catalog" Height="350" />
+          <Label Id="selectedUnit" Text="请选择兵种" Wrap="True" />
+          <Button Id="fill" Height="38"><Label Text="开始部署 · 可连续点多个地块" /></Button>
+        </VerticalStackPanel>
+      </ScrollViewer>
+    </Panel>
+    <Panel Id="rightPanel" Width="300" HorizontalAlignment="Right" Margin="0,50,0,34" Padding="10" Background="#202C38">
+      <ScrollViewer>
+        <VerticalStackPanel Spacing="7">
+          <Label Text="关卡势力" />
+          <ComboView Id="countries" Height="34" />
+          <HorizontalStackPanel Spacing="6">
+            <TextBox Id="countryId" Width="112" Height="32" HintText="新势力 ID" />
+            <ComboView Id="teams" Width="156" Height="32" />
+          </HorizontalStackPanel>
+          <ComboView Id="flag" Height="32" />
+          <Button Id="addCountry" Height="34"><Label Text="添加势力（ID ＋ 派系）" /></Button>
+          <Label Text="科技 ／ 初始金钱 ／ 初始工业" />
+          <HorizontalStackPanel Spacing="6">
+            <TextBox Id="tech" Width="65" Height="32" />
+            <TextBox Id="money" Width="95" Height="32" />
+            <TextBox Id="industry" Width="95" Height="32" />
+          </HorizontalStackPanel>
+          <HorizontalStackPanel Spacing="8">
+            <Label Text="税率" /><TextBox Id="tax" Width="76" Height="32" />
+            <CheckButton Id="ai"><Label Text="AI 势力" /></CheckButton>
+          </HorizontalStackPanel>
+          <Label Text="颜色 R,G,B,A（0–255）" />
+          <TextBox Id="color" Height="32" />
+          <Button Id="applyCountry" Height="34"><Label Text="应用势力初始数据" /></Button>
+          <Label Text="所选地块" />
+          <Label Id="selection" Text="点击地图选取地块" Wrap="True" />
+          <CheckButton Id="enabled"><Label Text="本关启用此地块" /></CheckButton>
+          <Button Id="assign" Height="34"><Label Text="设为所选势力" /></Button>
+          <Label Text="驻军（第一项显示在地图上）" />
+          <ListView Id="armies" Height="145" />
+          <HorizontalStackPanel Spacing="6">
+            <Button Id="armyUp"><Label Text="上移" /></Button>
+            <Button Id="armyDown"><Label Text="下移" /></Button>
+            <Button Id="removeArmy"><Label Text="移除" /></Button>
+          </HorizontalStackPanel>
+          <Label Text="本阶段不编辑等级／战术／指挥官。已有字段保存时保留。F5 重载界面。" Wrap="True" />
+        </VerticalStackPanel>
+      </ScrollViewer>
+    </Panel>
+    <Label Id="status" VerticalAlignment="Bottom" Height="32" Padding="8,4" Background="#18232D" Text="就绪" />
+    <Panel Id="confirm" Visible="False" Width="430" Height="165" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20" Background="#283946">
+      <VerticalStackPanel Spacing="16">
+        <Label Text="有未保存的修改，确定丢弃并继续吗？" Wrap="True" />
+        <HorizontalStackPanel Spacing="20">
+          <Button Id="confirmYes"><Label Text="丢弃并继续" /></Button>
+          <Button Id="confirmNo"><Label Text="返回编辑" /></Button>
+        </HorizontalStackPanel>
+      </VerticalStackPanel>
+    </Panel>
+  </Panel>
+</Project>

@@ -5,6 +5,9 @@ public sealed class GUILoading : GUIElement
 {
     public ecTexture textureLoading;
     public ecImage imageLoading;
+    private ecTexture textureTitle;
+    private ecImage imageTitle;
+    private readonly ecText tip = new();
 
     public GUILoading() { }
 
@@ -13,6 +16,8 @@ public sealed class GUILoading : GUIElement
     {
         if (IsDisposed) return;
         imageLoading = null;
+        imageTitle = null;
+        if (textureTitle != null) { ecGraphics.Instance().FreeTexture(textureTitle); textureTitle = null; }
         if (textureLoading != null)
         {
             ecGraphics.Instance().FreeTexture(textureLoading);
@@ -41,6 +46,12 @@ public sealed class GUILoading : GUIElement
             textureLoading = graphics.LoadTexture(chinese ? "loading_cn.png" : "loading.png");
             imageLoading = new ecImage(textureLoading, 0.0f, 0.0f, 78.0f, 11.0f);
         }
+        textureTitle = graphics.LoadTexture(wideLayout
+            ? (chinese ? "loading_title_cn@2x.png" : "loading_title@2x.png")
+            : (chinese ? "loading_title_cn.png" : "loading_title.png"));
+        imageTitle = new ecImage(textureTitle, 0, 0, wideLayout ? 428 : 214, wideLayout ? 118 : 59);
+        tip.Init(g_FontHt);
+        tip.SetText(g_StringTable.GetString(Sprintf("tip %d", (int)(lrand48() % 11) + 1)));
     }
 
     /// <summary>Swallows the back key while shown; everything else goes to the base element.</summary>
@@ -60,8 +71,13 @@ public sealed class GUILoading : GUIElement
         uint intensity = (uint)(((fadeTimer - 0.5f) * 2.0f) * 255.0f);
         uint color = unchecked(0x01010101U * intensity);
         imageLoading.SetColor(color, -1);
+        imageTitle?.SetColor(color, -1);
+        tip.SetColor(color);
 
         ecGraphics graphics = ecGraphics.Instance();
+        imageTitle?.Render(0, 0);
+        ecTextDrawScaled(tip, graphics.widthMode == 3 ? 50 : (graphics.screenW - 480) * .5f + 30,
+            graphics.widthMode == 3 ? 370 : 150, 0, .65f);
         if (graphics.widthMode == 3)
             imageLoading.Render(850.0f, 730.0f);
         else

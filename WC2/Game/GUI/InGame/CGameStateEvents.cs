@@ -601,7 +601,7 @@ public sealed partial class CGameState
                 g_Scene.ScreenToScene(ref anchorX, ref anchorY);
                 var zoomResult = new PinchZoomResult();
                 if (CalculatePinchZoom(g_Scene.camera.centerPos[0], g_Scene.camera.centerPos[1], g_Scene.camera.scale,
-                                       anchorX, anchorY, oldDistance, newDistance, 0.0f, 0.0f, ref zoomResult))
+                                       anchorX, anchorY, oldDistance, newDistance, g_Scene.DocumentMap!=null?g_Scene.camera.MinimumScale:0, g_Scene.DocumentMap!=null?g_Scene.camera.MaximumScale:0, ref zoomResult))
                 {
                     g_Scene.camera.SetPosAndScale(zoomResult.centerX, zoomResult.centerY, zoomResult.scale);
                 }
@@ -625,7 +625,7 @@ public sealed partial class CGameState
                 g_Scene.ScreenToScene(ref anchorX, ref anchorY);
                 var zoomResult = new PinchZoomResult();
                 if (CalculatePinchZoom(g_Scene.camera.centerPos[0], g_Scene.camera.centerPos[1], g_Scene.camera.scale,
-                                       anchorX, anchorY, oldDistance, newDistance, 0.0f, 0.0f, ref zoomResult))
+                                       anchorX, anchorY, oldDistance, newDistance, g_Scene.DocumentMap!=null?g_Scene.camera.MinimumScale:0, g_Scene.DocumentMap!=null?g_Scene.camera.MaximumScale:0, ref zoomResult))
                 {
                     g_Scene.camera.SetPosAndScale(zoomResult.centerX, zoomResult.centerY, zoomResult.scale);
                 }
@@ -823,9 +823,11 @@ public sealed partial class CGameState
         if (!g_GameManager.IsManipulate() || firstTouch || secondTouch || g_Scene.camera.isMoving)
             return;
 
-        float scale = g_Scene.camera.scale + delta * 0.1f;
+        float scale = g_Scene.DocumentMap!=null?g_Scene.camera.scale*MathF.Pow(1.15f,delta):g_Scene.camera.scale+delta*.1f;
         float minimumScale = g_contenscalefactor == 2.0f ? 0.5f : 0.68f;
-        if (scale > 1.0f) scale = 1.0f;
+        if (g_Scene.DocumentMap != null)
+            minimumScale = g_Scene.camera.MinimumScale;
+        if (scale > g_Scene.camera.MaximumScale) scale = g_Scene.camera.MaximumScale;
         else if (scale < minimumScale) scale = minimumScale;
 
         g_Scene.camera.SetPosAndScale(g_Scene.camera.centerPos[0], g_Scene.camera.centerPos[1], scale);

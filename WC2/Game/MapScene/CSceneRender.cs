@@ -1,8 +1,52 @@
+using Microsoft.Xna.Framework;
+
 namespace WC2;
 
 /// <summary>Scene rendering (CSceneRender.cpp).</summary>
 public sealed partial class CScene
 {
+    public static uint FlashAreaColor(uint color, float alpha) =>
+        (color & 0x00ffffffu) | ((uint)(Math.Clamp(alpha, 0, 1) * 255) << 24);
+    public static uint SelectedAreaColor(CArea area, float alpha) =>
+        FlashAreaColor(area.country?.ColorRGBA ?? 0x80FF0000u, alpha);
+    // Neighbor tint stays steady; selection and combat keep their own flashes.
+    public const uint SelectedOutlineColor = 0xD9B8ECFFu;
+
+    public uint GetAdjacentAreaColor(int areaId)
+    {
+        var area = areaList[areaId];
+        // Blue/cyan disappears into the sea backing. Warm orange remains
+        // legible even when a sea region has a country owner but no owner fill.
+        if (area.info.sea) return new Color(245, 130, 55, 125).PackedValue;
+
+        Color tint = area.country != null ? new Color { PackedValue = area.country.ColorRGBA }
+            : DocumentMap is { } map ? MapRuntime.MapMesh.RegionColor(map.Document, map.Geometry.Regions[areaId])
+            : Color.Transparent;
+        // Estimate the visible land color using the same ownership opacity.
+        // Neutral land uses a parchment reference; no GPU readback is needed.
+        Color visible = Color.Lerp(new Color(205, 192, 157), tint, tint.A / 255f);
+        float r = visible.R / 255f, g = visible.G / 255f, b = visible.B / 255f;
+        float max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+        float delta = max - min;
+        float hue = delta < .025f ? 95 : max == r ? 60 * ((g - b) / delta)
+            : max == g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+        hue = (hue + 540) % 360; // Complement; grey land falls back to violet.
+        const float value = .95f, saturation = .82f;
+        float c = value * saturation, x = c * (1 - Math.Abs(hue / 60 % 2 - 1)), m = value - c;
+        var rgb = hue < 60 ? new Vector3(c, x, 0) : hue < 120 ? new Vector3(x, c, 0)
+            : hue < 180 ? new Vector3(0, c, x) : hue < 240 ? new Vector3(0, x, c)
+            : hue < 300 ? new Vector3(x, 0, c) : new Vector3(c, 0, x);
+        return new Color(new Vector4(rgb + new Vector3(m), 115 / 255f)).PackedValue;
+    }
+
+    public bool ShouldHighlightAdjacentArea(int areaId, bool skip)
+    {
+        if (skip || documentHighlightCountryId != null || areaSelected == null || !areaSelected.info.enable ||
+            areaId < 0 || areaId >= areaList.Count || areaId == areaSelected.id ||
+            !areaList[areaId].info.enable || areaId == fightFlashAreaId[0] || areaId == fightFlashAreaId[1])
+            return false;
+        return CheckAdjacent(areaSelected.id, areaId);
+    }
     private const int kRenderSpatialBucketSize = 256;
 
     private static int GetRenderSpatialBucketCoordinate(float position)
@@ -187,8 +231,9 @@ public sealed partial class CScene
         camera.Apply();
         // Reuse the visible area list of the previous frame when the camera did not change.
         EnsureVisibleRenderAreaList();
-        background.Render(camera);
-        if (mapRenderMode == MAP_RENDER_MODE.LAYERED)
+        documentDeferAnnotations=true;
+        try{background.Render(camera);}finally{documentDeferAnnotations=false;}
+        if (mapRenderMode == MAP_RENDER_MODE.LAYERED && DocumentMap == null)
             return;
 
         int SelectedAreaID = -1;
@@ -200,11 +245,7 @@ public sealed partial class CScene
                 ecImage selectedZone = zoneImage[SelectedAreaID];
                 if (selectedZone != null)
                 {
-                    if (areaSelected.country != null)
-                        selectedZone.SetColor(areaSelected.country.ColorRGBA, -1);
-                    else
-                        selectedZone.SetColor(0x80FF0000, -1);
-                    selectedZone.SetAlpha(flashTimer, -1);
+                    selectedZone.SetColor(SelectedAreaColor(areaSelected, flashTimer), -1);
                     selectedZone.RenderEx(areaData[SelectedAreaID].AreaPos[0],
                                           areaData[SelectedAreaID].AreaPos[1],
                                           0.0f, xFactor, 0.0f);
@@ -215,8 +256,7 @@ public sealed partial class CScene
             {
                 if (i >= 0 && i < areaCount && zoneImage[i] != null)
                 {
-                    zoneImage[i].SetColor(0xFF8080FF, -1);
-                    zoneImage[i].SetAlpha(flashTimer, -1);
+                    zoneImage[i].SetColor(FlashAreaColor(0xFF8080FFu, flashTimer), -1);
                     zoneImage[i].RenderEx(areaData[i].AreaPos[0],
                                           areaData[i].AreaPos[1],
                                           0.0f, xFactor, 0.0f);
@@ -267,10 +307,27 @@ public sealed partial class CScene
                                        0.0f, xFactor, 0.0f);
         }
 
+        // Document maps draw this wash in their polygon renderer. Legacy maps
+        // reuse the exact zone masks, after ownership tint and before buildings.
+        if (DocumentMap == null && areaSelected != null)
+        {
+            for (int i = 0; i < GetNumAdjacentAreas(areaSelected.id); i++)
+            {
+                int id = GetAdjacentAreaID(areaSelected.id, i);
+                if (!ShouldHighlightAdjacentArea(id, g_GameManager.SkipMode) || zoneImage[id] == null)
+                    continue;
+                zoneImage[id].SetColor(GetAdjacentAreaColor(id), -1);
+                zoneImage[id].RenderEx(areaData[id].AreaPos[0], areaData[id].AreaPos[1], 0, xFactor, 0);
+            }
+        }
+
+        if (DocumentMap == null && !g_GameManager.SkipMode && areaSelected?.info.enable == true)
+            RenderSelectedZoneOutline(xFactor);
+
         if (!mapWrapX && mapRenderMode == MAP_RENDER_MODE.LEGACY)
             background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);
 
-        for (int i = 0; i < visibleAreaCount; ++i)
+        if(DocumentMap==null)for (int i = 0; i < visibleAreaCount; ++i)
             visibleRenderAreaList[i].area.RenderBuilding();
 
         for (int i = 0; i < visibleAreaCount; ++i)
@@ -365,6 +422,11 @@ public sealed partial class CScene
             Medal.Render();
         if (bomber != null && !g_GameManager.SkipMode)
             bomber.Render();
+        if(DocumentMap!=null){
+            for(int i=0;i<visibleAreaCount;i++)visibleRenderAreaList[i].area.RenderBuilding();
+            DocumentMap.RenderAnnotations(this);
+            for(int i=0;i<visibleAreaCount;i++)visibleRenderAreaList[i].area.RenderDocumentFlag();
+        }
     }
 
     /// <summary>Renders the sea area debug overlay.</summary>

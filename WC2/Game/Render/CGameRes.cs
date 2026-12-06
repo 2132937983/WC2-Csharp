@@ -196,20 +196,21 @@ public sealed class CGameRes
     }
 
     /// <summary>Renders a construction (city, industry or airport) of the given level.</summary>
-    public void RenderConstruction(int Type, int Level, float x, float y)
+    public void RenderConstruction(int Type, int Level, float x, float y, float targetWidth = 0)
     {
+        void Draw(ecImage image){if(targetWidth>0)image.RenderEx(x,y,0,targetWidth/Math.Max(1,image.width),0);else image.Render(x,y);}
         switch ((CONSTRUCTION_TYPE)Type)
         {
             case CITY:
                 if (Level > 0)
-                    imageBuildmarkCity[Level - 1].Render(x, y);
+                    Draw(imageBuildmarkCity[Level - 1]);
                 break;
             case INDUSTRY:
                 if (Level > 0)
-                    imageBuildmarkFactory[Level - 1].Render(x, y);
+                    Draw(imageBuildmarkFactory[Level - 1]);
                 break;
             case AIRPORT:
-                imageBuildmarkAirport.Render(x, y);
+                Draw(imageBuildmarkAirport);
                 break;
             default:
                 break;
@@ -547,7 +548,7 @@ public sealed class CGameRes
     /// <summary>Renders a map unit with the navy flag already resolved by the caller.</summary>
     public void RenderArmyWithNavy(int alliance, int armyCount,
                                    float x, float y, int armyType, uint color,
-                                   bool sea, bool isNavy, float direction)
+                                   bool sea, bool isNavy, float direction, bool scaleTransportMarks = false)
     {
         float[] tmp = { 10.0f, 13.0f, 15.0f, 17.0f };
         // The transport ship replacement of land units at sea is decided by the isNavy of the caller.
@@ -562,7 +563,7 @@ public sealed class CGameRes
             imageUnitbaseGrey[armyCount - 1].SetColor(allianceColor, -1);
             imageUnitbaseGrey[armyCount - 1].Render(x, y);
             army_image.SetColor(color, -1);
-            army_image.RenderEx(x, y - tmp[armyCount - 1], 0.0f, direction, 1.0f);
+            army_image.RenderEx(x,y-tmp[armyCount-1],0,direction,1);
             if (sea && !isNavy)
             {
                 // Land units in sea areas show the transport ship and the per-type transport mark.
@@ -572,9 +573,14 @@ public sealed class CGameRes
                     armyType = (int)INFANTRY;
                 }
                 imageMarkCarriersColor[3].SetColor(allianceColor, -1);
-                imageMarkCarriersColor[3].Render(x, y - 20.0f);
+                float markY=scaleTransportMarks?y-army_image.height*.42f:y-20;
+                float target=army_image.width*.24f;
+                float badgeScale=target/Math.Max(1,imageMarkCarriersColor[3].width);
+                if(scaleTransportMarks)imageMarkCarriersColor[3].RenderEx(x,markY,0,badgeScale,0);
+                else imageMarkCarriersColor[3].Render(x,markY);
                 if (imageMarkCarriersNew.TryGetValue(armyType, out ecImage carrierMark) && carrierMark != null)
-                    carrierMark.Render(x, y - 20.0f);
+                    if(scaleTransportMarks)carrierMark.RenderEx(x,markY,0,badgeScale,0);
+                    else carrierMark.Render(x,markY);
             }
         }
     }
@@ -778,16 +784,18 @@ public sealed class CGameRes
     }
 
     /// <summary>Draws the port mark at the construction position of an area.</summary>
-    public void RenderPort(float x, float y)
+    public void RenderPort(float x, float y, float targetWidth = 0)
     {
-        imageBuildmarkPort.Render(x, y);
+        if(targetWidth>0)imageBuildmarkPort.RenderEx(x,y,0,targetWidth/Math.Max(1,imageBuildmarkPort.width),0);
+        else imageBuildmarkPort.Render(x, y);
     }
 
     /// <summary>Draws the fort, trench, anti-air or radar mark for a non-zero INSTALLATION_TYPE.</summary>
-    public void RenderInstallation(int type, float x, float y)
+    public void RenderInstallation(int type, float x, float y, float targetWidth = 0)
     {
         if (type > 0)
-            imageBuildmarkInstalltion[type - 1].Render(x, y);
+            if(targetWidth>0)imageBuildmarkInstalltion[type-1].RenderEx(x,y,0,targetWidth/Math.Max(1,imageBuildmarkInstalltion[type-1].width),0);
+            else imageBuildmarkInstalltion[type - 1].Render(x, y);
     }
 
     /// <summary>Image attribute from the battle background table, or null.</summary>
@@ -803,10 +811,15 @@ public sealed class CGameRes
     }
 
     /// <summary>Renders a country flag; silently skips countries without a loaded flag.</summary>
-    public void RenderFlag(string countryName, float x, float y)
+    public void RenderFlag(string countryName, float x, float y, float targetWidth = 0)
     {
         string key = countryName ?? "";
-        if (imageFlag.TryGetValue(key, out ecImage flag) && flag != null)
-            flag.Render(x, y);
+        if (imageFlag.TryGetValue(key, out ecImage flag) && flag != null) {
+            if(targetWidth<=0){flag.Render(x,y);return;}
+            // Only document-map callers provide a target. Keep the original
+            // hotspot and aspect ratio and a small overview legibility floor.
+            float width=Math.Max(targetWidth,4/Math.Max(.001f,g_Scene.camera.scale));
+            flag.RenderEx(x,y,0,Math.Clamp(width/Math.Max(1,flag.width),.15f,3),0);
+        }
     }
 }

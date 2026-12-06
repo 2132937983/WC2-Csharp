@@ -106,6 +106,10 @@ public sealed class CLoadState : CBaseState
     {
         if (waitedAfterGameInited < 0 || !gameInited) return;
 
+        if (g_Scene.DocumentMap is {} map && !map.PrepareInitialView(g_Scene.camera)) return;
+        if (waitedAfterGameInited == 0 && g_Scene.DocumentMap != null)
+            Log("Map initial view prepared before leaving loading screen");
+
         ++waitedAfterGameInited;
         if (waitedAfterGameInited > 3)
         {

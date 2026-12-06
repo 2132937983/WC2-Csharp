@@ -5,6 +5,24 @@ namespace WC2;
 /// <summary>Adjacency tables of the map (CSceneAdjacency.cpp).</summary>
 public sealed partial class CScene
 {
+    // Document maps use authored, unlimited-degree lists, independent of legacy rows.
+    private int[][] documentAdjoinRaw, documentAdjoin;
+
+    internal void SetDocumentAdjacency(int[][] neighbors)
+    {
+        documentAdjoinRaw = neighbors.Select(row => row.ToArray()).ToArray();
+        adjoinRaw = adjoin = null;
+        RefreshDocumentAdjacency();
+    }
+
+    internal void RefreshDocumentAdjacency()
+    {
+        if (documentAdjoinRaw == null) return;
+        bool Enabled(int id) => id >= 0 && id < areaList.Count && areaList[id].info.enable;
+        documentAdjoin = documentAdjoinRaw.Select((row, id) => Enabled(id)
+            ? row.Where(Enabled).ToArray() : Array.Empty<int>()).ToArray();
+    }
+
     /// <summary>Legacy adjacency data check placeholder.</summary>
     public void CheckAdjacentData()
     {
@@ -13,6 +31,10 @@ public sealed partial class CScene
     /// <summary>Creates and clears the raw adjacency table.</summary>
     public void NewAdjoin()
     {
+        if (documentAdjoinRaw != null) {
+            SetDocumentAdjacency(Enumerable.Range(0, areaCount).Select(_ => Array.Empty<int>()).ToArray());
+            return;
+        }
         const int kAdjoinValuesPerArea = 17;
         adjoinRaw = null;
         if (areaCount <= 0)
@@ -91,9 +113,13 @@ public sealed partial class CScene
         const int kAdjoinValuesPerArea = 17;
         const int kMaxAdjacentAreas = 16;
 
-        LoadAreaTax(mapId);
+        // Document maps initialise their independent type/economy tables once.
+        // Legacy areatax files must not replace those attributes or areas.
+        if (documentAdjoinRaw == null) LoadAreaTax(mapId);
         if (!string.IsNullOrEmpty(areasEnable))
             LoadAreaEnable(areasEnable);
+
+        if (documentAdjoinRaw != null) { RefreshDocumentAdjacency(); return; }
 
         adjoin = null;
         if (areaCount <= 0)
@@ -138,6 +164,12 @@ public sealed partial class CScene
     /// <summary>Creates a bidirectional adjacency between two areas.</summary>
     public void MakeAdjoin(int areaId1, int areaId2)
     {
+        if (documentAdjoinRaw != null) {
+            if (areaId1 < 0 || areaId2 < 0 || areaId1 >= areaCount || areaId2 >= areaCount || areaId1 == areaId2) return;
+            documentAdjoinRaw[areaId1] = documentAdjoinRaw[areaId1].Append(areaId2).Distinct().Order().ToArray();
+            documentAdjoinRaw[areaId2] = documentAdjoinRaw[areaId2].Append(areaId1).Distinct().Order().ToArray();
+            RefreshDocumentAdjacency(); return;
+        }
         const int kAdjoinValuesPerArea = 17;
         const int kMaxAdjacentAreas = 16;
 
@@ -183,6 +215,12 @@ public sealed partial class CScene
     /// <summary>Removes the bidirectional adjacency between two areas.</summary>
     public void DelAdjoin(int areaId1, int areaId2)
     {
+        if (documentAdjoinRaw != null) {
+            if (areaId1 < 0 || areaId2 < 0 || areaId1 >= areaCount || areaId2 >= areaCount) return;
+            documentAdjoinRaw[areaId1] = documentAdjoinRaw[areaId1].Where(id => id != areaId2).ToArray();
+            documentAdjoinRaw[areaId2] = documentAdjoinRaw[areaId2].Where(id => id != areaId1).ToArray();
+            RefreshDocumentAdjacency(); return;
+        }
         if (adjoinRaw == null ||
             areaId1 < 0 || areaId2 < 0 ||
             areaId1 >= areaCount || areaId2 >= areaCount)
@@ -216,6 +254,7 @@ public sealed partial class CScene
     /// <summary>Checks whether two areas are adjacent in the raw adjacency table.</summary>
     public bool IsAdjoin(int areaId1, int areaId2)
     {
+        if (documentAdjoinRaw != null) return areaId1 >= 0 && areaId1 < documentAdjoinRaw.Length && documentAdjoinRaw[areaId1].Contains(areaId2);
         const int kAdjoinValuesPerArea = 17;
 
         if (adjoinRaw == null ||
@@ -239,6 +278,7 @@ public sealed partial class CScene
     /// <summary>Number of adjacent areas of an area in the runtime adjacency table.</summary>
     public int GetNumAdjacentAreas(int areaId)
     {
+        if (documentAdjoin != null) return areaId >= 0 && areaId < documentAdjoin.Length ? documentAdjoin[areaId].Length : 0;
         const int kAdjoinValuesPerArea = 17;
         if (adjoin == null || areaId < 0 || areaId >= areaCount)
             return 0;
@@ -248,6 +288,7 @@ public sealed partial class CScene
     /// <summary>Area id at the given position of the adjacency list of an area; -1 when invalid.</summary>
     public int GetAdjacentAreaID(int areaId, int index)
     {
+        if (documentAdjoin != null) return areaId >= 0 && areaId < documentAdjoin.Length && index >= 0 && index < documentAdjoin[areaId].Length ? documentAdjoin[areaId][index] : -1;
         const int kAdjoinValuesPerArea = 17;
         const int kMaxAdjacentAreas = 16;
         if (adjoin == null ||
@@ -276,6 +317,7 @@ public sealed partial class CScene
     /// <summary>Checks whether two areas are directly adjacent (runtime table).</summary>
     public bool CheckAdjacent(int areaId1, int areaId2)
     {
+        if (documentAdjoin != null) return areaId1 >= 0 && areaId1 < documentAdjoin.Length && documentAdjoin[areaId1].Contains(areaId2);
         if (adjoin == null || areaId1 < 0 || areaId1 >= areaCount)
             return false;
 

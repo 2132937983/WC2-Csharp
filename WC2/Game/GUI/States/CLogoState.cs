@@ -110,28 +110,3 @@ public sealed class CMatchState : CBaseState
     public void ShowWarning(int warning) { }
 }
 
-/// <summary>Map editor state of the original tool chain; not available in the port.</summary>
-public sealed class CEditState : CBaseState
-{
-    public readonly CTouchInertia touchInertia = new();
-    public int renderMode;
-    public int mapId = 1;
-
-    public CEditState()
-    {
-        stateId = EState.EDIT;
-        exist = true;
-    }
-
-    public override void OnEnter()
-    {
-        GUIManager.Instance().currentState = this;
-        CStateManager.Instance().SetCurState(EState.MENU);
-    }
-
-    public override void Update(float deltaTimeS) { }
-    public override void Render() { }
-    public override bool OnEvent(Event evt) => false;
-    public void InitGame() { }
-    public void ReleaseGame() { }
-}

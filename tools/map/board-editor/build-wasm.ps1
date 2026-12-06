@@ -42,7 +42,8 @@ $exportNames = @(
   "river_connection_candidates", "river_constraint_faces", "river_constraint_faces_snapped",
   "fragment_filter_begin", "fragment_filter_run_batch", "fragment_filter_total",
   "fragment_filter_finish", "clip_cells", "triangulate_areas", "hex_resample_begin",
-  "hex_resample_run_batch", "hex_resample_total", "hex_resample_sampled", "hex_resample_finish"
+  "hex_resample_run_batch", "hex_resample_total", "hex_resample_sampled", "hex_resample_finish",
+  "hex_partition_domains", "hex_resample_set_domain_policy", "hex_partition_graph", "hex_resample_set_shape_options"
 )
 $exportArguments = $exportNames | ForEach-Object { "--export=$_" }
 $objects = $sources | ForEach-Object { $_[1] }

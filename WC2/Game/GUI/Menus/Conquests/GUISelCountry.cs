@@ -484,11 +484,29 @@ public sealed class GUISelCountry : GUIElement
         base.Dispose();
     }
 
+    public void ZoomDocumentMap(float x, float delta, float y)
+    {
+        var scene = pActualConquestMap?.scene;
+        if (scene?.DocumentMap == null) return;
+        var graphics = ecGraphics.Instance();
+        float listLeft = graphics.widthMode == 3 ? 892f : xBase + 414f;
+        if (x < 0 || x >= listLeft || y < 0 || y >= graphics.screenH) return;
+        var camera = scene.camera;
+        float oldScale = camera.scale;
+        float minScale = camera.MinimumScale;
+        float zoom = Math.Clamp(oldScale * MathF.Pow(1.15f, delta), minScale, camera.MaximumScale);
+        float localX = x - graphics.screenW / 2f, localY = y - graphics.screenH / 2f;
+        float worldX = camera.centerPos[0] + localX / oldScale;
+        float worldY = camera.centerPos[1] + localY / oldScale;
+        camera.SetPosAndScale(worldX - localX / zoom, worldY - localY / zoom, zoom);
+    }
+
     public override void OnRender()
     {
         ActualConquestMap actualMap = pActualConquestMap;
         if (actualMap != null)
         {
+            actualMap.scene.documentHighlightCountryId = guiCountryList.GetSelCountryID();
             // apply the conquest map camera: world coordinates to the current screen viewport
             actualMap.scene.camera.Apply();
             // draw the map background first, then the area color layer
@@ -697,6 +715,8 @@ public sealed class GUISelCountry : GUIElement
             w = actualMap.mapWidth;
             h = actualMap.mapHeight;
             actualMap.LoadOwnershipFromScenarioData();
+            if (actualMap.scene.DocumentMap != null)
+                actualMap.scene.camera.SetViewPadding(20, 36, ecGraphics.Instance().widthMode == 3 ? 180 : 92, 40);
             actualMap.scene.camera.SetPosAndScale(actualMap.mapWidth * 0.5f, actualMap.mapHeight * 0.5f, 0.25f);
         }
 
@@ -1153,7 +1173,7 @@ public sealed class GUISelCountry : GUIElement
                                         actualMap.scene.camera.centerPos[1],
                                         oldScale, worldX, worldY,
                                         actualMap.pinchDistance, distance,
-                                        0.05f, 0f, ref zoomResult))
+                                        actualMap.scene.DocumentMap!=null?actualMap.scene.camera.MinimumScale:.05f, actualMap.scene.DocumentMap!=null?actualMap.scene.camera.MaximumScale:0, ref zoomResult))
                                 {
                                     actualMap.scene.camera.SetPosAndScale(
                                             zoomResult.centerX, zoomResult.centerY, zoomResult.scale);

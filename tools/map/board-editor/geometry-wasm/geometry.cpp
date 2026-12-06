@@ -1,12 +1,15 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <iterator>
 #include <limits>
 #include <map>
 #include <numeric>
+#include <queue>
 #include <set>
 #include <unordered_map>
 #include <vector>
@@ -61,10 +64,14 @@ struct HexResampleJob {
     std::vector<std::vector<std::uint32_t>> buckets;
     std::vector<std::int32_t> owners;
     std::vector<std::uint32_t> ownerDomains;
+    std::vector<bool> discardableDomains;
+    std::map<std::uint32_t, std::uint32_t> boundaryOnlyOwners;
     double x = 0, y = 0, width = 0, height = 0, radius = 1;
     double columnStep = 1, rowStep = 1;
     std::uint32_t columns = 0, rows = 0, bucketColumns = 0, bucketRows = 0;
     std::uint32_t ownerCount = 0;
+    double shapeRandomness = 0;
+    std::uint32_t shapeSeed = 1;
     std::size_t sampledCount = 0;
     std::size_t next = 0;
 };
@@ -411,9 +418,15 @@ VoronoiCellResult buildCell(std::size_t seedIndex) {
         neighbors.end());
     return {std::move(polygon), std::move(neighbors)};
 }
+#include "hex-domain-graph.h"
+#include "hex-compact-partition.h"
+#include "hex-partition-graph.h"
 } // namespace
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int hex_partition_graph(const double* values, std::size_t length) {
+    return partitionHexGraph(values,length);
+}
 EMSCRIPTEN_KEEPALIVE double* alloc_f64(std::size_t length) {
     return static_cast<double*>(std::malloc(length * sizeof(double)));
 }
@@ -483,16 +496,17 @@ EMSCRIPTEN_KEEPALIVE int polygon_boolean(
     const Clipper2Lib::PathsD clips = decodePaths(clipValues, clipLength);
     Clipper2Lib::ClipType clipType;
     switch (operation) {
-        case 0: clipType = Clipper2Lib::ClipType::Intersection; break;
-        case 1: clipType = Clipper2Lib::ClipType::Union; break;
-        case 2: clipType = Clipper2Lib::ClipType::Difference; break;
+        case 0: case 4: clipType = Clipper2Lib::ClipType::Intersection; break;
+        case 1: case 3: clipType = Clipper2Lib::ClipType::Union; break;
+        case 2: case 5: clipType = Clipper2Lib::ClipType::Difference; break;
         default: return 0;
     }
-    Clipper2Lib::ClipperD clipper(4);
+    Clipper2Lib::ClipperD clipper(operation >= 3 ? 6 : 4);
     clipper.AddSubject(subjects);
     if (!clips.empty()) clipper.AddClip(clips);
     Clipper2Lib::PolyTreeD tree;
-    if (!clipper.Execute(clipType, Clipper2Lib::FillRule::EvenOdd, tree)) return 0;
+    if (!clipper.Execute(clipType, operation == 3 ? Clipper2Lib::FillRule::NonZero :
+        Clipper2Lib::FillRule::EvenOdd, tree)) return 0;
     encodePolyTree(tree);
     return 1;
 }
@@ -521,10 +535,26 @@ EMSCRIPTEN_KEEPALIVE int triangulate_areas(
             }
             if (ring.size() >= 3) paths.push_back(std::move(ring));
         }
+        // Normalize the same even-odd fill as the display polygons. Touching
+        // rings and inconsistent hole winding are not valid triangulator input.
+        // This only builds the render mesh; Hex ownership/adjacency is unchanged.
+        Clipper2Lib::ClipperD normalizer(6);
+        normalizer.AddSubject(paths);
+        Clipper2Lib::PolyTreeD tree;
+        if (!normalizer.Execute(Clipper2Lib::ClipType::Union,
+            Clipper2Lib::FillRule::EvenOdd, tree)) return 0;
+        const auto normalized = Clipper2Lib::PolyTreeToPathsD(tree);
         Clipper2Lib::PathsD triangles;
-        const auto status = Clipper2Lib::Triangulate(paths, 4, triangles, true);
-        if (status != Clipper2Lib::TriangulateResult::success &&
-            status != Clipper2Lib::TriangulateResult::no_polygons) return 0;
+        auto status = Clipper2Lib::Triangulate(normalized, 6, triangles, true);
+        // Optional Delaunay improvement may fail on extremely thin triangles.
+        if (status != Clipper2Lib::TriangulateResult::success) {
+            triangles.clear();
+            status = Clipper2Lib::Triangulate(normalized, 6, triangles, false);
+        }
+        if (status != Clipper2Lib::TriangulateResult::success || triangles.empty()) {
+            result = {-1, static_cast<double>(area), static_cast<double>(status)};
+            return 0;
+        }
         result.push_back(static_cast<double>(triangles.size()));
         for (const auto& triangle : triangles) {
             if (triangle.size() != 3) return 0;
@@ -1035,6 +1065,7 @@ EMSCRIPTEN_KEEPALIVE int hex_resample_begin(
     for (const auto& source : hexJob.sources)
         hardDomainCount = std::max(hardDomainCount, source.hardDomain + 1);
     hexJob.hardDomains.resize(hardDomainCount);
+    hexJob.discardableDomains.assign(hardDomainCount, false);
     hexJob.ownerDomains.assign(hexJob.ownerCount, 0);
     for (const auto& source : hexJob.sources) {
         hexJob.ownerDomains[source.owner] = source.hardDomain;
@@ -1135,19 +1166,120 @@ EMSCRIPTEN_KEEPALIVE std::size_t hex_resample_total() { return hexJob.owners.siz
 
 EMSCRIPTEN_KEEPALIVE std::size_t hex_resample_sampled() { return hexJob.sampledCount; }
 
+EMSCRIPTEN_KEEPALIVE int hex_resample_set_domain_policy(const double* values, std::size_t length) {
+    if (!values || length != hexJob.hardDomains.size()) return 0;
+    for (std::size_t i = 0; i < length; ++i) hexJob.discardableDomains[i] = values[i] != 0;
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int hex_resample_set_shape_options(double variation,std::uint32_t seed) {
+    hexJob.shapeRandomness=std::clamp(variation,0.0,1.0);hexJob.shapeSeed=seed?seed:1;return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int hex_partition_domains(
+    const double* requestedCounts, std::size_t requestedLength) {
+    if (!requestedCounts || requestedLength < hexJob.ownerCount || hexJob.owners.empty() ||
+        hexJob.next < hexJob.owners.size()) return 0;
+    const auto originalOwners = hexJob.owners;
+    std::vector<std::int32_t> finalOwners(hexJob.owners.size(), -1);
+    std::vector<std::uint32_t> finalDomains;
+    std::uint32_t nextOwner = 0;
+    const auto neighborsOf = [&](std::size_t index) {
+        const std::int32_t column = static_cast<std::int32_t>(index / hexJob.rows);
+        const std::int32_t row = static_cast<std::int32_t>(index % hexJob.rows);
+        const std::int32_t odd = column & 1;
+        const std::int32_t offsets[6][2] = {
+            {1, odd}, {0, 1}, {-1, odd}, {-1, odd - 1}, {0, -1}, {1, odd - 1}
+        };
+        std::vector<std::size_t> output;
+        output.reserve(6);
+        for (const auto& offset : offsets) {
+            const auto nextColumn = column + offset[0], nextRow = row + offset[1];
+            if (nextColumn < 0 || nextRow < 0 ||
+                nextColumn >= static_cast<std::int32_t>(hexJob.columns) ||
+                nextRow >= static_cast<std::int32_t>(hexJob.rows)) continue;
+            output.push_back(static_cast<std::size_t>(nextColumn) * hexJob.rows + nextRow);
+        }
+        return output;
+    };
+    for (std::uint32_t sourceOwner = 0; sourceOwner < hexJob.ownerCount; ++sourceOwner) {
+        std::vector<std::size_t> atoms;
+        for (std::size_t index = 0; index < originalOwners.size(); ++index)
+            if (originalOwners[index] == static_cast<std::int32_t>(sourceOwner)) atoms.push_back(index);
+        if (atoms.empty()) {
+            const auto domain = hexJob.ownerDomains[sourceOwner];
+            if (!hexJob.discardableDomains[domain] && !hexJob.boundaryOnlyOwners.contains(domain)) {
+                hexJob.boundaryOnlyOwners.emplace(domain, nextOwner++);
+                finalDomains.push_back(domain);
+            }
+            continue;
+        }
+        const std::size_t target = std::clamp<std::size_t>(
+            static_cast<std::size_t>(std::max(1.0, std::floor(requestedCounts[sourceOwner]))),
+            1, atoms.size());
+        // All intensities, including zero, use the same seeds and algorithm.
+        {
+            std::unordered_map<std::size_t,std::size_t> local;
+            std::vector<Point> centers;centers.reserve(atoms.size());
+            for(std::size_t i=0;i<atoms.size();++i){local.emplace(atoms[i],i);
+                const auto column=atoms[i]/hexJob.rows,row=atoms[i]%hexJob.rows;
+                centers.push_back({hexJob.x-2*hexJob.radius+column*hexJob.columnStep,
+                    hexJob.y-hexJob.rowStep+row*hexJob.rowStep+(column&1u?hexJob.rowStep*.5:0)});}
+            std::vector<std::vector<std::size_t>> graph(atoms.size());
+            for(std::size_t i=0;i<atoms.size();++i)for(const auto next:neighborsOf(atoms[i])){
+                const auto found=local.find(next);if(found!=local.end())graph[i].push_back(found->second);}
+            std::vector<bool> seen(atoms.size(),false);std::vector<std::vector<std::size_t>> components;
+            for(std::size_t start=0;start<atoms.size();++start)if(!seen[start]){
+                std::vector<std::size_t> nodes{start};seen[start]=true;
+                for(std::size_t head=0;head<nodes.size();++head)for(const auto next:graph[nodes[head]])
+                    if(!seen[next]){seen[next]=true;nodes.push_back(next);}
+                components.push_back(std::move(nodes));
+            }
+            std::vector<std::size_t> counts(components.size(),1);
+            std::priority_queue<std::pair<double,std::size_t>> allocation;
+            for(std::size_t i=0;i<components.size();++i)if(components[i].size()>1)allocation.emplace(components[i].size(),i);
+            const auto total=std::max(target,components.size());
+            for(auto count=components.size();count<total;++count){
+                const auto id=allocation.top().second;allocation.pop();++counts[id];
+                if(counts[id]<components[id].size())allocation.emplace(static_cast<double>(components[id].size())/counts[id],id);
+            }
+            const auto labels=compactHexGroups(centers,graph,components,counts,hexJob.shapeRandomness,
+                hexJob.shapeSeed^(sourceOwner*0x9e3779b9u));
+            for(std::size_t i=0;i<atoms.size();++i)finalOwners[atoms[i]]=static_cast<std::int32_t>(nextOwner+labels[i]);
+            for(std::size_t i=0;i<total;++i)finalDomains.push_back(hexJob.ownerDomains[sourceOwner]);
+            nextOwner+=static_cast<std::uint32_t>(total);
+        }
+    }
+    hexJob.owners = std::move(finalOwners);
+    hexJob.ownerCount = nextOwner;
+    hexJob.ownerDomains = std::move(finalDomains);
+    hexJob.sampledCount = std::count_if(hexJob.owners.begin(), hexJob.owners.end(),
+        [](const auto owner) { return owner >= 0; });
+    return nextOwner > 0 ? 1 : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE int hex_resample_finish() {
     if (hexJob.owners.empty() || hexJob.next < hexJob.owners.size()) return 0;
-    // A hard domain with no lattice center is below the selected sampling
-    // resolution. Dissolve it into the nearest sampled domain so it neither
-    // survives as a special-case island nor leaves a hole in the result.
+    // Only explicitly discardable tiny islands may disappear when no lattice
+    // center lands inside. Protected narrow domains keep a clipped-slot root.
     std::vector<bool> sampledDomains(hexJob.hardDomains.size(), false);
     for (const auto owner : hexJob.owners) if (owner >= 0) {
-        const auto source = std::find_if(hexJob.sources.begin(), hexJob.sources.end(),
-            [&](const auto& candidate) { return candidate.owner == static_cast<std::uint32_t>(owner); });
-        if (source != hexJob.sources.end()) sampledDomains[source->hardDomain] = true;
+        const auto logicalOwner = static_cast<std::uint32_t>(owner);
+        if (logicalOwner < hexJob.ownerDomains.size() &&
+            hexJob.ownerDomains[logicalOwner] < sampledDomains.size())
+            sampledDomains[hexJob.ownerDomains[logicalOwner]] = true;
     }
     for (std::uint32_t domain = 0; domain < sampledDomains.size(); ++domain) {
         if (sampledDomains[domain] || hexJob.hardDomains[domain].empty()) continue;
+        if (!hexJob.discardableDomains[domain]) {
+            if (!hexJob.boundaryOnlyOwners.contains(domain)) {
+                const auto owner = std::find(hexJob.ownerDomains.begin(), hexJob.ownerDomains.end(), domain);
+                if (owner == hexJob.ownerDomains.end()) return 0;
+                hexJob.boundaryOnlyOwners.emplace(domain,
+                    static_cast<std::uint32_t>(owner - hexJob.ownerDomains.begin()));
+            }
+            continue;
+        }
         const auto source = std::find_if(hexJob.sources.begin(), hexJob.sources.end(),
             [&](const auto& candidate) { return candidate.hardDomain == domain; });
         if (source == hexJob.sources.end()) continue;
@@ -1172,288 +1304,14 @@ EMSCRIPTEN_KEEPALIVE int hex_resample_finish() {
             }
         }
         if (targetOwner < 0) continue;
-        const auto target = std::find_if(hexJob.sources.begin(), hexJob.sources.end(),
-            [&](const auto& candidate) {
-                return candidate.owner == static_cast<std::uint32_t>(targetOwner);
-            });
-        if (target == hexJob.sources.end() || target->hardDomain == domain) continue;
-        auto& targetDomain = hexJob.hardDomains[target->hardDomain];
+        if (static_cast<std::size_t>(targetOwner) >= hexJob.ownerDomains.size()) continue;
+        const auto targetDomainId = hexJob.ownerDomains[static_cast<std::size_t>(targetOwner)];
+        if (targetDomainId >= hexJob.hardDomains.size() || targetDomainId == domain) continue;
+        auto& targetDomain = hexJob.hardDomains[targetDomainId];
         targetDomain.insert(targetDomain.end(), hexJob.hardDomains[domain].begin(),
             hexJob.hardDomains[domain].end());
         hexJob.hardDomains[domain].clear();
     }
-    struct Segment { GraphNodeKey first, second; };
-    std::vector<std::vector<Segment>> ownerSegments(hexJob.ownerCount);
-    constexpr double pi = 3.14159265358979323846;
-    const double keyScale = 1000000.0;
-    const auto nodeKey = [&](double x, double y) {
-        return GraphNodeKey{static_cast<std::int64_t>(std::llround(x * keyScale)),
-            static_cast<std::int64_t>(std::llround(y * keyScale))};
-    };
-    const auto ownerAt = [&](std::int32_t column, std::int32_t row) -> std::int32_t {
-        if (column < 0 || row < 0 || column >= static_cast<std::int32_t>(hexJob.columns) ||
-            row >= static_cast<std::int32_t>(hexJob.rows)) return -1;
-        return hexJob.owners[static_cast<std::size_t>(column) * hexJob.rows + row];
-    };
-    for (std::uint32_t column = 0; column < hexJob.columns; ++column) {
-        for (std::uint32_t row = 0; row < hexJob.rows; ++row) {
-            const std::int32_t owner = ownerAt(column, row);
-            if (owner < 0) continue;
-            const double centerX = hexJob.x - 2 * hexJob.radius + column * hexJob.columnStep;
-            const double centerY = hexJob.y - hexJob.rowStep + row * hexJob.rowStep +
-                (column & 1u ? hexJob.rowStep * .5 : 0);
-            const std::int32_t odd = column & 1u;
-            const std::int32_t neighbors[6][2] = {
-                {1, odd}, {0, 1}, {-1, odd}, {-1, odd - 1}, {0, -1}, {1, odd - 1}
-            };
-            for (int side = 0; side < 6; ++side) {
-                if (ownerAt(static_cast<std::int32_t>(column) + neighbors[side][0],
-                    static_cast<std::int32_t>(row) + neighbors[side][1]) == owner) continue;
-                const double firstAngle = side * pi / 3.0;
-                const double secondAngle = (side + 1) * pi / 3.0;
-                ownerSegments[owner].push_back({
-                    nodeKey(centerX + std::cos(firstAngle) * hexJob.radius,
-                        centerY + std::sin(firstAngle) * hexJob.radius),
-                    nodeKey(centerX + std::cos(secondAngle) * hexJob.radius,
-                        centerY + std::sin(secondAngle) * hexJob.radius),
-                });
-            }
-        }
-    }
-    std::vector<std::vector<std::vector<Clipper2Lib::PathD>>> ownerPolygons(
-        hexJob.ownerCount);
-    for (std::size_t owner = 0; owner < ownerSegments.size(); ++owner) {
-        auto& segments = ownerSegments[owner];
-        std::multimap<GraphNodeKey, std::size_t> outgoing;
-        for (std::size_t index = 0; index < segments.size(); ++index)
-            outgoing.emplace(segments[index].first, index);
-        std::vector<bool> used(segments.size(), false);
-        Clipper2Lib::PathsD paths;
-        for (std::size_t startIndex = 0; startIndex < segments.size(); ++startIndex) {
-            if (used[startIndex]) continue;
-            Clipper2Lib::PathD path;
-            std::size_t current = startIndex;
-            const GraphNodeKey origin = segments[current].first;
-            for (std::size_t guard = 0; guard <= segments.size(); ++guard) {
-                if (used[current]) break;
-                used[current] = true;
-                const auto& segment = segments[current];
-                path.push_back({segment.first.x / keyScale, segment.first.y / keyScale});
-                if (segment.second.x == origin.x && segment.second.y == origin.y) break;
-                auto range = outgoing.equal_range(segment.second);
-                auto next = range.second;
-                for (auto candidate = range.first; candidate != range.second; ++candidate)
-                    if (!used[candidate->second]) { next = candidate; break; }
-                if (next == range.second) { path.clear(); break; }
-                current = next->second;
-            }
-            if (path.size() >= 3) paths.push_back(std::move(path));
-        }
-        Clipper2Lib::ClipperD clipper(6);
-        clipper.AddSubject(paths);
-        Clipper2Lib::PathsD clipDomain {{
-            {hexJob.x, hexJob.y}, {hexJob.x + hexJob.width, hexJob.y},
-            {hexJob.x + hexJob.width, hexJob.y + hexJob.height},
-            {hexJob.x, hexJob.y + hexJob.height},
-        }};
-        const auto source = std::find_if(hexJob.sources.begin(), hexJob.sources.end(),
-            [&](const auto& candidate) { return candidate.owner == owner; });
-        if (source != hexJob.sources.end() && source->hardDomain < hexJob.hardDomains.size())
-            clipDomain = hexJob.hardDomains[source->hardDomain];
-        clipper.AddClip(clipDomain);
-        Clipper2Lib::PolyTreeD tree;
-        if (!clipper.Execute(Clipper2Lib::ClipType::Intersection,
-            Clipper2Lib::FillRule::NonZero, tree)) return 0;
-        std::vector<std::vector<Clipper2Lib::PathD>> polygons;
-        collectPolygons(tree, polygons);
-        ownerPolygons[owner] = std::move(polygons);
-    }
-
-    // Contours are built from center-owned complete hexes. At a hard-domain
-    // boundary one hex can straddle both sides, so clipping only its owning
-    // side may leave an uncovered seam. Repair domain coverage as one boolean
-    // operation, then tile only the missing seam with clipped cells from the
-    // same hex lattice. This keeps the hard outline exact without reviving
-    // boundaries inherited from the pre-resample source fragments.
-    for (std::uint32_t domain = 0; domain < hexJob.hardDomains.size(); ++domain) {
-        if (hexJob.hardDomains[domain].empty()) continue;
-        Clipper2Lib::PathsD covered;
-        for (const auto& source : hexJob.sources) {
-            if (source.hardDomain != domain || source.owner >= ownerPolygons.size()) continue;
-            for (const auto& polygon : ownerPolygons[source.owner])
-                covered.insert(covered.end(), polygon.begin(), polygon.end());
-        }
-        Clipper2Lib::ClipperD difference(6);
-        difference.AddSubject(hexJob.hardDomains[domain]);
-        difference.AddClip(covered);
-        Clipper2Lib::PolyTreeD missingTree;
-        if (!difference.Execute(Clipper2Lib::ClipType::Difference,
-            Clipper2Lib::FillRule::EvenOdd, missingTree)) return 0;
-        std::vector<std::vector<Clipper2Lib::PathD>> missingPolygons;
-        collectPolygons(missingTree, missingPolygons);
-        if (missingPolygons.empty()) continue;
-        for (const auto& missing : missingPolygons) {
-            double minX = std::numeric_limits<double>::infinity();
-            double minY = std::numeric_limits<double>::infinity();
-            double maxX = -std::numeric_limits<double>::infinity();
-            double maxY = -std::numeric_limits<double>::infinity();
-            for (const auto& ring : missing) for (const auto& point : ring) {
-                minX = std::min(minX, point.x); maxX = std::max(maxX, point.x);
-                minY = std::min(minY, point.y); maxY = std::max(maxY, point.y);
-            }
-            const auto firstColumn = std::max<std::int32_t>(0,
-                static_cast<std::int32_t>(std::floor(
-                    (minX - hexJob.radius - (hexJob.x - 2 * hexJob.radius)) /
-                    hexJob.columnStep)));
-            const auto lastColumn = std::min<std::int32_t>(hexJob.columns - 1,
-                static_cast<std::int32_t>(std::ceil(
-                    (maxX + hexJob.radius - (hexJob.x - 2 * hexJob.radius)) /
-                    hexJob.columnStep)));
-            for (std::int32_t column = firstColumn; column <= lastColumn; ++column) {
-                const double centerX = hexJob.x - 2 * hexJob.radius +
-                    column * hexJob.columnStep;
-                const double offset = column & 1 ? hexJob.rowStep * .5 : 0;
-                const auto firstRow = std::max<std::int32_t>(0,
-                    static_cast<std::int32_t>(std::floor(
-                        (minY - hexJob.radius - (hexJob.y - hexJob.rowStep) - offset) /
-                        hexJob.rowStep)));
-                const auto lastRow = std::min<std::int32_t>(hexJob.rows - 1,
-                    static_cast<std::int32_t>(std::ceil(
-                        (maxY + hexJob.radius - (hexJob.y - hexJob.rowStep) - offset) /
-                        hexJob.rowStep)));
-                for (std::int32_t row = firstRow; row <= lastRow; ++row) {
-                    const double centerY = hexJob.y - hexJob.rowStep +
-                        row * hexJob.rowStep + offset;
-                    Clipper2Lib::PathD hexagon;
-                    for (int side = 0; side < 6; ++side) {
-                        const double angle = side * pi / 3.0;
-                        hexagon.push_back({centerX + std::cos(angle) * hexJob.radius,
-                            centerY + std::sin(angle) * hexJob.radius});
-                    }
-                    Clipper2Lib::ClipperD repair(6);
-                    repair.AddSubject({hexagon}); repair.AddClip(missing);
-                    Clipper2Lib::PolyTreeD repairTree;
-                    if (!repair.Execute(Clipper2Lib::ClipType::Intersection,
-                        Clipper2Lib::FillRule::EvenOdd, repairTree)) return 0;
-                    std::vector<std::vector<Clipper2Lib::PathD>> repaired;
-                    collectPolygons(repairTree, repaired);
-                    if (repaired.empty()) continue;
-                    std::int32_t targetOwner = -1;
-                    for (std::int32_t search = 0; search <= 64 && targetOwner < 0; ++search)
-                        for (std::int32_t x = column - search;
-                            x <= column + search && targetOwner < 0; ++x)
-                            for (std::int32_t y = row - search;
-                                y <= row + search && targetOwner < 0; ++y) {
-                                if (x < 0 || y < 0 || x >= static_cast<std::int32_t>(hexJob.columns) ||
-                                    y >= static_cast<std::int32_t>(hexJob.rows)) continue;
-                                const auto candidate = hexJob.owners[
-                                    static_cast<std::size_t>(x) * hexJob.rows + y];
-                                if (candidate >= 0 && hexJob.ownerDomains[candidate] == domain)
-                                    targetOwner = candidate;
-                            }
-                    if (targetOwner < 0) continue;
-                    auto& target = ownerPolygons[static_cast<std::size_t>(targetOwner)];
-                    target.insert(target.end(), std::make_move_iterator(repaired.begin()),
-                        std::make_move_iterator(repaired.end()));
-                }
-            }
-        }
-    }
-
-    // Remove the internal edges between a repaired boundary slice and its
-    // owner before exporting display geometry.
-    for (auto& polygons : ownerPolygons) {
-        Clipper2Lib::PathsD paths;
-        for (const auto& polygon : polygons)
-            paths.insert(paths.end(), polygon.begin(), polygon.end());
-        if (paths.empty()) continue;
-        Clipper2Lib::ClipperD merger(6);
-        merger.AddSubject(paths);
-        Clipper2Lib::PolyTreeD mergedTree;
-        if (!merger.Execute(Clipper2Lib::ClipType::Union,
-            Clipper2Lib::FillRule::EvenOdd, mergedTree)) return 0;
-        polygons.clear(); collectPolygons(mergedTree, polygons);
-    }
-
-    result.clear(); result.push_back(static_cast<double>(hexJob.ownerCount));
-    for (const auto& polygons : ownerPolygons) appendPolygons(polygons);
-    std::map<std::pair<std::uint32_t, std::uint32_t>, std::pair<double, std::uint32_t>> adjacency;
-    const auto gridOwner = [&](std::int32_t column, std::int32_t row) -> std::int32_t {
-        if (column < 0 || row < 0 || column >= static_cast<std::int32_t>(hexJob.columns) ||
-            row >= static_cast<std::int32_t>(hexJob.rows)) return -1;
-        return hexJob.owners[static_cast<std::size_t>(column) * hexJob.rows + row];
-    };
-    for (std::uint32_t column = 0; column < hexJob.columns; ++column) {
-        const std::int32_t odd = column & 1u;
-        const std::int32_t forward[3][2] = {{1, odd}, {0, 1}, {-1, odd}};
-        for (std::uint32_t row = 0; row < hexJob.rows; ++row) {
-            const auto first = gridOwner(column, row);
-            if (first < 0) continue;
-            for (const auto& delta : forward) {
-                const auto second = gridOwner(static_cast<std::int32_t>(column) + delta[0],
-                    static_cast<std::int32_t>(row) + delta[1]);
-                if (second < 0 || first == second) continue;
-                const auto a = static_cast<std::uint32_t>(std::min(first, second));
-                const auto b = static_cast<std::uint32_t>(std::max(first, second));
-                auto& edge = adjacency[{a, b}];
-                edge.first += hexJob.radius;
-                edge.second = hexJob.ownerDomains[a] == hexJob.ownerDomains[b] ? 0u : 3u;
-            }
-        }
-    }
-    result.push_back(static_cast<double>(adjacency.size()));
-    for (const auto& [owners, edge] : adjacency) {
-        result.push_back(owners.first); result.push_back(owners.second);
-        result.push_back(edge.first); result.push_back(edge.second);
-    }
-    struct InsetCandidate {
-        std::uint32_t owner, firstNeighbor, secondNeighbor;
-        double pointX, pointY, centerX, centerY;
-    };
-    std::vector<InsetCandidate> insetCandidates;
-    const std::int32_t neighborOffsets[6][2] = {
-        {1, 0}, {0, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}
-    };
-    for (std::uint32_t column = 0; column < hexJob.columns; ++column) {
-        const std::int32_t odd = column & 1u;
-        const double centerX = hexJob.x - 2 * hexJob.radius + column * hexJob.columnStep;
-        for (std::uint32_t row = 0; row < hexJob.rows; ++row) {
-            const auto owner = gridOwner(column, row);
-            if (owner < 0) continue;
-            const double centerY = hexJob.y - hexJob.rowStep + row * hexJob.rowStep +
-                (column & 1u ? hexJob.rowStep * .5 : 0);
-            std::int32_t neighbors[6];
-            bool whole = true;
-            for (int side = 0; side < 6; ++side) {
-                const auto dx = neighborOffsets[side][0];
-                const auto dy = neighborOffsets[side][1] +
-                    ((side == 0 || side == 2 || side == 3 || side == 5) ? odd : 0);
-                neighbors[side] = gridOwner(static_cast<std::int32_t>(column) + dx,
-                    static_cast<std::int32_t>(row) + dy);
-                if (neighbors[side] < 0 || hexJob.ownerDomains[neighbors[side]] !=
-                    hexJob.ownerDomains[owner]) whole = false;
-            }
-            if (!whole) continue;
-            for (int vertex = 0; vertex < 6; ++vertex) {
-                const auto first = neighbors[(vertex + 5) % 6];
-                const auto second = neighbors[vertex];
-                if (first == owner || second == owner) continue;
-                const double angle = vertex * pi / 3.0;
-                insetCandidates.push_back({static_cast<std::uint32_t>(owner),
-                    static_cast<std::uint32_t>(first), static_cast<std::uint32_t>(second),
-                    centerX + std::cos(angle) * hexJob.radius,
-                    centerY + std::sin(angle) * hexJob.radius, centerX, centerY});
-            }
-        }
-    }
-    result.push_back(static_cast<double>(insetCandidates.size()));
-    for (const auto& candidate : insetCandidates) {
-        result.push_back(candidate.owner); result.push_back(candidate.firstNeighbor);
-        result.push_back(candidate.secondNeighbor); result.push_back(candidate.pointX);
-        result.push_back(candidate.pointY); result.push_back(candidate.centerX);
-        result.push_back(candidate.centerY);
-    }
-    hexJob = {};
-    return 1;
+    return finishClippedHexGraph();
 }
 }

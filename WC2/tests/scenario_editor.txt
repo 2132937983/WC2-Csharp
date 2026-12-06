@@ -1,0 +1,33 @@
+# Start with --scenario-editor conquest_11.xml and an isolated --documents folder.
+wait 2
+mark
+editor-input countryId zz
+editor-widget addCountry
+editor-expect countries 3
+editor-widget ownerCard
+editor-target
+editor-expect owner zz
+editor-input prefix inf
+editor-widget unitCard-0
+editor-expect tool Unit
+editor-target
+editor-expect armies 1
+editor-target
+editor-expect armies 2
+editor-widget disableCard
+editor-target
+editor-expect enabled false
+editor-widget enableCard
+editor-target
+editor-expect enabled true
+editor-widget undo
+editor-expect enabled false
+editor-widget redo
+editor-expect enabled true
+editor-widget selectCard
+editor-expect tool Select
+editor-input saveName editor-smoke
+editor-widget save
+expectlog Scenario editor saved
+shot scenario-editor-cards
+exit

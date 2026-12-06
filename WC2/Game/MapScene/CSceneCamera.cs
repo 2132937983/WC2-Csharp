@@ -24,6 +24,8 @@ public sealed partial class CScene
     /// <param name="h">Height of the movable range.</param>
     public void CalSceneRect(out float x, out float y, out float w, out float h)
     {
+        if (DocumentMap != null) { x = y = 0; w = (float)DocumentMap.Document.Crop.Width * DocumentMap.Scale;
+            h = (float)DocumentMap.Document.Crop.Height * DocumentMap.Scale; return; }
         int rawMapWidth = 8 * areaMark.size[0];
         int rawMapHeight = 8 * areaMark.size[1];
         float mapWidth = rawMapWidth - rawMapWidth % 100;
@@ -127,6 +129,10 @@ public sealed partial class CScene
     public int ScreenToAreaID(float x, float y)
     {
         ScreenToScene(ref x, ref y);
+        if (DocumentMap != null) {
+            int id = DocumentMap.HitTest(x, y);
+            return id >= 0 && id < areaList.Count && areaList[id].info.enable ? id : 0xffff;
+        }
         short areaMarkValue = areaMark.GetMark((int)x, (int)y);
         return (ushort)areaMarkValue;
     }

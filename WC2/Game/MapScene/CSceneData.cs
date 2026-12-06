@@ -185,17 +185,23 @@ public sealed partial class CScene
 
     /// <summary>Loads the enable state of every area (int count, then one byte per area).</summary>
     /// <param name="areasEnable">Resource file holding the area enable states.</param>
-    public void LoadAreaEnable(string areasEnable)
+    public void LoadAreaEnable(string areasEnable, bool strict = false)
     {
         if (areasEnable == null)
             return;
 
         var file = new ecFile();
-        if (!file.Open(GetPath(areasEnable, null), "rb"))
+        if (!file.Open(GetPath(areasEnable, null), "rb")) {
+            if (strict) throw new InvalidDataException($"Cannot load area switches: {areasEnable}");
             return;
+        }
 
         byte[] header = file.ReadBytes(4);
         int storedAreaCount = header != null ? BinaryPrimitives.ReadInt32LittleEndian(header) : 0;
+        if (strict && (header == null || storedAreaCount != areaCount)) {
+            file.Close();
+            throw new InvalidDataException($"{areasEnable}: switch count {storedAreaCount} does not match map region count {areaCount}");
+        }
         if (header == null || storedAreaCount <= 0)
         {
             file.Close();
@@ -213,6 +219,7 @@ public sealed partial class CScene
         if (enabledStates == null)
         {
             file.Close();
+            if (strict) throw new InvalidDataException($"{areasEnable}: truncated area switches");
             return;
         }
         file.Close();
@@ -223,6 +230,7 @@ public sealed partial class CScene
             if (area != null)
                 area.info.enable = enabledStates[areaId] != 0;
         }
+        RefreshDocumentAdjacency();
     }
 
     /// <summary>Empty in the original library (map editor leftover).</summary>

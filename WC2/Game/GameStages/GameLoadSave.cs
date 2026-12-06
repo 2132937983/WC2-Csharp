@@ -159,8 +159,12 @@ public sealed partial class CGameManager
             greatVictoryTurn = Header.greatVictoryTurn;
             randSeed = Header.randSeed;
             isPause = Header.isPause;
-            g_Scene.camera.SetPos(Header.xCamera, Header.yCamera, false);
-            g_Scene.camera.scale = Header.scaleCamera;
+            if (g_Scene.DocumentMap != null)
+                g_Scene.camera.SetPosAndScale(Header.xCamera, Header.yCamera, Header.scaleCamera);
+            else {
+                g_Scene.camera.SetPos(Header.xCamera, Header.yCamera, false);
+                g_Scene.camera.scale = Header.scaleCamera;
+            }
         }
         pEcFile.Close();
     }

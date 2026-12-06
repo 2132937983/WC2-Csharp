@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Map Board Editor</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <header class="topbar">
@@ -13,28 +13,85 @@
       <button class="tool active" data-mode="pan" title="平移地图 (Space)">平移</button>
       <button class="tool" data-mode="frame" title="框选工作区域">框选</button>
       <button class="tool" data-mode="line" title="绘制辅助线候选">辅助线</button>
-      <button class="tool" data-mode="select" title="选择地块">选择</button>
-      <button class="tool" data-mode="block" title="选择隔离区块">隔离区块</button>
+      <select id="selectionMode" class="tool selection-tool" aria-label="选择对象"><option value="select">选择地块</option><option value="edge">选择边</option><option value="block">选择隔离分区</option></select>
+      <select id="selectionInteraction" class="selection-tool" aria-label="选择方式"><option value="click">点击式</option><option value="brush">笔刷式</option></select>
+      <button class="tool" data-mode="split" title="单选地块后拖画切线，一分为二">切分</button>
       <button class="tool" data-mode="boundary" title="拖动共享顶点，手工修复地块边界">修边</button>
       <span class="divider"></span>
       <button id="undoButton" title="撤销 (Ctrl+Z)" aria-label="撤销">←</button>
       <button id="redoButton" title="重做 (Ctrl+Y)" aria-label="重做">→</button>
     </div>
-    <div class="file-actions"><button id="openButton">打开工程</button><button id="saveButton">保存工程</button><button id="exportButton" class="primary">导出地块</button></div>
+    <div class="file-actions"><span id="workspaceStage" class="workspace-stage">BASE 工作区</span><button id="openButton">打开工程</button><button id="saveButton">保存工程</button><button id="exportAllWorkspacesButton" class="primary">导出全部工作区最新文件</button></div>
   </header>
   <main>
     <aside class="sidebar left-panel">
-      <section>
-        <h2>地图源</h2>
+      <section><h2>工作区域</h2><div class="coordinates" id="workAreaText">尚未框选</div><button id="focusButton">聚焦工作区域</button></section>
+      <section class="workspace-library">
+        <div class="section-title"><h2>工作区</h2><span id="workspaceDocumentCount" class="section-count">0 份文件</span></div>
+        <div id="workspaceCurrentDocument" class="workspace-current-document">当前文件尚未建立</div>
+        <div class="workspace-flow-heading"><b>全局流程</b><span>点击节点查看</span></div>
+        <div id="workspaceFlowOverview" class="workspace-flow-overview" aria-label="全局工作区流程"></div>
+        <label class="workspace-field">该阶段的历史文件<select id="workspaceDocumentList"></select></label>
+        <div id="workspaceDocumentDetails" class="workspace-document-details">尚无文件</div>
+        <button id="switchWorkspaceDocumentButton" class="primary wide">切换到所选文件</button>
+        <button id="discardWorkspaceDocumentButton" class="wide">丢弃所选文件</button>
+        <p class="hint">先选阶段，再选该阶段的数据源。切换旧文件后继续处理，会建立一条新分支。</p>
+        <p class="hint">刷新不会主动清空 IndexedDB，但当前工程和文件列表不会自动恢复，请先保存工程。丢弃当前文件前请先切换到另一份。</p>
+        <details class="local-cache-panel"><summary>本地历史缓存管理</summary>
+          <p id="workspaceCacheUsage" class="hint">尚未统计本地历史缓存</p>
+          <button id="refreshWorkspaceCacheButton" class="wide">查看缓存占用</button>
+          <button id="cleanupWorkspaceCacheButton" class="wide">清理无引用快照</button>
+          <button id="clearWorkspaceCacheButton" class="wide">清空全部本地历史缓存</button>
+          <p class="hint">仅管理本站的工作区快照，不删除磁盘工程或地图包。操作前请关闭其他编辑器页面；其他页面的文件引用无法在此识别。清空后仅保留当前编辑内容于内存，请保存工程。</p>
+        </details>
+      </section>
+    </aside>
+    <div class="panel-resizer" data-panel="left" role="separator" aria-label="调整左侧栏宽度" aria-orientation="vertical" tabindex="0" title="拖动调整左侧栏宽度；双击恢复默认"></div>
+    <section class="stage" id="stage">
+      <canvas id="mapCanvas"></canvas>
+      <div id="selectionBrushPreview" class="selection-brush-preview" hidden aria-hidden="true"></div>
+      <div class="statusbar"><span id="modeStatus">平移</span><span id="pointerStatus">x 0 · y 0</span><span id="zoomStatus">100%</span></div>
+    </section>
+    <div class="panel-resizer" data-panel="right" role="separator" aria-label="调整右侧栏宽度" aria-orientation="vertical" tabindex="0" title="拖动调整右侧栏宽度；双击恢复默认"></div>
+    <aside class="sidebar right-panel">
+      <section class="workspace-save-bar" aria-label="保存当前工作区">
+        <h2>工作区文件</h2>
+        <button id="captureWorkspaceDocumentButton" class="primary wide" data-workspace-stages="base hex merged inset smoothed">保存当前为新文件</button>
+        <button id="captureLinksButton" class="primary wide" data-workspace-stages="links">保存链接修改为新文件</button>
+        <button id="saveregionAttributes" class="primary wide" data-workspace-stages="region-attributes">保存当前属性工作区为新文件</button>
+        <button id="savelinkAttributes" class="primary wide" data-workspace-stages="link-attributes">保存链接属性为新文件</button>
+        <button id="savePresentation" class="primary wide" data-workspace-stages="presentation">保存地图布置为新文件</button>
+      </section>
+      <section class="workflow-panel workflow-region-geography">
+        <h2>地块地理属性</h2>
+        <p id="regionGeographySummary" class="hint"></p>
+        <button id="resetregionGeography" class="wide">一键重置全部地块地理属性</button>
+        <label class="workspace-field">所选地块海陆<select id="regionGeographyDomain"><option value="" disabled>未选择／混合／未识别</option><option value="land">陆地</option><option value="sea">水域（海洋／湖泊）</option></select></label>
+        <button id="applyRegionGeography" class="wide">应用到所选地块</button>
+        <label class="file-button wide">导入地块地理表<input id="importregionGeography" type="file" accept="application/json,.json"></label>
+        <button id="exportregionGeography" class="wide">导出当前地块地理表</button>
+        <p class="hint">创建属性工作区时继承原始海陆信息。重置会覆盖地理表中的手动修改，支持撤销；不改动类型、经济和 Hex 拓扑。</p>
+      </section>
+      <section class="selection-panel"><h2>当前选择</h2><p id="selectionSummary" class="hint">尚未选择</p>
+        <div id="selectionBrushControls" hidden>
+          <label class="workspace-field">笔刷粗细（直径）<input id="selectionBrushSize" type="range" min="4" max="240" step="1" value="40"></label>
+          <label><span id="selectionBrushSizeValue">40 px</span><input id="selectionBrushSizeNumber" type="number" min="4" max="240" step="1" value="40" aria-label="笔刷直径像素"></label>
+          <label class="workspace-field">笔刷操作<select id="selectionBrushAction"><option value="add">添加选择</option><option value="erase">擦除选择</option></select></label>
+          <p class="hint">按住拖动，整块选中；可多次追加。按住 Alt／Ctrl 临时擦除。粗细按屏幕像素计算，缩放时视觉大小不变。笔刷用于地块，边和隔离分区仍用点击式。</p>
+        </div>
+        <button id="adjustSelectedEdge" class="wide" disabled>调整所选边（合并两侧后重画一刀）</button><button id="clearCurrentSelection" class="wide">清除当前选择</button></section>
+      <section class="workflow-panel workflow-base">
+        <h2>1. 地图数据源</h2>
         <label class="file-button">加载底图<input id="backgroundInput" type="file" accept="image/*"></label>
-        <div class="source-row"><span>当前</span><b id="backgroundName">world-gameplay-background.svg</b></div>
+        <button id="exportBaseMapButton" class="wide">导出当前底图</button>
+        <div class="source-row"><span>底图</span><b id="backgroundName">world-gameplay-background-rivers-v24.svg</b></div>
         <label class="file-button wide">加载隔离线层<input id="isolationInput" type="file" accept="image/*"></label>
         <div class="source-row"><span>边界</span><b id="isolationName">world-domain-boundaries.svg</b></div>
         <label class="file-button wide">加载几何域<input id="domainInput" type="file" accept="application/geo+json,application/json,.geojson,.json"></label>
         <div class="source-row"><span>几何域</span><b id="domainName">world-domains.geojson</b></div>
       </section>
-      <section>
-        <div class="section-title"><h2>辅助线板</h2><label class="file-button compact">添加<input id="guideInput" type="file" accept="image/*" multiple></label></div>
+      <section class="workflow-panel workflow-base">
+        <div class="section-title"><h2>2. 辅助线约束</h2><label class="file-button compact">添加<input id="guideInput" type="file" accept="image/*" multiple></label></div>
         <div id="guideList" class="guide-list"></div>
         <div id="riverGuideControls" class="guide-details">
           <b>当前辅助层：<span id="constraintGuideName">未选择辅助层</span></b>
@@ -51,25 +108,27 @@
           <progress id="constraintProgress" max="1" value="0" hidden></progress>
           <p id="riverCandidateStatus" class="hint">点击上方辅助层名称选择处理对象；粉色辅助线候选需先确认。</p>
         </div>
-        <p class="hint">辅助线只参与编辑，不写入游戏底板。</p>
+        <p class="hint">辅助线属于 BASE 输入，只参与分区约束，不写入游戏底板。</p>
       </section>
-      <section><h2>工作区域</h2><div class="coordinates" id="workAreaText">尚未框选</div><button id="focusButton">聚焦工作区域</button></section>
-    </aside>
-    <section class="stage" id="stage">
-      <canvas id="mapCanvas"></canvas>
-      <div class="statusbar"><span id="modeStatus">平移</span><span id="pointerStatus">x 0 · y 0</span><span id="zoomStatus">100%</span></div>
-    </section>
-    <aside class="sidebar right-panel">
-      <section>
-        <h2>自动切分</h2>
+      <section class="workflow-panel workflow-base">
+        <h2>3. 生成 Hex 地块</h2>
         <label>目标地块数<input id="cellCount" type="number" min="2" max="60000" value="32"></label>
-        <label>超采样倍数<input id="oversampleFactor" type="number" min="1" max="32" value="8"></label>
+        <label>逻辑分区超采样倍数<input id="oversampleFactor" type="number" min="1" max="32" value="8"></label>
+        <label>每地块 Hex 基础碎片<input id="smoothingOversample" type="number" min="4" max="128" value="64"></label>
+        <div id="hexShapeGenerationParameters">
+          <div id="hexShapeParameters">
+            <label>地块形状随机度 %<input id="hexShapeRandomness" type="number" min="0" max="100" step="5" value="35"></label>
+            <p class="hint">用于生成和重划分。同范围与数量保持基础布局固定，此值只调整边界扰动强度；基础 Hex、地理与国界不变。</p>
+          </div>
+        </div>
         <label>并行任务数<input id="parallelWorkers" type="number" min="1" value="4"></label>
-        <label>辅助粗块最大地块数<input id="autoGuideCapacity" type="number" min="32" max="2048" value="256"></label>
-        <button id="generateAutoGuideButton" class="wide">生成当前范围辅助线</button>
         <button id="extractBlocksButton" class="wide">提取隔离区块</button>
-        <button id="generateButton" class="primary wide">生成均匀草稿</button>
+        <button id="generateButton" class="primary wide">生成 Hex 地块</button>
         <p class="hint">隔离面不可跨越。独立岛屿等隔离区块至少分配一个地块。</p>
+      </section>
+      <section class="workflow-panel workflow-blocks">
+        <h2>所选范围重新划分</h2>
+        <div id="hexShapeRefineParameters"></div>
         <div class="metric"><span>选中隔离区块</span><b id="blockMetric">未选择</b></div>
         <div class="metric"><span>当前包含地块</span><b id="blockCellMetric">0</b></div>
         <div class="button-row">
@@ -80,35 +139,172 @@
           <button id="selectAllBlocksButton">选择全部</button>
           <button id="clearBlockSelectionButton">清空选择</button>
         </div>
-        <label>所选区块总地块数<input id="blockCellCount" type="number" min="1" max="60000" value="1"></label>
-        <button id="applyBlockCountButton" class="wide">按面积分配并重新生成</button>
-        <button id="clearBlockCountButton" class="wide">恢复自动分配</button>
+        <label>重划分后总地块数<input id="blockCellCount" type="number" min="1" max="60000" value="1"></label>
+        <button id="applyBlockCountButton" class="wide">按面积分配并重划分所选区块</button>
+        <button id="clearBlockCountButton" class="wide" data-workspace-stages="base">恢复自动分配</button>
+        <p class="hint">按当前选择处理：地块选择会合并所选范围再重分；隔离分区选择按面积分配总数。仅修饰区可修改拓扑，选边不重划分。</p>
       </section>
-      <section>
-        <h2>范围六边形重采样</h2>
+      <section class="workflow-panel workflow-hex">
+        <h2 id="workspaceProcessingTitle">Hex 后处理</h2>
         <label hidden>手绘震荡幅度 %<input id="boundaryVariation" type="number" min="0" max="35" value="18"></label>
-        <label>每个地块临时采样<input id="smoothingOversample" type="number" min="4" max="128" value="64"></label>
         <label hidden>核心保留比例 %<input id="smoothingCoreRetention" type="number" min="10" max="90" value="50"></label>
-        <label>外点内缩最大 %<input id="smoothingCornerInset" type="number" min="0" max="60" value="30"></label>
+        <label data-workspace-stages="merged">外点内缩最大 %<input id="smoothingCornerInset" type="number" min="0" max="80" value="30"></label>
+        <p class="hint" data-workspace-stages="merged">范围 0～80%；按外点到所属整块中心的距离计算。设为 80% 时，各点实际内缩 36%～80%；0 表示不内缩。</p>
         <label hidden>边界细节<input id="boundaryDetail" type="number" min="1" max="6" value="3"></label>
-        <label>边线润滑次数<input id="boundarySmoothing" type="number" min="1" max="5" value="1"></label>
-        <label>边线润滑强度<select id="junctionEase"><option value="25">轻度</option><option value="35">中度</option><option value="42" selected>强</option><option value="49">极强</option></select></label>
-        <button id="smoothBoundariesButton" class="wide">重采样当前工作框</button>
-        <button id="insetHexCornersButton" class="wide">内缩重采样外点</button>
-        <button id="curveInsetCornersButton" class="wide">润滑重采样边线</button>
+        <label data-workspace-stages="inset" title="先收整毛刺若干轮，再统一生成曲线；轮数越高，局部折角越平缓">毛刺收整轮数<input id="boundarySmoothing" type="number" min="1" max="5" value="1"></label>
+        <label data-workspace-stages="inset">边线润滑强度<select id="junctionEase"><option value="25">轻度</option><option value="35">中度</option><option value="42" selected>强</option><option value="49">极强</option></select></label>
+        <button id="smoothBoundariesButton" class="wide" hidden>将旧草稿转换为 Hex</button>
+        <button id="insetHexCornersButton" class="primary wide" data-workspace-stages="merged">执行外点内缩</button>
+        <button id="curveInsetCornersButton" class="primary wide" data-workspace-stages="inset">润滑重采样边线</button>
+        <p class="hint" data-workspace-stages="smoothed">边线润滑已完成。可导出地图包，或从左侧切回历史工作区继续加工。地图包包含共享底图和当前地块，游戏按工作范围生成底板。</p>
       </section>
-      <section>
-        <h2>地块操作</h2>
+      <section class="workflow-panel workflow-regions">
+        <h2>区块修饰</h2>
         <div class="metric"><span>地块</span><b id="cellMetric">0</b></div><div class="metric"><span>已选</span><b id="selectionMetric">0</b></div>
         <div class="metric"><span>所含基础碎片</span><b id="selectionCellMetric">0</b></div>
         <label>全选对象<select id="selectAllTarget"><option value="regions">地块</option><option value="auxiliary">辅助线</option></select></label>
         <button id="selectAllButton" class="wide">全选 (Ctrl+A)</button>
         <button id="mergeButton" class="wide">合并所选地块</button>
-        <label>拆分数量<input id="regionSplitCount" type="number" min="2" max="60000" value="2"></label>
-        <button id="splitRegionButton" class="wide">拆分选中地块</button>
-        <label>小地块阈值 %<input id="smallRegionThreshold" type="number" min="5" max="95" value="45"></label>
+        <p id="mergeSourceStatus" class="hint"></p>
+        <button id="setMergeSourceButton" class="wide">将单选地块设为合并源</button>
+        <button id="mergeIntoSelectedButton" class="wide">将源并入所选相邻地块</button>
+        <div hidden><input id="regionSplitCount" type="number" min="2" max="60000" value="2"><button id="splitRegionButton">旧拆分入口</button></div>
+        <button id="manualSplitButton" class="wide">手动画线拆分为两块</button>
+        <p id="hexPartitionHint" class="hint"></p>
+        <input id="smallRegionThreshold" type="number" value="45" hidden>
+        <label>小地块面积阈值 %<input id="mergeAreaPercent" type="number" min="0" max="100" step="0.001" value="0.01"></label>
+        <p id="mergeAreaHint" class="hint"></p>
         <button id="autoMergeButton" class="wide">查找并合并小地块</button><button id="clearSelectionButton" class="wide">清除选择</button>
+        <button id="submitHexEditsButton" class="primary wide">提交修饰 → 开放缩点／链接／属性</button>
+        <p class="hint">合并、拆分和重划分均停留在此阶段，提交后才开放外点内缩。可随时从左侧历史文件返回修饰。</p>
       </section>
+      <section class="workflow-panel workflow-links-entry">
+        <h2>地块链接（并行分支）</h2>
+        <p class="hint">从提交后的 Hex 拓扑提取，与内缩／润滑并行。显示曲线不决定是否相邻；合并或拆分后需更新链接。</p>
+        <button id="generateLinksButton" class="primary wide">生成／更新地块链接工作区</button>
+        <label class="file-button wide">导入独立链接文件<input id="importLinksInput" type="file" accept="application/json,.json"></label>
+        <p class="hint">可在润滑结果分支选择另一分支的链接文件；导出时校验拓扑，无需复制或重生成链接。</p>
+        <p id="linkStatus" class="hint">尚未生成链接。</p>
+      </section>
+      <section class="workflow-panel workflow-presentation-entry">
+        <h2>地图布置</h2>
+        <p class="hint">基于最终润滑边界生成点位，不受 Hex 中心限制。城市属性点优先选在地块左上方，允许手动调整。</p>
+        <button id="createPresentation" class="primary wide">自动生成地图布置工作区</button>
+        <label class="file-button wide">导入独立渲染点表<input id="importPresentation" type="file" accept="application/json,.json"></label>
+      </section>
+      <section class="workflow-panel workflow-presentation">
+        <h2>地图布置 · 两类点位</h2>
+        <p id="presentationCount" class="hint"></p>
+        <label class="workspace-field">编辑点位<select id="presentationPointKind"><option value="all">两类点位</option><option value="army">兵模点（蓝色三角）</option><option value="marker">城市属性点（金色圆点）</option></select></label>
+        <button id="placementMode" class="wide">拖动点位</button>
+        <label class="toggle"><input id="showPresentationPoints" type="checkbox" checked><span>显示全部点位</span></label>
+        <p id="presentationSelection" class="hint"></p>
+        <label class="workspace-field">类型／名称预览资源<select id="presentationTypeDocument"></select></label>
+        <label class="file-button wide">导入预览类型／名称表<input id="importPresentationTypes" type="file" accept="application/json,.json"></label>
+        <p class="hint">可以引用属性工作区文件，或载入独立类型表作预览；不改写地块类型与经济表。</p>
+        <p class="hint">地名随城市属性点放在右上方。建筑和旗帜的点位独立自动生成，旗杆底部对齐可建造的城市／工业／港口图标中心，不绑定 large city 等属性标识。</p>
+        <button id="exportPresentation" class="wide">导出独立渲染点表</button>
+        <p id="presentationStatus" class="hint">自动生成后可拖动兵模点与城市属性点；平移地图请用工具栏或空格。</p>
+      </section>
+      <section class="workflow-panel workflow-links">
+        <h2>链接编辑</h2>
+        <p id="linkCount" class="hint"></p>
+        <button id="selectLinkRegionsButton" class="wide">选择地块查看／编辑链接</button>
+        <p id="linkSelection" class="hint"></p>
+        <button id="addRegionLinkButton" class="wide">连接所选两个地块</button>
+        <button id="removeRegionLinkButton" class="wide">断开所选两个地块</button>
+        <button id="restoreRegionLinkButton" class="wide">恢复所选两块的自动判断</button>
+        <button id="exportLinksButton" class="wide">导出当前链接文件</button>
+        <label class="toggle"><input id="showRegionLinks" type="checkbox" checked><span>显示链接（青色自动／粉色手动）</span></label>
+        <label class="toggle"><input id="showAllRegionLinks" type="checkbox"><span>显示全部链接</span></label>
+        <p class="hint">默认只画选中地块的链接，避免大地图卡顿。Shift 多选两个地块；可手动建立非相邻连接。单独保存链接文件即可复用，不包含底图或多边形。</p>
+      </section>
+      <section class="workflow-panel workflow-attributes-entry">
+        <h2>地块属性（并行分支）</h2>
+        <p class="hint">以当前修饰结果为输入，与链接／缩点并行。属性不改变海陆类型、几何和邻接关系。</p>
+        <button id="createregionAttributes" class="primary wide">建立地块属性工作区</button>
+      </section>
+      <section class="workflow-panel workflow-region-attributes">
+        <h2>地块类型表</h2>
+        <label class="file-button wide">导入地块类型表<input id="importregionAttributes" type="file" accept="application/json,.json"></label>
+        <button id="exportregionAttributes" class="wide">导出当前地块类型表</button>
+        <p id="regionAttributeSummary" class="hint"></p>
+        <button id="selectAttributeRegions" class="wide">选择地块（Shift 多选）</button>
+        <p id="regionAttributeSelection" class="hint"></p>
+        <label class="workspace-field">地块名称（可选）<input id="regionAttributeName" type="text" maxlength="120" placeholder="留空表示无名称"></label>
+        <button id="applyRegionName" class="wide">将名称应用到所选地块</button>
+        <label class="toggle"><input id="regionNameItalic" type="checkbox"><span><i>名称斜体</i>（名称框内 Ctrl+I）</span></label>
+        <button id="applyRegionNameStyle" class="wide">仅应用名称样式到所选地块</button>
+        <p class="hint">留空后应用可清除名称；多选时会使用同一名称。随地块类型表保存、导出，地图文字渲染后续接入。</p>
+        <label class="workspace-field">类型<select id="regionAttributeType"><option value="normal">普通地块 · normal</option><option value="port">港口 · port</option><option value="large city">大城市 · large city</option><option value="normal city">普通城市 · normal city</option><option value="capital">首都 · capital</option></select></label>
+        <button id="applyRegionAttribute" class="primary wide">应用到所选地块</button>
+        <h2>经济表（独立资源）</h2>
+        <button id="exporteconomyAttributes" class="wide">导出当前经济表</button>
+        <p id="regionEconomySelection" class="hint"></p>
+        <label>基础税收<input id="regionBaseTax" type="number" min="0" max="1000000000" step="1" value="0"></label>
+        <label>基础工业<input id="regionBaseIndustry" type="number" min="0" max="1000000000" step="1" value="0"></label>
+        <button id="applyRegionEconomy" class="wide">应用经济值到所选地块</button>
+        <label class="file-button wide">导入独立经济表<input id="importeconomyAttributes" type="file" accept="application/json,.json"></label>
+        <p class="hint">经济表仅用于新地图机制；与地块类型表分别存储。地形表作为未来的独立资源预留。</p>
+        <label class="toggle"><input id="showRegionAttributeMarkers" type="checkbox" checked><span>显示属性标记（P 港口／○ 大城市／● 城市／★ 首都）</span></label>
+      </section>
+      <section class="workflow-panel workflow-attribute-defaults">
+        <h2>新地块属性默认值</h2>
+        <label class="workspace-field">默认类型<select id="defaultRegionType"><option value="normal">普通地块 · normal</option><option value="port">港口 · port</option><option value="large city">大城市 · large city</option><option value="normal city">普通城市 · normal city</option><option value="capital">首都 · capital</option></select></label>
+        <label>默认基础税收<input id="defaultBaseTax" type="number" min="0" max="1000000000" step="1" value="5"></label>
+        <label>默认基础工业<input id="defaultBaseIndustry" type="number" min="0" max="1000000000" step="1" value="0"></label>
+        <p class="hint">用于新建属性表；修改默认值不覆盖已有记录。选择隔离分区时，下方操作作用于其中所有逻辑地块。</p>
+        <p class="hint">将默认值用于所选地块时，应用以下勾选项：</p>
+        <label class="toggle"><input id="applyDefaultType" type="checkbox" checked><span>地块类型</span></label>
+        <label class="toggle"><input id="applyDefaultTax" type="checkbox" checked><span>基础税收</span></label>
+        <label class="toggle"><input id="applyDefaultIndustry" type="checkbox" checked><span>基础工业</span></label>
+        <button id="applyAttributeDefaults" class="wide">将默认值用于所选地块</button>
+      </section>
+      <section class="workflow-panel workflow-link-geography">
+        <h2>链接地理属性</h2>
+        <p id="linkGeographySummary" class="hint"></p>
+        <button id="resetlinkGeography" class="wide">一键重置全部链接地理属性</button>
+        <p class="hint">选择共享边，或选择两个地块查看远程连接；Shift 可多选共享边。</p>
+        <label class="toggle"><input id="linkGeographycoast" type="checkbox"><span>海岸（含湖岸）</span></label>
+        <label class="toggle"><input id="linkGeographyriver" type="checkbox"><span>河流</span></label>
+        <label class="toggle"><input id="applyRiverWidth" type="checkbox"><span>应用河流粗细</span></label>
+        <label>河宽倍数<input id="riverWidthScale" type="number" min="0.1" max="8" step="0.1" placeholder="游戏默认"></label>
+        <p class="hint">范围 0.1～8 倍；留空跟随游戏默认河宽。仅河流使用，海岸不受影响。勾选后随地理属性一起应用。</p>
+        <button id="applyLinkGeography" class="wide">应用到所选连接</button>
+        <label class="file-button wide">导入链接地理表<input id="importlinkGeography" type="file" accept="application/json,.json"></label>
+        <button id="exportlinkGeography" class="wide">导出当前链接地理表</button>
+        <p class="hint">重置从底层海陆关系、已有标签和原始河流辅助层恢复，不改变连接关系。远程连接默认没有海岸／河流标签。</p>
+      </section>
+      <section class="workflow-panel workflow-link-attributes-entry">
+        <h2>链接属性</h2>
+        <p class="hint">以当前链接文件为输入；按实际拓扑接触区分拓扑边连接与远程连接。此阶段只建立分类和空属性表。</p>
+        <button id="createlinkAttributes" class="primary wide">建立链接属性工作区</button>
+      </section>
+      <section class="workflow-panel workflow-link-attributes">
+        <h2>链接属性（预留）</h2>
+        <label class="file-button wide">导入链接属性表<input id="importlinkAttributes" type="file" accept="application/json,.json"></label>
+        <button id="exportlinkAttributes" class="wide">导出当前链接属性表</button>
+        <p id="linkAttributeSummary" class="hint"></p>
+        <p id="linkAttributeSelection" class="hint"></p>
+        <p class="hint">属性字典目前为空。后续可分别为拓扑边、远程连接增加字段，不依赖地块显示曲线。</p>
+      </section>
+      <section class="workflow-panel workflow-attribute-resources workflow-map-output">
+        <h2>地图结果 · 导入／导出</h2>
+        <button id="openWorkspaceProjectButton" class="wide">导入地图工程文件</button>
+        <p class="hint">继续编辑请导入工程；运行时地图包不包含底层 Hex 及历史文件。</p>
+        <label class="workspace-field">地图包引用的链接资源<select id="exportLinkDocument"><option value="">不引用链接资源</option></select></label>
+        <label class="workspace-field">地块类型表<select id="exportregionAttributeDocument"></select></label>
+        <label class="workspace-field">经济表<select id="exporteconomyAttributeDocument"></select></label>
+        <label class="workspace-field">链接属性<select id="exportlinkAttributeDocument"></select></label>
+        <label class="workspace-field">地块地理表<select id="exportregionGeographyDocument"></select></label>
+        <label class="workspace-field">链接地理表<select id="exportlinkGeographyDocument"></select></label>
+        <label class="workspace-field">渲染点资源<select id="exportPresentationDocument"></select></label>
+        <label class="toggle"><input id="exportNeutralBase" type="checkbox" checked><span>导出时移除河流及海洋／湖泊底色</span></label>
+        <p class="hint">编辑器保留带色底图；去色版保留海岸／湖岸轮廓，水域透明，供游戏后续动态上色。</p>
+        <button id="exportButton" class="primary wide">导出当前地图包</button>
+      </section>
+      <section><p id="attributeStatus" class="hint">属性可引用其他分支的文件，导出时校验拓扑与链接版本。</p></section>
+      <section><p id="geographyStatus" class="hint">地理表与类型、经济表独立保存。</p></section>
       <section>
         <h2>显示</h2>
         <label class="toggle"><input id="showCells" type="checkbox" checked><span>地块草稿</span></label>
@@ -127,7 +323,23 @@
   </dialog>
   <input id="projectInput" type="file" accept="application/json,.json" hidden>
   <script src="vendor/polygon-clipping-0.15.7.min.js"></script>
-  <script src="geometry-client.js?v=31"></script>
-  <script src="app.js?v=299"></script>
+  <script src="geometry-client.js?v=50"></script>
+  <script src="board-links.js?v=1"></script>
+  <script src="board-links-ui.js?v=5"></script>
+  <script src="board-attributes.js?v=6"></script>
+  <script src="board-presentation.js?v=6"></script>
+  <script src="presentation-ui.js?v=4"></script>
+  <script src="board-geography.js?v=2"></script>
+  <script src="board-attributes-ui.js?v=7"></script>
+  <script src="board-geography-ui.js?v=2"></script>
+  <script src="base-appearance.js?v=1"></script>
+  <script src="board-selection.js?v=1"></script>
+  <script src="selection-brush.js?v=1"></script>
+  <script src="workspace-export.js?v=4"></script>
+  <script src="project-save.js?v=3"></script>
+  <script src="editor-history.js?v=5"></script>
+  <script src="project-open.js?v=2"></script>
+  <script src="app.js?v=341"></script>
+  <script src="panel-resize.js?v=1"></script>
 </body>
 </html>

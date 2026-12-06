@@ -44,6 +44,8 @@ public static class Globals
     public static string GetPath(string fileName, string unused = null)
     {
         if (string.IsNullOrEmpty(fileName)) return fileName;
+        if (fileName.StartsWith("user://", StringComparison.Ordinal)) return Path.GetFullPath(Path.Combine(DocumentFilePath,fileName[7..]));
+        if (fileName.StartsWith("asset://", StringComparison.Ordinal)) return Path.GetFullPath(Path.Combine(AssetsRoot,fileName[8..]));
         if (Path.IsPathRooted(fileName)) return fileName;
         if (fileName == "game.xml") return GetDocumentPath(fileName);
         string lang = Path.Combine(AssetsRoot, LangDir, fileName);

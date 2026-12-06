@@ -25,6 +25,7 @@ public sealed class CMenuState : CBaseState
     public GUIMatchSetup guiMatchSetup;
     public int selectedCampaignSeries;
     public int selectedConquest;
+    private GUIButton editorButton;
 
     /// <summary>Rectangle covering the current display area.</summary>
     private static GUIRect GetMenuScreenRect()
@@ -89,6 +90,10 @@ public sealed class CMenuState : CBaseState
         var screenRect = new GUIRect(0f, 0f, ecGraphics.Instance().screenW, ecGraphics.Instance().screenH);
         guiMainMenu.Init(screenRect);
         GUIManager.Instance().AddChild(guiMainMenu, true);
+        editorButton = new GUIButton();
+        editorButton.Init("button_mainmenu.png", "button_mainmenu.png", new GUIRect(8,8,96,30),g_Font1);
+        editorButton.text.SetText("EDITOR");
+        guiMainMenu.AddChild(editorButton,true);
 
         // every other panel is created on demand by the GUI events
         guiOptions = null;
@@ -151,6 +156,11 @@ public sealed class CMenuState : CBaseState
     public override void TouchMove(float x, float y, int index) { }
 
     public override void TouchEnd(float x, float y, int index) { }
+
+    public override void ScrollWheel(float x, float delta, float y)
+    {
+        guiSelCountry?.ZoomDocumentMap(x, delta, y);
+    }
 
     /// <summary>Peer connected while the host list is shown.</summary>
     public void PeerConnected()
@@ -215,6 +225,9 @@ public sealed class CMenuState : CBaseState
     /// </summary>
     public override bool OnEvent(Event evt)
     {
+        if (evt.type == Event.GUI && evt.info.gui.type == Event.Info.GUIInfo.BUTTON && ReferenceEquals(evt.info.gui.ptr,editorButton)) {
+            CStateManager.Instance().SetCurState(EDIT);return true;
+        }
         if (evt.type != Event.GUI)
         {
             return false;

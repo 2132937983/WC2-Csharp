@@ -20,6 +20,8 @@ public sealed partial class CBackground
     public ecTexture layeredBackgroundTexture;
     public ecImage layeredBackgroundImage;
     public bool layered;
+    public MapRuntime.SceneMap documentMap;
+    public CScene documentScene;
 
     /// <summary>Extending background picture.</summary>
     public CBackground()
@@ -66,6 +68,7 @@ public sealed partial class CBackground
     /// <summary>Destructor equivalent: releases the box images/textures and the extended background.</summary>
     public void Release()
     {
+        documentMap?.Dispose(); documentMap = null; documentScene = null;
         int i;
         for (i = 0; i < 3; i++)
             boxImage[i] = null;
@@ -170,6 +173,7 @@ public sealed partial class CBackground
     /// <summary>Draws the background tiles.</summary>
     public void Render(CCamera camera)
     {
+        if (documentMap != null) { documentMap.Render(documentScene); return; }
         if (layered)
         {
             layeredBackgroundImage?.Render(0.0f, 0.0f, mapSize[0], mapSize[1]);

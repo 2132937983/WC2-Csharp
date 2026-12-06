@@ -99,6 +99,8 @@ public sealed partial class CArea
     public void RenderArmy(float x, float y, int armyCountIn, CArmy armyIn)
     {
         if (armyIn == null || country == null || armyIn.basicAbilities == null) return;
+        var documentMap=g_Scene.DocumentMap;
+        using var unitScale=ecGraphics.Instance().ScaleObject(x,y,documentMap?.UnitScale(id)??1);
 
         uint color;
         if (armyIn.movement > 0)
@@ -124,7 +126,7 @@ public sealed partial class CArea
             color,
             info.sea,
             isNavy,
-            armyIn.direction);
+            armyIn.direction,documentMap!=null);
 
         if (isNavy) y += 8.0f;
         if (info.sea && (armyIn.cards & (1 << (int)CARRIER)) != 0) y += 4.0f;
@@ -157,10 +159,13 @@ public sealed partial class CArea
     {
         float constructionX = (float)info.constructionPos[0];
         float constructionY = (float)info.constructionPos[1];
+        if(g_Scene.DocumentMap is {} document){var point=document.Presentation.Regions[id].Building*document.Scale;constructionX=point.X;constructionY=point.Y;}
 
         if (info.enable && info.areaType == PORT)
         {
-            g_GameRes.RenderPort(constructionX, constructionY);
+            var map=g_Scene.DocumentMap;
+            if(map!=null){var point=map.Presentation.Regions[id].Building*map.Scale;g_GameRes.RenderPort(point.X,point.Y,map.IconWidth(id));}
+            else g_GameRes.RenderPort(constructionX, constructionY);
         }
 
         if (country != null)
@@ -169,11 +174,11 @@ public sealed partial class CArea
                 (int)info.constructionType,
                 info.constructionLevel,
                 constructionX,
-                constructionY);
+                constructionY,g_Scene.DocumentMap?.IconWidth(id)??0);
             g_GameRes.RenderInstallation(
                 (int)installationType,
                 (float)info.installationPos[0],
-                (float)info.installationPos[1]);
+                (float)info.installationPos[1],g_Scene.DocumentMap?.IconWidth(id)??0);
         }
     }
 
@@ -187,12 +192,13 @@ public sealed partial class CArea
 
         float armyX = (float)info.armyPos[0];
         float armyY = (float)info.armyPos[1];
+        if(g_Scene.DocumentMap is {} document){var point=document.Anchor(id);armyX=point.X;armyY=point.Y;}
         float flagX = (float)info.constructionPos[0];
         float flagY = (float)info.constructionPos[1];
 
-        if (info.constructionPos[1] <= info.armyPos[1])
+        if (g_Scene.DocumentMap==null && info.constructionPos[1] <= info.armyPos[1])
         {
-            g_GameRes.RenderFlag(country.name, flagX, flagY);
+            g_GameRes.RenderFlag(country.name, flagX, flagY,g_Scene.DocumentMap?.FlagWidth(id)??0);
         }
 
         if (armyCount > 0)
@@ -219,9 +225,14 @@ public sealed partial class CArea
             RenderArmy(armyX + xOffset, armyY + yOffset, 1, armyMovingToFront);
         }
 
-        if (info.constructionPos[1] > info.armyPos[1])
+        if (g_Scene.DocumentMap==null && info.constructionPos[1] > info.armyPos[1])
         {
-            g_GameRes.RenderFlag(country.name, flagX, flagY);
+            g_GameRes.RenderFlag(country.name, flagX, flagY,g_Scene.DocumentMap?.FlagWidth(id)??0);
         }
+    }
+    public void RenderDocumentFlag()
+    {
+        var map=g_Scene.DocumentMap;if(map==null||country==null||!info.enable)return;
+        var point=map.FlagPoint(id);g_GameRes.RenderFlag(country.name,point.X,point.Y,map.FlagWidth(id));
     }
 }

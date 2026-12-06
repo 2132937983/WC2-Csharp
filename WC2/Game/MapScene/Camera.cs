@@ -52,6 +52,7 @@ public sealed class CCamera
     public float renderOffsetX;
     public float[] centerPos = new float[2];
     public float scale = 1f;
+    public float MaximumScale { get; set; } = 1;
     public float[] speed = new float[2];
     public float[] targetPos = new float[2];
     public bool isMoving;
@@ -59,6 +60,25 @@ public sealed class CCamera
     public float[] topLeftPos = new float[2];
     public float[] mapSize = new float[2];
     public float[] screenHalfSize = new float[2];
+    // Logical screen pixels reserved for a map rim and overlaid controls.
+    // Legacy cameras retain zero padding.
+    public readonly float[] viewPadding = new float[4];
+    public bool centerAtMinimumScale;
+    public float MinimumScale => Math.Min(
+        Math.Max(1, screenHalfSize[0] * 2 - viewPadding[0] - viewPadding[2]) / Math.Max(1, mapSize[0]),
+        Math.Max(1, screenHalfSize[1] * 2 - viewPadding[1] - viewPadding[3]) / Math.Max(1, mapSize[1]));
+    public void SetViewPadding(float left, float top, float right, float bottom)
+    {
+        viewPadding[0] = Math.Max(0, left); viewPadding[1] = Math.Max(0, top);
+        viewPadding[2] = Math.Max(0, right); viewPadding[3] = Math.Max(0, bottom);
+    }
+    private void CenterRange(int axis, bool border, out float min, out float max)
+    {
+        min = topLeftPos[axis]; max = min + mapSize[axis];
+        if (!border) return;
+        min += (screenHalfSize[axis] - viewPadding[axis]) / scale;
+        max -= (screenHalfSize[axis] - viewPadding[axis + 2]) / scale;
+    }
 
     /// <summary>The original constructor does not initialise anything; the state comes from Init().</summary>
     public CCamera() { }
@@ -67,6 +87,9 @@ public sealed class CCamera
     public void Init(float x, float y, float w, float h, bool enableWrapX = false)
     {
         wrapX = enableWrapX;
+        MaximumScale=1;
+        Array.Clear(viewPadding);
+        centerAtMinimumScale = false;
         renderOffsetX = 0.0f;
         topLeftPos[0] = x;
         topLeftPos[1] = y;
@@ -86,14 +109,11 @@ public sealed class CCamera
     /// <summary>Sets the camera pose: position and zoom.</summary>
     public void SetPosAndScale(float x, float y, float Scale)
     {
-        float fWidth = (screenHalfSize[0] + screenHalfSize[0]) / mapSize[0];
-        float fMinScale = (screenHalfSize[1] + screenHalfSize[1]) / mapSize[1];
-        if (fMinScale > fWidth)
-            fMinScale = fWidth;
+        float fMinScale = MinimumScale;
         if (Scale < fMinScale)
             Scale = fMinScale;
-        if (Scale > 1.0f)
-            Scale = 1.0f;
+        if (Scale > MaximumScale)
+            Scale = MaximumScale;
         scale = Scale;
         SetPos(x, y, true);
     }
@@ -101,6 +121,13 @@ public sealed class CCamera
     /// <summary>Sets the camera centre; focuses on the middle when the view is bigger than the map.</summary>
     public bool SetPos(float x, float y, bool border)
     {
+        if (centerAtMinimumScale && border && scale <= MinimumScale * 1.001f)
+        {
+            // The complete-map view is a fitted overview, not a pannable view
+            // into empty space. Center it inside the actual usable viewport.
+            x = topLeftPos[0] + mapSize[0] / 2 + (viewPadding[2] - viewPadding[0]) / (2 * scale);
+            y = topLeftPos[1] + mapSize[1] / 2 + (viewPadding[3] - viewPadding[1]) / (2 * scale);
+        }
         centerPos[0] = x;
         centerPos[1] = y;
         int i;
@@ -112,14 +139,7 @@ public sealed class CCamera
                 centerPos[0] = NormalizeWrappedX(centerPos[0]);
                 continue;
             }
-            float fMinPos = topLeftPos[i];
-            float fMaxPos = fMinPos + mapSize[i];
-            if (border)
-            {
-                float fMinDistance = screenHalfSize[i] / scale;
-                fMinPos += fMinDistance;
-                fMaxPos -= fMinDistance;
-            }
+            CenterRange(i, border, out float fMinPos, out float fMaxPos);
             float fCenterPos = centerPos[i];
             if (fCenterPos < fMinPos)
             {
@@ -166,9 +186,7 @@ public sealed class CCamera
                     speed[0] = 0.0f;
                     continue;
                 }
-                float MinDistance = screenHalfSize[i] / scale;
-                float MinPos = topLeftPos[i] + MinDistance;
-                float MaxPos = topLeftPos[i] + mapSize[i] - MinDistance;
+                CenterRange(i, true, out float MinPos, out float MaxPos);
                 float TargetPos = centerPos[i];
                 if (TargetPos < MinPos)
                     TargetPos = MinPos;
@@ -224,14 +242,7 @@ public sealed class CCamera
                 }
                 continue;
             }
-            float fMinPos = topLeftPos[i];
-            float fMaxPos = fMinPos + mapSize[i];
-            if (border)
-            {
-                float fMinDistance = screenHalfSize[i] / scale;
-                fMinPos += fMinDistance;
-                fMaxPos -= fMinDistance;
-            }
+            CenterRange(i, border, out float fMinPos, out float fMaxPos);
             float fTargetPos = targetPos[i];
             if (fTargetPos < fMinPos)
                 fTargetPos = fMinPos;

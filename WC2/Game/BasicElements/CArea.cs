@@ -200,7 +200,7 @@ public sealed partial class CArea
     public int GetRealTax() => 5 * GetCityLevel() + info.tax;
 
     /// <summary>Raw industry income of the area.</summary>
-    public int GetIndustry() => 5 * GetIndustryLevel();
+    public int GetIndustry() => 5 * GetIndustryLevel() + info.baseIndustry;
 
     /// <summary>Destroys every construction here (only the nuclear bomb calls this).</summary>
     public void DestroyConstruction()

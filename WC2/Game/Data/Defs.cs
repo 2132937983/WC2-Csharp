@@ -5,6 +5,7 @@ public sealed class AreaInfo
 {
     public AREA_TYPE areaType;
     public int tax;
+    public int baseIndustry;
     public int[] armyPos = new int[2];
     public int[] constructionPos = new int[2];
     public int[] installationPos = new int[2];
@@ -30,6 +31,7 @@ public sealed class AreaInfo
         {
             areaType = areaType,
             tax = tax,
+            baseIndustry = baseIndustry,
             armyPos = (int[])armyPos.Clone(),
             constructionPos = (int[])constructionPos.Clone(),
             installationPos = (int[])installationPos.Clone(),
@@ -43,7 +45,7 @@ public sealed class AreaInfo
     public void CopyFrom(AreaInfo other)
     {
         if (other == null) return;
-        areaType = other.areaType; tax = other.tax;
+        areaType = other.areaType; tax = other.tax; baseIndustry = other.baseIndustry;
         Array.Copy(other.armyPos, armyPos, 2);
         Array.Copy(other.constructionPos, constructionPos, 2);
         Array.Copy(other.installationPos, installationPos, 2);

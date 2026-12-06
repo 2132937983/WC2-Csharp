@@ -88,7 +88,7 @@ public sealed class WC2Game : Game
         IsMouseVisible = true;
         IsFixedTimeStep = false;
         Window.AllowUserResizing = true;
-        Window.Title = "World Conqueror 2 (C# port)";
+        Window.Title = SmokeTest.IsRunning ? "WC2 - Automated test (closes when finished)" : "World Conqueror 2 (C# port)";
         OnExitRequested = () => Exit();
         OnFullScreenChanged = full =>
         {
@@ -154,6 +154,8 @@ public sealed class WC2Game : Game
             int bw = pp.BackBufferWidth > 0 ? pp.BackBufferWidth : graphics.PreferredBackBufferWidth;
             int bh = pp.BackBufferHeight > 0 ? pp.BackBufferHeight : graphics.PreferredBackBufferHeight;
             ecGame.ecGameInit(logicalW, logicalH, 0, bw, bh);
+            Myra.MyraEnvironment.Game = this;
+            if (CEditState.StartRequested) CStateManager.Instance().SetCurState(EDIT);
             SyncDisplay();
         }
         catch (Exception ex)
@@ -210,8 +212,8 @@ public sealed class WC2Game : Game
             for (int pending = Interlocked.Exchange(ref s_pendingBack, 0); pending > 0; pending--)
                 ecGame.CallNativeExit();
             if (HostDeliversTouches) DrainHostTouches(router);
-            else if (IsActive) PollInput();
-            else if (router.ActiveCount > 0) router.CancelAll(); // focus lost with a finger down
+            else if (IsActive && !SmokeTest.IsRunning) PollInput();
+            else if (!IsActive && router.ActiveCount > 0) router.CancelAll(); // focus lost with a finger down
             SmokeTest.Step(elapsed, dt);
             ecGame.ecGameUpdate(dt);
         }
@@ -320,7 +322,7 @@ public sealed class WC2Game : Game
         // Esc and Backspace behave like the Android back key (CallNativeExit: unhandled -> exit box)
         if (keyboard.IsKeyDown(Keys.Escape) && !previousKeyboard.IsKeyDown(Keys.Escape))
             ecGame.CallNativeExit();
-        if (keyboard.IsKeyDown(Keys.Back) && !previousKeyboard.IsKeyDown(Keys.Back))
+        if (CStateManager.Instance().currentStateId != EDIT && keyboard.IsKeyDown(Keys.Back) && !previousKeyboard.IsKeyDown(Keys.Back))
             ecGame.CallNativeExit();
         if (keyboard.IsKeyDown(Keys.F11) && !previousKeyboard.IsKeyDown(Keys.F11))
             ecSetFullScreen(!graphics.IsFullScreen);

@@ -1,0 +1,34 @@
+# Runtime map display, country selection, real battlefield and camera paths.
+# Run with --documents pointing to a disposable test profile.
+wait 4.5
+mark
+conquest 11
+wait 4
+expectlog Map scene ready: d-day-coast, 344 document regions
+shot conquest11_country
+wheel 2
+wait 1
+shot conquest11_country_zoom
+click 552 302
+wait 5
+expectlog Map scene ready: d-day-coast, 344 document regions
+shot conquest11_battle
+click 337 272
+wait 1
+shot conquest11_battle_ready
+click 220 145
+wait 1
+shot conquest11_selection
+wheel 3
+wait 1
+camera mark
+drag 200 140 330 190 0.7
+wait 1
+camera moved
+wheel -2
+wait 1
+shot conquest11_zoom
+wheel -20
+wait 1
+shot conquest11_overview
+exit

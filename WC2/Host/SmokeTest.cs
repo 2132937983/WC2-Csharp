@@ -43,6 +43,7 @@ public static class SmokeTest
     private static int s_index;
     private static double s_waitUntil;
     private static bool s_loaded;
+    public static bool IsRunning => s_loaded && s_index < s_commands.Count;
     private static double s_startDelay = 0.5;
 
     // drag state (logical coordinates, or window pixels through the touch router for swipe)
@@ -125,6 +126,50 @@ public static class SmokeTest
     {
         switch (c.name)
         {
+            case "editor-widget":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;
+                var p=editor.UI.ControlCenter(c.args[0]);
+                ecGame.ecTouchBegin(p.X,p.Y,1);ecGame.ecTouchEnd(p.X,p.Y,1);
+                Log("Smoke: editor widget "+c.args[0]);s_waitUntil=elapsed+.15;break;
+            }
+            case "editor-input":
+                ((CEditState)CStateManager.Instance().currentState).UI.InputText(c.args[0],string.Join(" ",c.args.Skip(1)));s_waitUntil=elapsed+.10;break;
+            case "editor-target":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;var graphics=ecGraphics.Instance();
+                int id=editor.SelectedAreaId;
+                if(id<0)id=g_Scene.areaList.Where(a=>a.armyCount==0).Select(a=>{
+                    var world=g_Scene.DocumentMap?.Anchor(a.id)??new Microsoft.Xna.Framework.Vector2(a.info.armyPos[0],a.info.armyPos[1]);
+                    float x=(world.X-g_Scene.camera.centerPos[0])*g_Scene.camera.scale+graphics.screenW/2;
+                    float y=(world.Y-g_Scene.camera.centerPos[1])*g_Scene.camera.scale+graphics.screenH/2;
+                    return (a.id,x,y,d:MathF.Abs(x-graphics.screenW/2)+MathF.Abs(y-graphics.screenH/2));
+                }).Where(p=>!editor.UI.IsOverUI(p.x,p.y)).MinBy(p=>p.d).id;
+                var target=g_Scene.DocumentMap?.Anchor(id)??new Microsoft.Xna.Framework.Vector2(g_Scene.GetArea(id).info.armyPos[0],g_Scene.GetArea(id).info.armyPos[1]);
+                float sx=(target.X-g_Scene.camera.centerPos[0])*g_Scene.camera.scale+graphics.screenW/2,sy=(target.Y-g_Scene.camera.centerPos[1])*g_Scene.camera.scale+graphics.screenH/2;
+                ecGame.ecTouchBegin(sx,sy,1);ecGame.ecTouchEnd(sx,sy,1);s_waitUntil=elapsed+.15;break;
+            }
+            case "editor-expect":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;var doc=editor.Document;int id=editor.SelectedAreaId;
+                string actual=c.args[0] switch {
+                    "owner"=>(string)doc.Area(id)?.Attribute("country"),"enabled"=>doc.Enabled[id].ToString().ToLowerInvariant(),
+                    "armies"=>(doc.Area(id)?.Elements("army").Count()??0).ToString(),"tool"=>editor.ActiveTool.ToString(),
+                    "countries"=>doc.Countries.Count().ToString(),_=>throw new InvalidOperationException("unknown editor expectation")};
+                Log(actual==c.args[1]?"PASS editor "+c.args[0]+"="+actual:"editor check failed: "+c.args[0]+" expected "+c.args[1]+" got "+actual);break;
+            }
+            case "conquest":
+            {
+                int conquest = int.Parse(c.args[0], CultureInfo.InvariantCulture);
+                var menu = CStateManager.Instance().GetStatePtr(MENU) as CMenuState;
+                if (menu == null || conquest < 1) { Log("Smoke: conquest failed: menu unavailable"); break; }
+                menu.selectedConquest = conquest - 1;
+                var loading = new GUILoading();
+                var graphics = ecGraphics.Instance();
+                loading.Init(new GUIRect(0, 0, graphics.screenW, graphics.screenH));
+                GUIManager.Instance().FadeOut(4, loading);
+                break;
+            }
             case "wait":
                 s_waitUntil = elapsed + F(c.args[0]);
                 break;
@@ -233,6 +278,39 @@ public static class SmokeTest
                 else if (what == "still" && moved) Log($"camera failed: the map moved from {s_cameraX:0.#},{s_cameraY:0.#} to {x:0.#},{y:0.#}");
                 else Log($"Smoke: camera {what} at {x:0.#},{y:0.#} x{scale:0.###}");
                 s_cameraX = x; s_cameraY = y; s_cameraScale = scale;
+                break;
+            }
+            case "presentation-test":
+            {
+                var map=g_Scene.DocumentMap;if(map==null)throw new InvalidOperationException("Document map required");
+                var positions=new List<Microsoft.Xna.Framework.Vector2>();int count=0;
+                foreach(string name in new[]{"Rennes","Nantes"}){
+                    int id=Array.IndexOf(map.Attributes.Names,name);if(id<0)throw new InvalidOperationException("Missing fixture city: "+name);
+                    var area=g_Scene.GetArea(id);if(area.country==null)throw new InvalidOperationException("Fixture city has no owner");
+                    if(area.armyCount==0){var entry=new TiXmlElement("army");entry.SetAttribute("type",count==0?"gb-panzer":"gb-heavytank");entry.SetAttribute("level",2);entry.SetAttribute("cards",7);
+                        var army=CGameManager.InitArmyFromXml(entry,area.country);if(army==null)throw new InvalidOperationException("Missing fixture army");area.AddArmy(army,false);}
+                    area.info.constructionType=count==0?INDUSTRY:CITY;area.info.constructionLevel=2;
+                    positions.Add(map.Anchor(id));count++;
+                }
+                float x=positions.Average(p=>p.X),y=positions.Average(p=>p.Y);
+                g_Scene.camera.SetPosAndScale(x,y,c.args.Length>0?F(c.args[0]):1);
+                Log($"Map presentation fixture {count} cities, scaled armor, city/industry buildings, zoom {g_Scene.camera.scale}");
+                break;
+            }
+            case "presentation-sea-test":
+            {
+                var map=g_Scene.DocumentMap;if(map==null)throw new InvalidOperationException("Document map required");
+                int city=Array.IndexOf(map.Attributes.Names,"Nantes");var near=map.Anchor(city<0?0:city);
+                var ids=Enumerable.Range(0,g_Scene.areaCount).Where(id=>g_Scene.GetArea(id).info.sea&&g_Scene.GetArea(id).country!=null)
+                    .OrderBy(id=>Microsoft.Xna.Framework.Vector2.DistanceSquared(map.Anchor(id),near)).Take(2).ToArray();
+                if(ids.Length!=2)throw new InvalidOperationException("Two sea areas required");
+                for(int i=0;i<ids.Length;i++){
+                    var area=g_Scene.GetArea(ids[i]);if(area.armyCount>0)continue;
+                    var entry=new TiXmlElement("army");entry.SetAttribute("type",i==0?"gb-panzer":"cruiser");entry.SetAttribute("cards",7);entry.SetAttribute("level",2);
+                    var army=CGameManager.InitArmyFromXml(entry,area.country);if(army==null)throw new InvalidOperationException("Missing naval fixture army");area.AddArmy(army,false);
+                }
+                var center=(map.Anchor(ids[0])+map.Anchor(ids[1]))/2;g_Scene.camera.SetPosAndScale(center.X,center.Y,.8f);
+                Log("Map sea presentation fixture: original navy sizes, proportional transport badge and grouped HUD");
                 break;
             }
             case "wheel":

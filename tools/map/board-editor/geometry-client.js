@@ -47,6 +47,10 @@
       request.reject(new Error(message.error));
       return;
     }
+    if (message.type === "region-links-result" || message.type === "hex-smoothing-result" || message.type === "hex-merge-result" || message.type === "hex-partition-result") {
+      request.resolve(message.result);
+      return;
+    }
     if (message.type === "river-connections-result") {
       const values = message.result;
       const pathCount = values[0], originalCount = values[1];
@@ -140,6 +144,55 @@
           point: { x: values[cursor++], y: values[cursor++] },
           center: { x: values[cursor++], y: values[cursor++] },
         });
+      const workspaceVersion = values[cursor++] || 0;
+      if (workspaceVersion) {
+        owners.hexWorkspace = {
+          version: workspaceVersion,
+          grid: {
+            x: values[cursor++], y: values[cursor++],
+            width: values[cursor++], height: values[cursor++],
+            radius: values[cursor++], columnStep: values[cursor++],
+            rowStep: values[cursor++], columns: values[cursor++], rows: values[cursor++],
+          },
+          atoms: [], edges: [],
+        };
+        const atomCount = values[cursor++] || 0;
+        for (let index = 0; index < atomCount; index++) {
+          const atom = {
+            id: values[cursor++], column: values[cursor++], row: values[cursor++],
+            owner: values[cursor++], hardDomain: values[cursor++],
+            center: { x: values[cursor++], y: values[cursor++] },
+          };
+          atom.partial = workspaceVersion >= 2 ? Boolean(values[cursor++]) : false;
+          if (workspaceVersion >= 3) atom.componentIndex = values[cursor++];
+          if (workspaceVersion >= 4) {
+            atom.area = values[cursor++];
+            const ringCount = values[cursor++];
+            if (ringCount) {
+              atom.geometry = [];
+              for (let ring = 0; ring < ringCount; ring++) {
+                const count = values[cursor++], points = [];
+                for (let point = 0; point < count; point++) points.push([values[cursor++], values[cursor++]]);
+                atom.geometry.push(points);
+              }
+            }
+          }
+          owners.hexWorkspace.atoms.push(atom);
+        }
+        const atomEdgeCount = values[cursor++] || 0;
+        for (let index = 0; index < atomEdgeCount; index++) {
+          const edge = { first: values[cursor++], second: values[cursor++], rank: values[cursor++] };
+          if (workspaceVersion >= 3) edge.length = values[cursor++];
+          if (workspaceVersion >= 4) {
+            const count = values[cursor++];
+            edge.segments = [];
+            for (let segment = 0; segment < count; segment++) edge.segments.push({
+              a: {x:values[cursor++],y:values[cursor++]}, b: {x:values[cursor++],y:values[cursor++]},
+            });
+          }
+          owners.hexWorkspace.edges.push(edge);
+        }
+      }
       owners.sampledCount = message.sampledCount;
       owners.gridSlots = message.gridSlots;
       request.resolve(owners);
@@ -173,7 +226,7 @@
   };
   const addWorker = () => {
     const slot = {
-      worker: new Worker("geometry-worker.js?v=30"), busy: false, retire: false,
+      worker: new Worker("geometry-worker.js?v=49"), busy: false, retire: false,
     };
     slot.worker.addEventListener("message", event => handleMessage(slot, event));
     slots.push(slot);
@@ -199,6 +252,10 @@
   setWorkerCount(desiredWorkerCount);
 
   globalThis.geometryBackend = {
+    buildRegionLinks(input, progress) {
+      const id=nextId++;
+      return submit({type:'region-links',id,input},[input.owners,input.contacts,input.lengths],progress);
+    },
     get name() { return backend; },
     get workerCount() { return desiredWorkerCount; },
     get maximumWorkerCount() { return maximumWorkerCount; },
@@ -290,7 +347,25 @@
         domain: domainValues.buffer, cells: cellValues.buffer },
       [domainValues.buffer, cellValues.buffer]);
     },
-    resampleHexGrid(sources, area, targetCellCount, progress) {
+    smoothHexBoundaries(input, progress) {
+      return submit({ type: "hex-smoothing", id: nextId++, input }, [], progress);
+    },
+    mergeHexRegions(input, command, progress) {
+      return submit({type:"hex-merge",id:nextId++,input,command},[],progress);
+    },
+    partitionHexRegions(input, command, progress) {
+      return submit({type:"hex-partition",id:nextId++,input,command},[],progress);
+    },
+    resampleHexGrid(sources, area, targetCellCount, progress, domainTargets = null, shapeOptions = null) {
+      const policies = new Map();
+      let domainCount = 0;
+      for (const source of sources) {
+        domainCount = Math.max(domainCount, source.hardDomain + 1);
+        policies.set(source.hardDomain,
+          (policies.get(source.hardDomain) ?? true) && source.discardableDomain === true);
+      }
+      const domainPolicies = new Float64Array(domainCount);
+      for (const [domain, discardable] of policies) domainPolicies[domain] = Number(discardable);
       const values = [sources.length];
       for (const source of sources) {
         const rings = source.polygons.flatMap(polygon => polygon);
@@ -303,9 +378,13 @@
         }
       }
       const packed = new Float64Array(values);
+      const targets = domainTargets ? new Float64Array(domainTargets) : null;
       const id = nextId++;
       return submit({ type: "hex-resample", id, sources: packed.buffer,
-        area, targetCellCount }, [packed.buffer], progress);
+        area, targetCellCount, shapeOptions, domainTargets: targets?.buffer || null,
+        domainPolicies: domainPolicies.buffer },
+      targets ? [packed.buffer, targets.buffer, domainPolicies.buffer] :
+        [packed.buffer, domainPolicies.buffer], progress);
     },
     riverConnectionCandidates(domain, rivers, targets, snapTolerance, maxConnectionLength) {
       const pack = paths => {

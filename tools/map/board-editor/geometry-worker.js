@@ -1,5 +1,86 @@
 let wasm = null;
 let wasmError = null;
+importScripts("hex-smoothing.js?v=2");
+importScripts("hex-merge.js?v=3");
+importScripts("hex-partition.js?v=3");
+importScripts("board-links.js?v=1");
+
+function partitionHexGraph(atoms,edges,count,path,randomSeed=1,variation=0) {
+  const values=[atoms.length,edges.length,count,path.length];
+  for(const atom of atoms)values.push(atom.center.x,atom.center.y,atom.area||1);
+  for(const edge of edges)values.push(...edge);
+  for(const point of path)values.push(point.x,point.y);
+  values.push(randomSeed,variation);
+  const packed=new Float64Array(values),pointer=allocateAndCopy(packed);
+  try {
+    const status=wasmFunction('hex_partition_graph')(pointer,packed.length);
+    const errors={
+      '-2':'目标数量小于选区的独立连通分量数，无法在不连接孤岛的情况下完成',
+      '-3':'目标数量超过可用 Hex 基础碎片数，请提高生成密度后再拆分',
+      '-4':'切线未将所选地块恰好分成两部分，请从边界外画到另一侧边界外',
+    };
+    if(status!==1)throw Error(errors[status]||'Hex 邻接分组失败');
+    const result=new Float64Array(wasm.memory.buffer,wasmFunction('result_pointer')(),wasmFunction('result_length')());
+    return Array.from(result.subarray(2));
+  } finally {wasmFunction('free_f64')(pointer);}
+}
+
+async function partitionHexRegions(message) {
+  await ready;
+  if(!wasm)throw Error(`WASM geometry backend unavailable: ${wasmError}`);
+  const result=await partitionHexWorkspace(message.input,message.command,partitionHexGraph,mergeBoolean,
+    (phase,done,total)=>self.postMessage({type:'progress',id:message.id,phase,done,total}));
+  self.postMessage({type:'hex-partition-result',id:message.id,result});
+}
+
+function mergeBoolean(operation, subjects, clips = []) {
+  const pack = polygons => {
+    const rings = polygons.flat(), values = [rings.length];
+    for (const ring of rings) {
+      const points = ring.length > 1 && ring[0][0] === ring.at(-1)[0] && ring[0][1] === ring.at(-1)[1]
+        ? ring.slice(0,-1) : ring;
+      values.push(points.length);
+      for (const point of points) values.push(point[0],point[1]);
+    }
+    return new Float64Array(values);
+  };
+  const subjectValues = pack(subjects), clipValues = pack(clips);
+  const subjectPointer = allocateAndCopy(subjectValues), clipPointer = allocateAndCopy(clipValues);
+  try {
+    const nativeOperation = operation === 0 ? 4 : operation === 2 ? 5 : operation;
+    if (!wasmFunction("polygon_boolean")(subjectPointer,subjectValues.length,clipPointer,clipValues.length,nativeOperation))
+      throw Error("Hex 合并几何运算失败");
+    const values = new Float64Array(wasm.memory.buffer,wasmFunction("result_pointer")(),wasmFunction("result_length")());
+    let cursor=1;const polygons=[];
+    for(let polygon=0;polygon<values[0];polygon++){
+      const count=values[cursor++],rings=[];
+      for(let ring=0;ring<count;ring++){
+        const length=values[cursor++],points=[];
+        for(let point=0;point<length;point++)points.push([values[cursor++],values[cursor++]]);
+        rings.push(points);
+      }
+      polygons.push(rings);
+    }
+    return polygons;
+  } finally {
+    wasmFunction("free_f64")(subjectPointer);wasmFunction("free_f64")(clipPointer);
+  }
+}
+
+async function mergeHexRegions(message) {
+  await ready;
+  if (!wasm) throw Error(`WASM geometry backend unavailable: ${wasmError}`);
+  const session = new HexMergeSession(message.input,mergeBoolean,(phase,done,total)=>
+    self.postMessage({type:"progress",id:message.id,phase,done,total}));
+  const result = await session.run(message.command);
+  self.postMessage({type:"hex-merge-result",id:message.id,result});
+}
+
+async function smoothHexEdges(message) {
+  const result = smoothHexBoundaries(message.input, (phase, done, total) =>
+    self.postMessage({ type: "progress", id: message.id, phase, done, total }));
+  self.postMessage({ type: "hex-smoothing-result", id: message.id, result });
+}
 
 function wasmFunction(name) {
   return wasm?.[name] || wasm?.[`_${name}`];
@@ -7,7 +88,7 @@ function wasmFunction(name) {
 
 async function loadWasm() {
   try {
-    const url = new URL("wasm/board_geometry.wasm?v=32", self.location.href);
+    const url = new URL("wasm/board_geometry.wasm?v=46", self.location.href);
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const bytes = await response.arrayBuffer();
@@ -156,8 +237,13 @@ async function triangulateAreas(message) {
   const input = new Float64Array(message.areas);
   const pointer = allocateAndCopy(input);
   try {
-    if (!wasmFunction("triangulate_areas")(pointer, input.length))
-      throw new Error("Clipper2 triangulation failed");
+    if (!wasmFunction("triangulate_areas")(pointer, input.length)) {
+      const diagnostic = new Float64Array(wasm.memory.buffer,
+        wasmFunction("result_pointer")(), wasmFunction("result_length")());
+      throw new Error(diagnostic[0] === -1
+        ? `地块 ${diagnostic[1]} 三角化失败（状态 ${diagnostic[2]}），请保存工程以便检查该地块`
+        : "三角化输入损坏或轮廓规范化失败");
+    }
     const result = new Float64Array(wasm.memory.buffer,
       wasmFunction("result_pointer")(), wasmFunction("result_length")()).slice();
     self.postMessage({ type: "triangulation-result", id: message.id, result }, [result.buffer]);
@@ -275,11 +361,18 @@ async function resampleHexGrid(message) {
   if (!wasm) throw new Error(`WASM geometry backend unavailable: ${wasmError}`);
   const sources = new Float64Array(message.sources);
   const pointer = allocateAndCopy(sources);
+  const targets = message.domainTargets ? new Float64Array(message.domainTargets) : null;
+  const targetsPointer = targets ? allocateAndCopy(targets) : 0;
+  const domainPolicies = message.domainPolicies ? new Float64Array(message.domainPolicies) : null;
+  const policiesPointer = domainPolicies ? allocateAndCopy(domainPolicies) : 0;
   try {
     const started = wasmFunction("hex_resample_begin")(pointer, sources.length,
       message.area.x, message.area.y, message.area.width, message.area.height,
       message.targetCellCount);
     if (!started) throw new Error("Hex resampling rejected its input or exceeded its cell limit");
+    wasmFunction('hex_resample_set_shape_options')(message.shapeOptions?.variation||0,message.shapeOptions?.seed||1);
+    if (domainPolicies && !wasmFunction("hex_resample_set_domain_policy")(
+        policiesPointer, domainPolicies.length)) throw new Error("Hex hard-domain policy rejected its input");
     const total = wasmFunction("hex_resample_total")();
     let done = 0;
     while (done < total) {
@@ -287,6 +380,8 @@ async function resampleHexGrid(message) {
       self.postMessage({ type: "progress", id: message.id, done, total });
       await nextTask();
     }
+    if (targets && !wasmFunction("hex_partition_domains")(targetsPointer, targets.length))
+      throw new Error("Hex graph partitioning failed");
     const sampledCount = wasmFunction("hex_resample_sampled")();
     if (!wasmFunction("hex_resample_finish")())
       throw new Error("Hex contour extraction failed");
@@ -296,12 +391,23 @@ async function resampleHexGrid(message) {
       sampledCount, gridSlots: total }, [result.buffer]);
   } finally {
     wasmFunction("free_f64")(pointer);
+    if (targetsPointer) wasmFunction("free_f64")(targetsPointer);
+    if (policiesPointer) wasmFunction("free_f64")(policiesPointer);
   }
 }
 
 self.addEventListener("message", event => {
-  if (!event.data || !["voronoi", "polygon-boolean", "triangulate-areas", "clip-cells", "river-connections", "river-faces", "filter-connectors", "hex-resample"].includes(event.data.type)) return;
-  const task = event.data.type === "voronoi" ? buildVoronoi(event.data) :
+  if(event.data?.type==='region-links') {
+    boardLinks.build(event.data.input,(phase,done,total)=>self.postMessage({type:'progress',id:event.data.id,phase,done,total}))
+      .then(result=>self.postMessage({type:'region-links-result',id:event.data.id,result}))
+      .catch(error=>self.postMessage({type:'error',id:event.data.id,error:String(error?.message||error)}));
+    return;
+  }
+  if (!event.data || !["hex-partition", "hex-merge", "hex-smoothing", "voronoi", "polygon-boolean", "triangulate-areas", "clip-cells", "river-connections", "river-faces", "filter-connectors", "hex-resample"].includes(event.data.type)) return;
+  const task = event.data.type === "hex-partition" ? partitionHexRegions(event.data) :
+    event.data.type === "hex-merge" ? mergeHexRegions(event.data) :
+    event.data.type === "hex-smoothing" ? smoothHexEdges(event.data) :
+    event.data.type === "voronoi" ? buildVoronoi(event.data) :
     event.data.type === "polygon-boolean" ? polygonBoolean(event.data) :
     event.data.type === "triangulate-areas" ? triangulateAreas(event.data) :
     event.data.type === "river-connections" ? riverConnections(event.data) :

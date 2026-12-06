@@ -11,6 +11,8 @@ int logicalW = 568, logicalH = 320;
 int windowW = 1136, windowH = 640;
 string assets = null;
 string lang = null;
+string mapPreview = null, mapSave = null;
+string documents = null;
 bool ipad = false;
 
 for (int i = 0; i < args.Length; i++)
@@ -22,6 +24,13 @@ for (int i = 0; i < args.Length; i++)
         case "--height" when i + 1 < args.Length: int.TryParse(args[++i], out windowH); break;
         case "--assets" when i + 1 < args.Length: assets = args[++i]; break;
         case "--lang" when i + 1 < args.Length: lang = args[++i]; break;
+        case "--map-preview" when i + 1 < args.Length: mapPreview = args[++i]; break;
+        case "--map-save" when i + 1 < args.Length: mapSave = args[++i]; break;
+        case "--scenario-editor":
+            CEditState.StartRequested = true;
+            if (i + 1 < args.Length && !args[i + 1].StartsWith("--")) CEditState.PendingFile = args[++i];
+            break;
+        case "--documents" when i + 1 < args.Length: documents = args[++i]; break;
         case "--exit-after" when i + 1 < args.Length: double.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out WC2Game.ExitAfterSeconds); break;
         case "--screenshot" when i + 1 < args.Length: WC2Game.ScreenshotPath = args[++i]; break;
         case "--screenshot-every" when i + 1 < args.Length: double.TryParse(args[++i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out WC2Game.ScreenshotEverySeconds); break;
@@ -51,6 +60,14 @@ var safe = WC2Game.HostSafeInsets;
 ecGame.SelectLayout(windowW - 2 * Math.Max(safe[0], safe[2]), windowH - 2 * Math.Max(safe[1], safe[3]), out logicalW, out logicalH);
 
 ecGame.ConfigurePaths(assets, lang);
+if (documents != null) Globals.SetDocumentPath(Path.GetFullPath(documents));
+
+if (mapPreview != null)
+{
+    using var preview = new MapPreviewGame(mapPreview, mapSave, windowW, windowH);
+    preview.Run();
+    return;
+}
 
 using var game = new WC2Game(logicalW, logicalH, windowW, windowH);
 game.Run();

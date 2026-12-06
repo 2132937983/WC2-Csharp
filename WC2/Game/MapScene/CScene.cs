@@ -34,6 +34,8 @@ public sealed partial class CScene
     public MAP_RENDER_MODE mapRenderMode;
     public string mapDefinition = "";
     public bool mapWrapX;
+    public MapRuntime.SceneMap DocumentMap => background?.documentMap;
+    public string documentHighlightCountryId;
     public CombatSpatialIndex combatSpatialIndex = new();
     // Cache of the areas inside the current camera view, shared by every render layer.
     public List<RenderAreaEntry> visibleRenderAreaList = new();
@@ -66,6 +68,8 @@ public sealed partial class CScene
     /// <summary>Releases the dynamic resources held by the scene.</summary>
     public void Release()
     {
+        selectedOutlineZone = null; selectedOutlineSegments = Array.Empty<Microsoft.Xna.Framework.Vector4>();
+        documentAdjoinRaw = documentAdjoin = null;
         medalList.Clear();
 
         if (bomber != null) bomber.Release();
@@ -181,10 +185,17 @@ public sealed partial class CScene
         bool wrapX = false)
     {
         mapRenderMode = renderMode;
+        documentAdjoinRaw = documentAdjoin = null;
         mapDefinition = definition ?? "";
         mapWrapX = wrapX;
         if (renderMode == MAP_RENDER_MODE.LAYERED && string.IsNullOrWhiteSpace(mapDefinition))
             throw new InvalidDataException("layered map requires map-definition");
+
+        if (renderMode == MAP_RENDER_MODE.LAYERED && MapRuntime.SceneMap.IsDocumentMap(mapDefinition))
+        {
+            InitDocumentMap(areasEnable);
+            return;
+        }
 
         areaMark.Init(mapId);
         LoadAreaData(mapId);
