@@ -74,7 +74,7 @@ public sealed class MapDecoration : IDisposable
             sprites.Draw(pixel,a,null,new Color(95,151,177),MathF.Atan2(delta.Y,delta.X),new Vector2(0,.5f),new Vector2(delta.Length(),width),SpriteEffects.None,0);
         }
     }
-    public void DrawAnnotations(SpriteBatch sprites,Matrix transform,float pixelsPerUnit,Rectangle clip,MapGeometry geometry,MapBounds view,Func<int,bool> enabled)
+    public void DrawAnnotations(SpriteBatch sprites,Matrix transform,float pixelsPerUnit,Rectangle clip,MapGeometry geometry,MapBounds view,Func<int,bool> enabled,bool drawMarkers=true,bool drawNames=true)
     {
         var occupied=new List<Rectangle>();
         foreach(var label in labels){
@@ -82,8 +82,8 @@ public sealed class MapDecoration : IDisposable
             var point=Vector2.Transform(label.Marker,transform);
             float markerSize=Math.Clamp(label.Span*pixelsPerUnit*.24f,16,128);
             int icon=label.Type switch{"large city"=>0,"normal city"=>1,"capital"=>2,_=>-1};
-            if(icon>=0&&markers!=null)sprites.Draw(markers,point,new Rectangle(icon*48,0,48,48),Color.White,0,new Vector2(24,24),markerSize/48,SpriteEffects.None,0);
-            if(label.Name.Length==0)continue;
+            if(drawMarkers&&icon>=0&&markers!=null)sprites.Draw(markers,point,new Rectangle(icon*48,0,48,48),Color.White,0,new Vector2(24,24),markerSize/48,SpriteEffects.None,0);
+            if(!drawNames||label.Name.Length==0)continue;
             float size=Math.Clamp(label.Span*pixelsPerUnit*.32f,14,128)*.765f,scale=size/MapFontAtlas.FontPixels;
             var baseline=Vector2.Transform(label.Label,transform);
             float width=atlas.Width(label.Name,label.Italic)*scale;

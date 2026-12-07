@@ -47,7 +47,7 @@ public sealed class SceneMap : IDisposable
                 var a=Mesh.Vertices[Mesh.FillIndices[i]].Position;var b=Mesh.Vertices[Mesh.FillIndices[i+1]].Position;var c=Mesh.Vertices[Mesh.FillIndices[i+2]].Position;
                 area+=Math.Abs((double)(b.X-a.X)*(c.Y-a.Y)-(double)(b.Y-a.Y)*(c.X-a.X))/2;
             }
-            flagWidths[id]=(float)Math.Sqrt(area)*Scale*.34f;
+            flagWidths[id]=(float)Math.Sqrt(area)*Scale*.34f*.85f;
         }
         if ((linkOverride ?? Document.Links) is { } linkResource) Links = new(Geometry, linkResource);
         Attributes = new(Geometry, Links);
@@ -160,14 +160,14 @@ public sealed class SceneMap : IDisposable
             id => BaseRegionColor(scene, id, skip, current), AreaOverlays(scene, skip, current),
             !skip && scene.areaSelected?.info.enable == true ? scene.areaSelected.id : -1,id=>scene.areaList[id].info.enable,!scene.documentDeferAnnotations);
     }
-    public void RenderAnnotations(CScene scene)
+    public void RenderAnnotations(CScene scene, bool markers = true, bool names = true)
     {
         if(renderer==null)return;var graphics=ecGraphics.Instance();graphics.Flush();
         graphics.GetViewPoint(out float x,out float y,out float zoom);
         var transform=Matrix.CreateScale(Scale,Scale,1)*Matrix.CreateTranslation(-x,-y,0)*
             Matrix.CreateScale(zoom*graphics.layoutToScreenMultiplier[0],zoom*graphics.layoutToScreenMultiplier[1],1)*Matrix.CreateTranslation(graphics.offsetX,graphics.offsetY,0);
         var view=new MapBounds(x/Scale,y/Scale,graphics.screenW/zoom/Scale,graphics.screenH/zoom/Scale);
-        renderer.DrawAnnotations(transform,view,Scale*zoom*graphics.layoutToScreenMultiplier[0],graphics.screenClip,id=>scene.areaList[id].info.enable);
+        renderer.DrawAnnotations(transform,view,Scale*zoom*graphics.layoutToScreenMultiplier[0],graphics.screenClip,id=>scene.areaList[id].info.enable,markers,names);
     }
     public void Dispose() { renderer?.Dispose(); renderer = null; }
 }

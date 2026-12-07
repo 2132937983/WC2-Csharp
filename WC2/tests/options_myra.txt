@@ -1,0 +1,16 @@
+wait 4.5
+mark
+options-ui-check
+expectlog PASS native options:
+click 510 262
+wait 1.5
+shot OP1_options
+options-click next
+wait 0.4
+shot OP2_second
+options-click previous
+wait 0.4
+back
+wait 1.5
+main-menu-check
+exit

@@ -1,0 +1,25 @@
+#! --width 1024 --height 768
+wait 4.5
+mark
+save-name-check
+expectlog PASS save name layout:
+click 910 316
+wait 1.5
+campaign-ui-check
+expectlog PASS native campaign:
+shot CP1_chapters
+campaign-click chapter0
+wait 4
+shot CP2_battles
+back
+wait 2
+campaign-ui-check
+campaign-click load
+wait 2
+shot CP3_load
+back
+wait 1.5
+campaign-click back
+wait 1.5
+main-menu-check
+exit

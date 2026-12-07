@@ -4,6 +4,8 @@ namespace WC2;
 public sealed class GUIMainMenu : GUIElement
 {
     public GUIImage guiMainButton;
+    internal MyraXml.NativeMenuView nativeEntries;
+    internal MyraXml.NativeCampaignView nativeCampaign;
     public GUIImage guiSelCampaigns;
     public GUIImage guiSelMultiplayer;
     public GUIImage guiSelLocal;
@@ -83,6 +85,8 @@ public sealed class GUIMainMenu : GUIElement
     {
         if (IsDisposed) return;
 
+        nativeEntries?.Dispose(); nativeEntries = null;
+        nativeCampaign?.Dispose(); nativeCampaign = null;
         imageMainBg = null;
         if (textureMainBg != null)
         {
@@ -232,23 +236,6 @@ public sealed class GUIMainMenu : GUIElement
             guiSelLocal = guiManager.AddImage(null, rect, this);
             guiSelConquest = guiManager.AddImage(null, rect, this);
 
-            itemRect = new GUIRect(0f, 283f, 214f, 66f);
-            buttonCampaign = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonCampaign, "m_buttontext_campaign.png");
-            itemRect.y = 363f;
-            buttonConquest = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonConquest, "m_buttontext_conquest.png");
-            buttonMultiPlayer = null;
-            itemRect.y = 443f;
-            buttonTutorial = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonTutorial, "m_buttontext_tutorials.png");
-            itemRect.y = 523f;
-            buttonCommander = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonCommander, "m_buttontext_commander.png");
-            itemRect.y = 603f;
-            buttonOptions = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonOptions, "m_buttontext_options.png");
-
             imageNewGameTip = new GUIImage();
             itemRect = new GUIRect(68f, 694f, 38f, 16f);
             imageNewGameTip.Init("new_game_tip.png", itemRect);
@@ -259,30 +246,6 @@ public sealed class GUIMainMenu : GUIElement
             itemRect.x = 0f;
             buttonMoreGame = addButton(this, "button_moregame.png", "button_moregame.png", itemRect);
             buttonMoreGame.greyEnable = true;
-
-            GUIRect[] campaignRects =
-            {
-                new GUIRect(80f, 328f, 410f, 138f), new GUIRect(530f, 328f, 410f, 138f),
-                new GUIRect(80f, 482f, 410f, 138f), new GUIRect(530f, 482f, 410f, 138f),
-            };
-            string[] campaignImages =
-            {
-                "button_axis.png", "button_allies.png", "button_wto.png", "button_nato.png",
-            };
-            string[] campaignTexts =
-            {
-                "m_buttontext_axis.png", "m_buttontext_allies.png", "m_buttontext_wto.png", "m_buttontext_nato.png",
-            };
-            for (int index = 0; index < 4; ++index)
-            {
-                buttonCampaigns[index] = addButton(
-                        guiSelCampaigns, campaignImages[index], campaignImages[index], campaignRects[index]);
-                configureTextButton(buttonCampaigns[index], campaignTexts[index]);
-            }
-            itemRect = new GUIRect(448f, 688f, 128f, 64f);
-            buttonLoadCampaign = addButton(guiSelCampaigns, "m_buttontext_load.png", "m_buttontext_load_press.png", itemRect);
-            buttonLoadCampaign.SetBackground("blue_big.png");
-            buttonBackCampaign = addBackButton(guiSelCampaigns, new GUIRect(0f, 730f, 40f, 38f));
 
             var conquestListRect = new GUIRect(118f, 100f, 784f, 450f);
             conquestList = new GUIConquestList();
@@ -309,7 +272,6 @@ public sealed class GUIMainMenu : GUIElement
             configureTextButton(buttonJoin, "m_buttontext_join.png");
             buttonBackLocal = addBackButton(guiSelLocal, new GUIRect(0f, 730f, 40f, 38f));
 
-            itemRect = new GUIRect(0f, 683f, 214f, 66f);
         }
         else
         {
@@ -320,23 +282,6 @@ public sealed class GUIMainMenu : GUIElement
             guiSelMultiplayer = guiManager.AddImage(null, rect, this);
             guiSelLocal = guiManager.AddImage(null, rect, this);
             guiSelConquest = guiManager.AddImage(null, rect, this);
-
-            itemRect = new GUIRect(0f, 98f, 107f, 33f);
-            buttonCampaign = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonCampaign, "m_buttontext_campaign.png");
-            itemRect.y = 135f;
-            buttonConquest = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonConquest, "m_buttontext_conquest.png");
-            buttonMultiPlayer = null;
-            itemRect.y = 172f;
-            buttonTutorial = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonTutorial, "m_buttontext_tutorials.png");
-            itemRect.y = 209f;
-            buttonCommander = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonCommander, "m_buttontext_commander.png");
-            itemRect.y = 246f;
-            buttonOptions = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-            configureTextButton(buttonOptions, "m_buttontext_options.png");
 
             imageNewGameTip = new GUIImage();
             itemRect = new GUIRect(34f, 283f, 19f, 8f);
@@ -350,30 +295,6 @@ public sealed class GUIMainMenu : GUIElement
             buttonMoreGame.greyEnable = true;
 
             float x = xCenter;
-            GUIRect[] campaignRects =
-            {
-                new GUIRect(x + 24f, 113f, 205f, 69f), new GUIRect(x + 249f, 113f, 205f, 69f),
-                new GUIRect(x + 24f, 190f, 205f, 69f), new GUIRect(x + 249f, 190f, 205f, 69f),
-            };
-            string[] campaignImages =
-            {
-                "button_axis.png", "button_allies.png", "button_wto.png", "button_nato.png",
-            };
-            string[] campaignTexts =
-            {
-                "m_buttontext_axis.png", "m_buttontext_allies.png", "m_buttontext_wto.png", "m_buttontext_nato.png",
-            };
-            for (int index = 0; index < 4; ++index)
-            {
-                buttonCampaigns[index] = addButton(
-                        guiSelCampaigns, campaignImages[index], campaignImages[index], campaignRects[index]);
-                configureTextButton(buttonCampaigns[index], campaignTexts[index]);
-            }
-            itemRect = new GUIRect(x + 208f, 280f, 64f, 32f);
-            buttonLoadCampaign = addButton(guiSelCampaigns, "m_buttontext_load.png", "m_buttontext_load_press.png", itemRect);
-            buttonLoadCampaign.SetBackground("blue_normal.png");
-            buttonBackCampaign = addBackButton(guiSelCampaigns, new GUIRect(0f, 290f, 32f, 30f));
-
             var conquestListRect = new GUIRect(x + 38f, 37f, 404f, 183f);
             conquestList = new GUIConquestList();
             conquestList.Init(conquestListRect, GetAvailableConquestCount(), false);
@@ -399,15 +320,35 @@ public sealed class GUIMainMenu : GUIElement
             configureTextButton(buttonJoin, "m_buttontext_join.png");
             buttonBackLocal = addBackButton(guiSelLocal, new GUIRect(0f, 290f, 32f, 30f));
 
-            itemRect = new GUIRect(0f, 283f, 107f, 33f);
         }
 
         // keep the compatibility references of the first eight entries; the buttons belong to GUIConquestList
         for (int index = 0; index < 8; ++index)
             buttonConquests[index] = conquestList.GetButton(index);
 
-        buttonQuitGame = addButton(guiMainButton, "button_mainmenu.png", "button_mainmenu.png", itemRect);
-        configureTextButton(buttonQuitGame, "m_buttontext_quitgame.png");
+        nativeCampaign = new MyraXml.NativeCampaignView(this, wideLayout);
+        guiSelCampaigns.AddChild(nativeCampaign);
+        for (int i = 0; i < 4; i++) {
+            buttonCampaigns[i] = nativeCampaign.Button("chapter" + i);
+            buttonCampaigns[i].soundBtn = true;
+        }
+        buttonLoadCampaign = nativeCampaign.Button("load"); buttonLoadCampaign.soundBtn = true;
+        buttonBackCampaign = nativeCampaign.Button("back");
+
+        nativeEntries = new MyraXml.NativeMenuView(this,
+            wideLayout ? "ui/main-menu-tablet.xmmp" : "ui/main-menu-phone.xmmp");
+        guiMainButton.AddChild(nativeEntries);
+        buttonCampaign = nativeEntries.Button("campaign");
+        buttonConquest = nativeEntries.Button("conquest");
+        buttonTutorial = nativeEntries.Button("tutorial");
+        buttonCommander = nativeEntries.Button("commander");
+        buttonOptions = nativeEntries.Button("options");
+        buttonQuitGame = nativeEntries.Button("quit");
+        buttonMultiPlayer = null;
+        // Programmatic transitions retain their original button references.
+        foreach (var button in new[] { buttonConquest, buttonTutorial, buttonCommander, buttonOptions, buttonQuitGame })
+            button.soundBtn = true;
+        Log("Main menu: native Myra XML entries loaded (" + (wideLayout ? "tablet" : "phone") + ")");
 
         if (g_Commander.GetNumPlayedBatttles(0) < GetNumBattles(0) &&
             g_Commander.GetNumPlayedBatttles(1) < GetNumBattles(1))

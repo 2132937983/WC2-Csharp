@@ -327,8 +327,11 @@ public sealed partial class CScene
         if (!mapWrapX && mapRenderMode == MAP_RENDER_MODE.LEGACY)
             background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);
 
-        if(DocumentMap==null)for (int i = 0; i < visibleAreaCount; ++i)
+        // Ports and construction icons are ground decorations in both renderers.
+        // Document city markers share that layer; names and flags remain overlays.
+        for (int i = 0; i < visibleAreaCount; ++i)
             visibleRenderAreaList[i].area.RenderBuilding();
+        DocumentMap?.RenderAnnotations(this, names: false);
 
         for (int i = 0; i < visibleAreaCount; ++i)
         {
@@ -423,8 +426,7 @@ public sealed partial class CScene
         if (bomber != null && !g_GameManager.SkipMode)
             bomber.Render();
         if(DocumentMap!=null){
-            for(int i=0;i<visibleAreaCount;i++)visibleRenderAreaList[i].area.RenderBuilding();
-            DocumentMap.RenderAnnotations(this);
+            DocumentMap.RenderAnnotations(this, markers: false);
             for(int i=0;i<visibleAreaCount;i++)visibleRenderAreaList[i].area.RenderDocumentFlag();
         }
     }

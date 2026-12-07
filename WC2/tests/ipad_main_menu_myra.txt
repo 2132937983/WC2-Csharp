@@ -1,0 +1,30 @@
+#! --width 1024 --height 768
+wait 4.5
+mark
+main-menu-check
+expectlog PASS native main menu:
+shot I1_native_menu
+click 910 630
+wait 2
+expectlog Native main menu click: options
+shot I2_options
+back
+wait 1.5
+mark
+click 910 396
+wait 1.5
+expectlog Native main menu click: conquest
+shot I3_conquest
+back
+wait 1.5
+mark
+click 910 714
+wait 0.4
+expectlog Native main menu click: quit
+mark
+click 910 630
+wait 0.3
+expectnolog Native main menu click:
+back
+wait 0.5
+exit

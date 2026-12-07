@@ -1,0 +1,19 @@
+#! --width 1600 --height 600
+wait 4.5
+click 600 150
+wait 1.5
+mark
+conquest-list-check
+expectlog PASS native conquest list:
+layout conquest_wide
+bars conquest_wide
+conquest-list-click next
+wait 0.3
+expectlog Native conquest page: 2
+conquest-list-click previous
+wait 0.3
+expectlog Native conquest page: 1
+back
+wait 1.5
+main-menu-check
+exit

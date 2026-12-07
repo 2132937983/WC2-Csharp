@@ -1,128 +1,121 @@
+﻿using Myra.Graphics2D.UI;
+using WC2.MyraXml;
+
 namespace WC2;
 
-/// <summary>Paged conquest list of the main menu; the layout lives here, the paging in GUIPagedList (gui/menus/conquests/GUIConquestList.cpp).</summary>
-public sealed class GUIConquestList : GUIPagedList
+/// <summary>Conquest data and paging policy over native Myra XML slots. Original
+/// GUIButtons are stable event identities/visuals, never old-tree touch targets.</summary>
+public sealed class GUIConquestList : GUIElement
 {
     public List<GUIButton> buttons = new();
     public int conquestCount;
     public bool wideLayout;
-    public float itemHeight;
-    public float rowSpacing;
-    public int itemsPerPage = 1;
+    public float itemHeight, rowSpacing;
+    public int itemsPerPage = 8;
+    private int currentPage;
+    private NativeXmlSurface surface;
+    private GUIButtonEx previousPageButton, nextPageButton;
+    internal NativeXmlSurface NativeSurface => surface;
 
-    public GUIConquestList()
-    {
-        conquestCount = 0;
-        wideLayout = false;
-        itemHeight = 0f;
-        rowSpacing = 0f;
-        itemsPerPage = 1;
-    }
-
-    /// <summary>
-    /// Initializes the conquest entries and the two column layout.
-    /// </summary>
-    /// <param name="rectIn">position and size of the list area</param>
-    /// <param name="count">number of loaded conquests</param>
-    /// <param name="wide">iPad / HD doubled layout</param>
     public void Init(in GUIRect rectIn, int count, bool wide)
     {
-        wideLayout = wide;
-        conquestCount = Math.Max(0, count);
-
-        float buttonWidth = wide ? 308f : 154f;
-        itemHeight = wide ? 94f : 47f;
-        rowSpacing = wide ? 120f : 59f;
-
-        // the conquest entries keep the original four rows / two columns, at most eight per page
-        itemsPerPage = 8;
-        // the page button resources, sizes and the side reserves are managed by GUIPagedList
-        base.Init(rectIn, itemsPerPage);
-
-        buttons.Clear();
-
-        GUIManager manager = GUIManager.Instance();
-        for (int index = 0; index < conquestCount; ++index)
+        if (surface != null) throw new InvalidOperationException("Conquest list already initialized");
+        wideLayout = wide; conquestCount = Math.Max(0, count);
+        surface = new NativeXmlSurface(this, wide ? "ui/conquest-list-tablet.xmmp" : "ui/conquest-list-phone.xmmp",
+            InputAllowed, true, "Native conquest click: ");
+        var content = surface.RootWidget.FindChildById<Panel>("content");
+        var first = surface.Control("slot0"); var third = surface.Control("slot2");
+        itemHeight = first.Height.Value; rowSpacing = third.Top - first.Top;
+        string background = s_TextureRes.GetImage("green_normal.png") != null ? "green_normal.png" :
+            s_TextureRes.GetImage("buttonboard_green.png") != null ? "buttonboard_green.png" : null;
+        var attr = background == null ? null : s_TextureRes.GetImage(background);
+        float gap = wide ? 4 : 2, inset = attr == null ? 0 : attr.w + gap;
+        rect = new GUIRect(rectIn.x - inset, rectIn.y, rectIn.w + inset * 2,
+            Math.Max(rectIn.h, content.Height.Value));
+        // HD atlases can expose half-unit arrow widths. Balance rounding against
+        // the rounded outer origin so entry columns retain their integer anchors.
+        content.Left = (int)MathF.Round(rectIn.x - MathF.Round(rect.x));
+        content.Width = (int)rectIn.w;
+        AddChild(surface);
+        for (int i = 0; i < conquestCount; i++)
         {
-            string imageName = Sprintf("button_conquest%d.png", index + 1);
-            // new conquests without an own icon fall back to the first conquest icon
-            if (s_TextureRes.GetImage(imageName) == null)
-                imageName = "button_conquest1.png";
-
-            int column = index % 2;
-            int row = index / 2;
-            float x = wide ? (column == 0 ? 12f : 464f)
-                           : (column == 0 ? 10f : 240f);
-            var buttonRect = new GUIRect(x, rowSpacing * row, buttonWidth, itemHeight);
-            GUIButton button = manager.AddButton(imageName, imageName, buttonRect, pageContent, null);
-            button.greyEnable = true;
+            string image = Sprintf("button_conquest%d.png", i + 1);
+            if (s_TextureRes.GetImage(image) == null) image = "button_conquest1.png";
+            var button = new GUIButton();
+            button.Init(image, image, new GUIRect(), null); button.greyEnable = true;
             buttons.Add(button);
-            RegisterPageItem(button);
         }
-
-        // the page button resources and base positions belong to GUIPagedList; only the conquest
-        // specific content centering and the arrow texture shift are adjusted here
-        if (HasPageButtons())
+        if (attr != null && s_TextureRes.GetImage("buttontext_prev.png") != null && s_TextureRes.GetImage("buttontext_next.png") != null)
         {
-            // center the page buttons on the real content height of the four rows, not on the container
-            float contentHeight = rowSpacing * 3f + itemHeight;
-            CenterPageButtons(contentHeight);
-
-            // the icons carry their own anchor; only the arrow picture moves, the hit area stays
-            float arrowShift = wide ? 2f : 1f;
-            ShiftPageButtonIcons(arrowShift);
+            GUIButtonEx Arrow(string id, string caption)
+            {
+                var button = new GUIButtonEx();
+                button.Init(background, background, new GUIRect(), null);
+                button.SetImageText("buttontext_" + caption + ".png", "buttontext_" + caption + "_press.png");
+                float shift = wide ? 2 : 1;
+                if (button.imageNotPressed != null) button.imageNotPressed.textureRect.refx += shift;
+                if (button.imagePressed != null) button.imagePressed.textureRect.refx += shift;
+                var control = surface.Control(id);
+                control.Width = (int)attr.w; control.Height = (int)attr.h;
+                control.BindVisual(button, surface);
+                return button;
+            }
+            previousPageButton = Arrow("previous", "prev"); nextPageButton = Arrow("next", "next");
+            // Native layout coordinates are integral; retain the half-unit
+            // original left-arrow artwork origin without shifting the columns.
+            surface.Control("previous").VisualOffsetX = rect.x - MathF.Round(rect.x);
         }
-
-        LayoutButtons();
+        SetPage(0);
+        Log($"Conquest list: native Myra XML, {conquestCount} scenarios / {GetPageCount()} pages");
     }
-
-    /// <summary>Returns the 0-based conquest id of the clicked widget, or -1 when it is no conquest button.</summary>
-    public int GetConquestId(GUIElement element)
+    private bool InputAllowed()
     {
-        if (element == null)
-            return -1;
-        for (int index = 0; index < buttons.Count; ++index)
+        for (var p = parent; p != null; p = p.parent)
+            if (p is GUIMainMenu menu) return menu.lastPressed == 0;
+        return true;
+    }
+    public void SetPage(int page)
+    {
+        currentPage = Math.Clamp(page, 0, Math.Max(0, GetPageCount() - 1));
+        surface.CancelTouch(-1);
+        for (int i = 0; i < buttons.Count; i++)
         {
-            if (ReferenceEquals(buttons[index], element))
-                return index;
+            bool visible = i / itemsPerPage == currentPage;
+            if (visible) buttons[i].Show(); else buttons[i].Hide();
+            buttons[i].ResetPress();
         }
-        return -1;
-    }
-
-    /// <summary>Horizontal gap between the page buttons and the conquest entries for the current layout.</summary>
-    protected override float GetPageButtonGap()
-    {
-        return wideLayout ? 4f : 2f;
-    }
-
-    /// <summary>Returns the button of the conquest or null for an invalid id.</summary>
-    public GUIButton GetButton(int conquestId)
-    {
-        if (conquestId < 0 || conquestId >= buttons.Count)
-            return null;
-        return buttons[conquestId];
-    }
-
-    public int GetConquestCount()
-    {
-        return conquestCount;
-    }
-
-    /// <summary>Recomputes the two column positions of the conquest buttons for the current page.</summary>
-    private void LayoutButtons()
-    {
-        for (int index = 0; index < buttons.Count; ++index)
+        for (int slot = 0; slot < itemsPerPage; slot++)
         {
-            GUIButton button = buttons[index];
-            if (button == null)
-                continue;
-            int localIndex = index % itemsPerPage;
-            int column = localIndex % 2;
-            int row = localIndex / 2;
-            float x = wideLayout
-                      ? (column == 0 ? 12f : 464f)
-                      : (column == 0 ? 10f : 240f);
-            button.SetPos(x, rowSpacing * row);
+            int index = currentPage * itemsPerPage + slot;
+            var control = surface.Control("slot" + slot);
+            control.Visible = index < buttons.Count;
+            if (control.Visible) control.BindVisual(buttons[index], surface);
         }
+        surface.Control("previous").Visible = previousPageButton != null && currentPage > 0;
+        surface.Control("next").Visible = nextPageButton != null && currentPage + 1 < GetPageCount();
+    }
+    public bool HandlePageButton(GUIElement element)
+    {
+        if (element == null) return false;
+        if (element == previousPageButton) { SetPage(currentPage - 1); Log("Native conquest page: " + (currentPage + 1)); return true; }
+        if (element == nextPageButton) { SetPage(currentPage + 1); Log("Native conquest page: " + (currentPage + 1)); return true; }
+        return false;
+    }
+    public int GetCurrentPage() => currentPage;
+    public int GetPageCount() => (conquestCount + itemsPerPage - 1) / itemsPerPage;
+    public int GetConquestCount() => conquestCount;
+    public GUIButton GetButton(int id) => id >= 0 && id < buttons.Count ? buttons[id] : null;
+    public int GetConquestId(GUIElement element) => element is GUIButton button ? buttons.IndexOf(button) : -1;
+    public override bool OnEvent(Event evt)
+    {
+        if (evt.type == Event.GUI && evt.info.gui.type == Event.Info.GUIInfo.BUTTON && HandlePageButton(evt.info.gui.ptr)) return true;
+        return base.OnEvent(evt);
+    }
+    public override void Dispose()
+    {
+        if (IsDisposed) return;
+        base.Dispose();
+        foreach (var button in buttons) button.Dispose();
+        previousPageButton?.Dispose(); nextPageButton?.Dispose();
     }
 }

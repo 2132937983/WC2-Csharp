@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eight data slots. Textures/IDs are bound from loaded conquest definitions. -->
+<Project>
+  <OverflowPanel Height="224" Width="444">
+    <Panel Id="content" Width="404" Height="224" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <RoutedLegacyButton Id="slot0" Left="10" Top="0" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot1" Left="240" Top="0" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot2" Left="10" Top="59" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot3" Left="240" Top="59" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot4" Left="10" Top="118" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot5" Left="240" Top="118" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot6" Left="10" Top="177" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot7" Left="240" Top="177" Width="154" Height="47" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </Panel>
+    <RoutedLegacyButton Id="previous" HorizontalAlignment="Left" VerticalAlignment="Center" />
+    <RoutedLegacyButton Id="next" HorizontalAlignment="Right" VerticalAlignment="Center" />
+  </OverflowPanel>
+</Project>

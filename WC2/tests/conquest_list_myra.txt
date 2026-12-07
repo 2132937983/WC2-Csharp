@@ -1,0 +1,35 @@
+wait 4.5
+mark
+main-menu-check
+expectlog PASS native main menu:
+click 510 150
+wait 1.5
+conquest-list-check
+expectlog PASS native conquest list:
+shot Q1_first_page
+conquest-list-click next
+wait 0.4
+expectlog Native conquest page: 2
+shot Q2_second_page
+conquest-list-click previous
+wait 0.4
+expectlog Native conquest page: 1
+conquest-list-click next
+wait 0.4
+mark
+conquest-list-click slot2
+wait 5
+expectlog Map scene ready: d-day-coast, 344 document regions
+shot Q3_conquest11
+back
+wait 2
+conquest-list-check
+click 282 295
+wait 1.5
+shot Q4_load
+back
+wait 1.5
+back
+wait 1.5
+main-menu-check
+exit

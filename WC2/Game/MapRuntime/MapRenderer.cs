@@ -176,14 +176,14 @@ public sealed class MapRenderer : IDisposable
         finally { device.RasterizerState = oldRaster; device.BlendState = oldBlend; device.DepthStencilState = oldDepth;
             device.ScissorRectangle = oldClip; device.SamplerStates[0] = oldSampler; }
     }
-    public void DrawAnnotations(Matrix transform,MapBounds view,float pixelsPerUnit,Rectangle clip,Func<int,bool> enabled)
+    public void DrawAnnotations(Matrix transform,MapBounds view,float pixelsPerUnit,Rectangle clip,Func<int,bool> enabled,bool markers=true,bool names=true)
     {
         var raster=device.RasterizerState;var blend=device.BlendState;var depth=device.DepthStencilState;
         var scissor=device.ScissorRectangle;var sampler=device.SamplerStates[0];
         try{
             device.ScissorRectangle=clip;
             sprites.Begin(SpriteSortMode.Deferred,BlendState.NonPremultiplied,SamplerState.LinearClamp,DepthStencilState.None,rasterizer);
-            decoration.DrawAnnotations(sprites,transform,pixelsPerUnit,clip,geometry,view,enabled);sprites.End();
+            decoration.DrawAnnotations(sprites,transform,pixelsPerUnit,clip,geometry,view,enabled,markers,names);sprites.End();
         }finally{device.RasterizerState=raster;device.BlendState=blend;device.DepthStencilState=depth;device.ScissorRectangle=scissor;device.SamplerStates[0]=sampler;}
     }
     public void Dispose()

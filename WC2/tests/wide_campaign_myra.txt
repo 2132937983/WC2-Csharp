@@ -1,0 +1,20 @@
+#! --width 1600 --height 600
+wait 4.5
+mark
+save-name-check
+expectlog PASS save name layout:
+click 600 113
+wait 1.5
+campaign-ui-check
+expectlog PASS native campaign:
+layout campaign_wide
+bars campaign_wide
+campaign-click chapter1
+wait 4
+shot CW1_allies
+back
+wait 2
+campaign-click back
+wait 1.5
+main-menu-check
+exit

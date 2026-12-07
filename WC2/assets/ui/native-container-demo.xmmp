@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <Panel>
+    <Panel Id="overflow" Left="20" Top="20" Width="160" Height="80"
+           HorizontalAlignment="Left" VerticalAlignment="Top" ClipToBounds="False" Background="#8B7758">
+      <RoutedLegacyButton Id="outside" Left="100" Top="15" Width="107" MinWidth="107" Height="40"
+          HorizontalAlignment="Left" VerticalAlignment="Top" NormalImage="button_mainmenu.png"
+          PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+    </Panel>
+    <ScrollViewer Id="scroll" Left="20" Top="120" Width="240" Height="110"
+                  HorizontalAlignment="Left" VerticalAlignment="Top" Background="#8B7758">
+      <VerticalStackPanel Id="rows" Spacing="20" HorizontalAlignment="Left">
+        <RoutedLegacyButton Id="row0" Width="107" Height="40" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png" />
+        <RoutedLegacyButton Id="row1" Width="107" Height="40" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+        <RoutedLegacyButton Id="row2" Width="107" Height="40" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png" />
+        <RoutedLegacyButton Id="row3" Width="107" Height="40" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+      </VerticalStackPanel>
+    </ScrollViewer>
+    <Panel Id="pages" Left="310" Top="120" Width="180" Height="100"
+           HorizontalAlignment="Left" VerticalAlignment="Top" Background="#8B7758">
+      <Panel Id="page0">
+        <RoutedLegacyButton Id="firstPage" Left="10" Top="10" Width="107" Height="40"
+            HorizontalAlignment="Left" VerticalAlignment="Top" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png" />
+      </Panel>
+      <Panel Id="page1" Visible="False">
+        <RoutedLegacyButton Id="secondPage" Left="10" Top="10" Width="107" Height="40"
+            HorizontalAlignment="Left" VerticalAlignment="Top" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+      </Panel>
+    </Panel>
+  </Panel>
+</Project>

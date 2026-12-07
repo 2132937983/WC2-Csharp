@@ -1,0 +1,25 @@
+# Native Myra XML lays out unmodified original GUIButtons. 568x320 logical layout.
+wait 4.5
+mark
+legacy-xml-demo show
+expectlog PASS native XML legacy demo loaded
+wait 0.3
+shot X1_xml_layout
+press 450 130
+wait 0.3
+shot X2_original_pressed
+release 450 130
+expectlog PASS native XML legacy click start
+mark
+press 450 130
+move 300 130
+move 450 130
+release 450 130
+expectnolog PASS native XML legacy click
+click 450 180
+expectlog PASS native XML legacy click options
+wait 0.3
+shot X3_original_released
+legacy-xml-demo hide
+wait 0.3
+exit

@@ -1,0 +1,57 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project>
+  <Panel>
+    <Panel Id="pages" Height="270" VerticalAlignment="Center">
+      <VerticalStackPanel Id="page0" Width="480" HorizontalAlignment="Center" VerticalAlignment="Top" Spacing="0" Visible="True">
+        <Panel Id="musicVolumeRow" Height="54">
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_slider_track.png" Left="280" Top="5" Width="106" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_volume_loud.png" Left="390" Top="4" Width="24" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_volume_mute.png" Left="255" Top="4" Width="14" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="音乐音量" Left="70" Top="0" Width="170" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyVolumeSlider Id="musicVolume" KnobWidth="13" KnobHeight="21" Left="280" Top="0" Width="106" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="soundVolumeRow" Height="54">
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_slider_track.png" Left="280" Top="5" Width="106" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_volume_loud.png" Left="390" Top="4" Width="24" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_volume_mute.png" Left="255" Top="4" Width="14" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="音乐音效" Left="70" Top="0" Width="170" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyVolumeSlider Id="soundVolume" KnobWidth="13" KnobHeight="21" Left="280" Top="0" Width="106" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="battleAnimationRow" Height="54">
+          <LegacySprite Source="options_checkbox_empty.png" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="战斗动画开启（暂无效）" Left="70" Top="0" Width="220" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="battleAnimation" CheckImage="buttontext_ok.png" CheckX="-6" CheckY="-5" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="gameSpeedRow" Height="54">
+          <LegacySprite Source="options_plus.png" Left="410" Top="4" Width="15" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_minus.png" Left="283" Top="4" Width="14" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_level_track.png" Left="296" Top="4" Width="106" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="游戏速度" Left="70" Top="0" Width="170" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySpeedSlider Id="gameSpeed" Left="295" Top="2" Width="101" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="newConquestLoadingRow" Height="54">
+          <LegacySprite Source="options_checkbox_empty.png" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="征服选国预览" Left="70" Top="0" Width="230" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="newConquestLoading" CheckImage="buttontext_ok.png" CheckX="-6" CheckY="-5" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+      </VerticalStackPanel>
+      <VerticalStackPanel Id="page1" Width="480" HorizontalAlignment="Center" VerticalAlignment="Top" Spacing="0" Visible="False">
+        <Panel Id="aiHostingRow" Height="54">
+          <LegacySprite Source="options_checkbox_empty.png" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider.png" Left="80" Top="38" Width="320" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption Text="AI托管开启" Left="70" Top="0" Width="230" Height="31" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="aiHosting" CheckImage="buttontext_ok.png" CheckX="-6" CheckY="-5" Left="332" Top="0" Width="23" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+      </VerticalStackPanel>
+      <RoutedLegacyButton Id="previous" HorizontalAlignment="Left" VerticalAlignment="Center" />
+      <RoutedLegacyButton Id="next" HorizontalAlignment="Right" VerticalAlignment="Center" />
+    </Panel>
+    <RoutedLegacyButton Id="back" Width="32" Height="30" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="ok" Width="32" Height="30" NormalImage="buttontext_ok.png" PressedImage="buttontext_ok_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+  </Panel>
+</Project>

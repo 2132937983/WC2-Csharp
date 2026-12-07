@@ -9,6 +9,9 @@ public static class DebugTools
         if (args.Length == 0) return false;
         switch (args[0])
         {
+            case "--test-legacy-myra-xml":
+                LegacyXmlSelfTest.Run();
+                return true;
             case "--test-scenario-editor":
                 ScenarioEditorSelfTest.Run(args.Length > 1 ? args[1] : null);
                 return true;

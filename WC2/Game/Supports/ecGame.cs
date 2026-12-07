@@ -335,6 +335,7 @@ public static class ecGame
 
     private static void ReleaseButtons(GUIElement element, int index)
     {
+        if (element is IGUITouchCapture capture) capture.CancelTouch(index);
         if (element is GUIButton button && button.bPressedDown && button.pressDownIndex == index) button.ResetPress();
         for (var c = element.firstChild; c != null; c = c.nextSibling) ReleaseButtons(c, index);
     }

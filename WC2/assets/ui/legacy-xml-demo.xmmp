@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Native Myra XML: the layout containers arrange original WC2 button leaves. -->
+<Project>
+  <Panel>
+    <VerticalStackPanel Id="menu" Width="131" HorizontalAlignment="Right"
+                        VerticalAlignment="Center" Margin="0,0,24,0" Spacing="12">
+      <LegacyButton Id="start" Width="107" Height="40" NormalImage="button_mainmenu.png"
+                    PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png"
+                    GreyPressed="True" Sound="False" />
+      <LegacyButton Id="options" Width="107" Height="40" NormalImage="button_mainmenu.png"
+                    PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png"
+                    GreyPressed="True" Sound="False" />
+    </VerticalStackPanel>
+  </Panel>
+</Project>

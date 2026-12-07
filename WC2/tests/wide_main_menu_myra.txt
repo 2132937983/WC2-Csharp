@@ -1,0 +1,15 @@
+#! --width 1600 --height 600
+wait 4.5
+mark
+main-menu-check
+expectlog PASS native main menu:
+layout native_menu_wide
+bars native_menu_wide
+click 600 262
+wait 2
+expectlog Native main menu click: options
+shot W1_native_options
+back
+wait 1.5
+main-menu-check
+exit

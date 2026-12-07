@@ -17,6 +17,9 @@ public sealed class GUISaveItem : GUIRadioButton
     public float flashColorChangeRate;
     public int xE0;
     public float yTextName;
+    public string FullName { get; private set; } = "";
+    internal float NameScale { get; private set; } = kSaveItemNameTextScale;
+    internal GUIRect NameBounds { get; private set; }
 
     public GUISaveItem() { }
 
@@ -76,7 +79,7 @@ public sealed class GUISaveItem : GUIRadioButton
         if (gameMode == (int)CGameManager.CONQUEST)
         {
             string stringKey = Sprintf("conquest name %d", level + 1);
-            nameText = g_StringTable.GetString(stringKey);
+            nameText = GetLocalized(stringKey, null, Sprintf("Conquest %d", level + 1));
         }
         else
         {
@@ -84,11 +87,38 @@ public sealed class GUISaveItem : GUIRadioButton
             string allianceName = g_StringTable.GetString(stringKey);
             nameText = Sprintf("%s %d", allianceName, level + 1);
         }
-        textName.SetText(nameText);
+        isAutoSave = isAutoSaveIn;
+        FullName = nameText;
+        LayoutName();
 
         if (isAutoSaveIn)
             textAutoSave.SetText(g_StringTable.GetString("AutoSave"));
-        isAutoSave = isAutoSaveIn;
+    }
+
+    private void LayoutName()
+    {
+        bool wide = ecGraphics.Instance().widthMode == 3;
+        float factor = wide ? 2 : 1;
+        // Autosave has a narrow, tall card. Manual slots reserve the left side
+        // for the flag; both name boxes end above their date/time lines.
+        NameBounds = isAutoSave
+            ? new GUIRect(10 * factor, 76 * factor + yTextName, rect.w - 20 * factor, 44 * factor)
+            : new GUIRect(68 * factor, 8 * factor + yTextName, rect.w - 76 * factor, 38 * factor);
+        NameScale = FittedTextBlock.Fit(textName, FullName, NameBounds.w, NameBounds.h);
+    }
+
+    private void RenderName(in GUIRect absoluteRect)
+    {
+        if (textName.Text.Contains('\n'))
+        {
+            // Wrapped names extend beyond the artwork's original one-line band.
+            // Continue its dark backing so pale bitmap text stays readable.
+            ecGraphics.Instance().RenderRect(absoluteRect.x + NameBounds.x - 2,
+                absoluteRect.y + NameBounds.y - 2, NameBounds.w + 4,
+                textName.GetHeight() * NameScale + 4, 0xDD455F4Fu);
+        }
+        ecTextDrawScaled(textName, absoluteRect.x + NameBounds.x + NameBounds.w * .5f,
+            absoluteRect.y + NameBounds.y, TextAlign.MIDDLE_ALIGNED, NameScale);
     }
 
     /// <summary>Draws the slot background, the flag, the time and the level info.</summary>
@@ -134,10 +164,7 @@ public sealed class GUISaveItem : GUIRadioButton
                 if (imageFlag != null)
                     imageFlag.Render(absoluteRect.x + 59.0f, absoluteRect.y + 79.0f);
                 textTime.DrawText(absoluteRect.x + absoluteRect.w * 0.5f, absoluteRect.y + 248.0f, 2);
-                ecTextDrawScaled(textName,
-                    absoluteRect.x + absoluteRect.w * 0.5f - 8.0f + kSaveItemTextXOffset,
-                    absoluteRect.y + 151.0f + yTextName + kSaveItemTextYOffset, 2,
-                    kSaveItemNameTextScale);
+                RenderName(absoluteRect);
                 ecTextDrawScaled(textAutoSave,
                     absoluteRect.x + absoluteRect.w * 0.5f - 8.0f + kSaveItemTextXOffset,
                     absoluteRect.y + 3.0f + yTextName + kSaveItemTextYOffset, 2,
@@ -148,9 +175,7 @@ public sealed class GUISaveItem : GUIRadioButton
                 if (imageFlag != null)
                     imageFlag.Render(absoluteRect.x + 18.0f, absoluteRect.y + 17.0f);
                 textTime.DrawText(absoluteRect.x + 44.0f, absoluteRect.y + 104.0f, 0);
-                ecTextDrawScaled(textName, absoluteRect.x + 216.0f + kSaveItemTextXOffset,
-                    absoluteRect.y + 2.0f + yTextName + kSaveItemTextYOffset, 2,
-                    kSaveItemNameTextScale);
+                RenderName(absoluteRect);
             }
         }
         else if (isAutoSave)
@@ -158,10 +183,7 @@ public sealed class GUISaveItem : GUIRadioButton
             if (imageFlag != null)
                 imageFlag.Render(absoluteRect.x + 31.0f, absoluteRect.y + 39.0f);
             textTime.DrawText(absoluteRect.x + absoluteRect.w * 0.5f, absoluteRect.y + 126.0f, 2);
-            ecTextDrawScaled(textName,
-                absoluteRect.x + absoluteRect.w * 0.5f - 4.0f + kSaveItemTextXOffset,
-                absoluteRect.y + 76.0f + yTextName + kSaveItemTextYOffset, 2,
-                kSaveItemNameTextScale);
+            RenderName(absoluteRect);
             ecTextDrawScaled(textAutoSave,
                 absoluteRect.x + absoluteRect.w * 0.5f - 4.0f + kSaveItemTextXOffset,
                 absoluteRect.y + 2.0f + yTextName + kSaveItemTextYOffset, 2,
@@ -172,9 +194,7 @@ public sealed class GUISaveItem : GUIRadioButton
             if (imageFlag != null)
                 imageFlag.Render(absoluteRect.x + 10.0f, absoluteRect.y + 8.0f);
             textTime.DrawText(absoluteRect.x + 22.0f, absoluteRect.y + 52.0f, 0);
-            ecTextDrawScaled(textName, absoluteRect.x + 113.0f + kSaveItemTextXOffset,
-                absoluteRect.y + 1.0f + yTextName + kSaveItemTextYOffset, 2,
-                kSaveItemNameTextScale);
+            RenderName(absoluteRect);
         }
     }
 

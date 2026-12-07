@@ -126,6 +126,38 @@ public static class SmokeTest
     {
         switch (c.name)
         {
+            case "options-ui-check":
+                OptionsUiSelfTest.Run();break;
+            case "options-click":
+            {
+                var point = OptionsUiSelfTest.Center(c.args[0]);
+                ecGame.ecTouchBegin(point.X, point.Y, 1); ecGame.ecTouchEnd(point.X, point.Y, 1);
+                s_waitUntil = elapsed + .2; break;
+            }
+            case "campaign-ui-check":
+                CampaignUiSelfTest.Run();break;
+            case "save-name-check":
+                CampaignUiSelfTest.SaveNames();break;
+            case "campaign-click":
+            {
+                var point = CampaignUiSelfTest.Center(c.args[0]);
+                ecGame.ecTouchBegin(point.X, point.Y, 1); ecGame.ecTouchEnd(point.X, point.Y, 1);
+                s_waitUntil = elapsed + .2; break;
+            }
+            case "conquest-list-check":
+                ConquestListSelfTest.Run();break;
+            case "conquest-list-click":
+            {
+                var point = ConquestListSelfTest.Center(c.args[0]);
+                ecGame.ecTouchBegin(point.X, point.Y, 1); ecGame.ecTouchEnd(point.X, point.Y, 1);
+                s_waitUntil = elapsed + .2; break;
+            }
+            case "main-menu-check":
+                MainMenuSelfTest.Run();break;
+            case "native-container-tests":
+                NativeContainerSelfTest.Run();break;
+            case "legacy-xml-demo":
+                LegacyXmlSelfTest.ShowDemo(c.args[0] == "show");break;
             case "editor-widget":
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;

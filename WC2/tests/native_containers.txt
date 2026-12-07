@@ -1,0 +1,7 @@
+wait 4.5
+mark
+native-container-tests
+expectlog Native containers:
+expectnolog FAIL native containers:
+wait 0.5
+exit

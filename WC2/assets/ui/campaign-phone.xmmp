@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <Panel>
+    <Panel Id="chapters" Width="480" HorizontalAlignment="Center">
+      <Panel Id="leftColumn" Left="24" Top="113" Width="205" Height="146" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <RoutedLegacyButton Id="chapter0" Top="0" Width="205" Height="69" NormalImage="button_axis.png" PressedImage="button_axis.png" TextImage="m_buttontext_axis.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="chapter2" Top="77" Width="205" Height="69" NormalImage="button_wto.png" PressedImage="button_wto.png" TextImage="m_buttontext_wto.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </Panel>
+      <Panel Id="rightColumn" Left="249" Top="113" Width="205" Height="146" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <RoutedLegacyButton Id="chapter1" Top="0" Width="205" Height="69" NormalImage="button_allies.png" PressedImage="button_allies.png" TextImage="m_buttontext_allies.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="chapter3" Top="77" Width="205" Height="69" NormalImage="button_nato.png" PressedImage="button_nato.png" TextImage="m_buttontext_nato.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </Panel>
+    </Panel>
+    <RoutedLegacyButton Id="load" Top="280" Width="64" Height="32" NormalImage="m_buttontext_load.png" PressedImage="m_buttontext_load_press.png" BackgroundImage="blue_normal.png" GreyPressed="False" HorizontalAlignment="Center" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="back" Top="290" Width="32" Height="30" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </Panel>
+</Project>

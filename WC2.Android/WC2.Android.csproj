@@ -33,6 +33,12 @@
     <Compile Include="..\WC2\Game\**\*.cs" Link="Game\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\WC2\Host\WC2Game.cs" Link="Host\WC2Game.cs" />
     <Compile Include="..\WC2\Host\SmokeTest.cs" Link="Host\SmokeTest.cs" />
+    <Compile Include="..\WC2\Host\LegacyXmlSelfTest.cs" Link="Host\LegacyXmlSelfTest.cs" />
+    <Compile Include="..\WC2\Host\NativeContainerSelfTest.cs" Link="Host\NativeContainerSelfTest.cs" />
+    <Compile Include="..\WC2\Host\MainMenuSelfTest.cs" Link="Host\MainMenuSelfTest.cs" />
+    <Compile Include="..\WC2\Host\ConquestListSelfTest.cs" Link="Host\ConquestListSelfTest.cs" />
+    <Compile Include="..\WC2\Host\CampaignUiSelfTest.cs" Link="Host\CampaignUiSelfTest.cs" />
+    <Compile Include="..\WC2\Host\OptionsUiSelfTest.cs" Link="Host\OptionsUiSelfTest.cs" />
   </ItemGroup>
 
   <ItemGroup>

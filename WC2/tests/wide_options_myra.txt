@@ -1,0 +1,17 @@
+#! --width 1600 --height 600
+wait 4.5
+mark
+options-ui-check
+expectlog PASS native options:
+click 600 262
+wait 1.5
+layout options_wide
+bars options_wide
+options-click next
+wait 0.3
+options-click previous
+wait 0.3
+back
+wait 1.5
+main-menu-check
+exit

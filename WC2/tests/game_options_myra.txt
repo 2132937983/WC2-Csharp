@@ -1,0 +1,21 @@
+wait 4.5
+conquest 11
+wait 4
+click 552 302
+wait 5
+click 337 272
+wait 1
+click 552 15
+wait 0.5
+click 284 190
+wait 0.5
+shot GO1_options
+options-click next
+wait 0.3
+shot GO2_page2
+options-click previous
+wait 0.3
+back
+wait 0.5
+shot GO3_pause
+exit
