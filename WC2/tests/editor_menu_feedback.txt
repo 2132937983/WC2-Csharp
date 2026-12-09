@@ -1,0 +1,18 @@
+wait 4.5
+main-menu-check
+menu-panel-click main editor
+wait 6
+editor-expect workspace Map
+editor-widget configurationToggle
+shot editor-normal
+editor-widget countryTab down
+wait 0.3
+shot editor-pressed
+editor-widget countryTab up
+wait 0.4
+editor-expect workspace Countries
+editor-widget closeConfiguration
+editor-widget exit
+wait 2
+main-menu-check
+exit

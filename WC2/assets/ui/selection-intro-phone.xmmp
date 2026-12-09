@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <LegacyOrderPanel>
+    <RoutedLegacyButton Id="ok" Left="210" Top="283" Width="64" Height="32" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </LegacyOrderPanel>
+</Project>

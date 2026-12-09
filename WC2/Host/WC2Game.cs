@@ -88,6 +88,11 @@ public sealed class WC2Game : Game
         IsMouseVisible = true;
         IsFixedTimeStep = false;
         Window.AllowUserResizing = true;
+#if !ANDROID
+        Window.TextInput += (_, e) => {
+            if (CStateManager.Instance().currentState is CEditState editor) editor.UI?.TextEntered(e.Character);
+        };
+#endif
         Window.Title = SmokeTest.IsRunning ? "WC2 - Automated test (closes when finished)" : "World Conqueror 2 (C# port)";
         OnExitRequested = () => Exit();
         OnFullScreenChanged = full =>

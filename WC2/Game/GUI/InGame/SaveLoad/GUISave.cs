@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Save / load page with seven slots (GUISave.cpp).</summary>
 public sealed class GUISave : GUIElement
 {
+    internal NativeXmlSurface NativeSurface { get; private set; }
     public GUIButton buttonBack;
     public GUIButton buttonOk;
     public GUISaveItem[] saveItem = new GUISaveItem[7];
@@ -14,10 +17,12 @@ public sealed class GUISave : GUIElement
 
     public GUISave() { }
 
-    /// <summary>Releases the background and unloads the flag atlas of the page; items and buttons belong to the child tree.</summary>
+    /// <summary>Releases the native child surface, detached slot visuals, background and flag atlas.</summary>
     public override void Dispose()
     {
         if (IsDisposed) return;
+        base.Dispose();
+        foreach (var item in saveItem) item?.Dispose();
         imageCommonBg = null;
 
         if (textureCommonBg != null)
@@ -28,7 +33,6 @@ public sealed class GUISave : GUIElement
 
         bool useHdFlags = ecGraphics.Instance().widthMode == 3 || g_contenscalefactor == 2.0f;
         s_TextureRes.UnloadRes(useHdFlags ? "flag_hd.xml" : "flag.xml");
-        base.Dispose();
     }
 
     /// <summary>Initializes the save or load page and reads the headers of the seven slots.</summary>
@@ -52,47 +56,19 @@ public sealed class GUISave : GUIElement
         textureCommonBg = graphics.LoadTexture(backgroundName);
         imageCommonBg = new ecImage(textureCommonBg, 0.0f, 0.0f, rect.w, rect.h);
 
-        GUIRect buttonRect = wideLayout ? new GUIRect(0.0f, 730.0f, 40.0f, 38.0f) : new GUIRect(0.0f, 290.0f, 32.0f, 30.0f);
-
-        buttonBack = new GUIButton();
-        buttonBack.Init("buttontext_back.png", "buttontext_back_press.png", buttonRect, null);
-        buttonBack.SetBackground("buttonboard_gray.png");
-        AddChild(buttonBack, true);
-
-        buttonRect = wideLayout ? new GUIRect(984.0f, 730.0f, 40.0f, 38.0f) : new GUIRect(graphics.screenW - 32.0f, 290.0f, 32.0f, 30.0f);
-
-        buttonOk = new GUIButton();
-        buttonOk.Init("buttontext_ok.png", "buttontext_ok_press.png", buttonRect, null);
-        buttonOk.SetBackground("buttonboard_green.png");
-        AddChild(buttonOk, true);
-
-        float[] wideItemX = { 21.0f, 21.0f, 21.0f, 634.0f, 634.0f, 634.0f, 400.0f };
-        float[] wideItemY = { 81.0f, 267.0f, 453.0f, 81.0f, 267.0f, 453.0f, 145.0f };
-        float[] normalItemX = { -2.0f, -2.0f, -2.0f, 302.0f, 302.0f, 302.0f, 186.0f };
-        float[] normalItemY = { 12.0f, 105.0f, 198.0f, 12.0f, 105.0f, 198.0f, 45.0f };
-
-        float xBase = wideLayout ? 0.0f : (graphics.screenW - 480.0f) * 0.5f;
-        for (int index = 0; index < 7; ++index)
+        NativeSurface = new NativeXmlSurface(this, wideLayout ? "ui/save-tablet.xmmp" : "ui/save-phone.xmmp",
+            () => true, true, "Native save control: ");
+        AddChild(NativeSurface);
+        buttonBack = NativeSurface.Button("back"); buttonBack.soundBtn = true;
+        buttonOk = NativeSurface.Button("ok"); buttonOk.soundBtn = true;
+        for (int index = 0; index < 7; index++)
         {
-            bool autoSaveSlot = index == 6;
-            var itemRect = new GUIRect();
-            itemRect.x = (wideLayout ? wideItemX[index] : normalItemX[index]) + xBase;
-            itemRect.y = wideLayout ? wideItemY[index] : normalItemY[index];
-            if (wideLayout)
-            {
-                itemRect.w = autoSaveSlot ? 220.0f : 360.0f;
-                itemRect.h = autoSaveSlot ? 412.0f : 173.0f;
-            }
-            else
-            {
-                itemRect.w = autoSaveSlot ? 110.0f : 180.0f;
-                itemRect.h = autoSaveSlot ? 206.0f : 86.0f;
-            }
-
+            var control = NativeSurface.Control("slot" + index);
+            var itemRect = new GUIRect(0, 0, control.Width.Value, control.Height.Value);
             saveItem[index] = new GUISaveItem();
-            saveItem[index].Init(itemRect, autoSaveSlot ? "btnsaveback2.png" : "btnsaveback1.png");
-            AddChild(saveItem[index], true);
+            saveItem[index].Init(itemRect, index == 6 ? "btnsaveback2.png" : "btnsaveback1.png");
             saveItem[index].SetEnable(false);
+            control.BindVisual(saveItem[index], NativeSurface);
         }
 
         var saveHeader = new SaveHeader();
@@ -128,7 +104,9 @@ public sealed class GUISave : GUIElement
             saveItem[6].SetEnable(false);
         }
 
+        for (int index = 0; index < 7; index++) NativeSurface.Control("slot" + index).Enabled = saveItem[index].IsEnabled;
         selectedItem = -1;
+        Log("Save/load: native Myra XML loaded");
     }
 
     /// <summary>Selects the slot and deselects the others; the selected item moves to the front so its highlight is not covered.</summary>
@@ -141,11 +119,12 @@ public sealed class GUISave : GUIElement
             if (itemIndex == index)
             {
                 item.selected = true;
-                MoveToFront(item);
+                NativeSurface.Control("slot" + itemIndex).ZIndex = 1;
             }
             else
             {
                 item.selected = false;
+                NativeSurface.Control("slot" + itemIndex).ZIndex = 0;
             }
         }
     }
@@ -209,9 +188,16 @@ public sealed class GUISave : GUIElement
         return base.OnEvent(evt);
     }
 
+    public override void OnUpdate(float dt)
+    {
+        foreach (var item in saveItem) item?.OnUpdate(dt);
+    }
+
     /// <summary>Draws the full screen background.</summary>
     public override void OnRender()
     {
+        for (int index = 0; index < saveItem.Length; index++)
+            NativeSurface.Control("slot" + index).Enabled = saveItem[index].IsEnabled;
         imageCommonBg.Render(0.0f, 0.0f);
     }
 }

@@ -1,3 +1,5 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>
@@ -6,6 +8,7 @@ namespace WC2;
 /// </summary>
 public sealed class GUICountryList : GUIElement
 {
+    internal NativeSelectionList NativeSurface { get; private set; }
     public List<GUICountryItem> countryItem = new();
     public float hCountryItem;
     public float dyCountryItem;
@@ -28,11 +31,12 @@ public sealed class GUICountryList : GUIElement
     /// <summary>The original only builds the empty item vector and the touch inertia; the scalars are set by Init.</summary>
     public GUICountryList() { }
 
-    /// <summary>countryItem only references the children; the child tree frees them.</summary>
+    /// <summary>countryItem owns detached entry visuals; its native surface owns input.</summary>
     public override void Dispose()
     {
         if (IsDisposed) return;
         base.Dispose();
+        foreach (var item in countryItem) item.Dispose();
     }
 
     public override void OnUpdate(float deltaTimeS)
@@ -108,6 +112,18 @@ public sealed class GUICountryList : GUIElement
 
     /// <summary>Drag scrolling and tap selection of the country list.</summary>
     public override bool OnEvent(Event evt)
+    {
+        if (evt.type == Event.GUI && evt.info.gui.type == Event.Info.GUIInfo.BUTTON &&
+            NativeSurface?.ItemFor(evt.info.gui.ptr) is { } item)
+        {
+            int index = countryItem.IndexOf((GUICountryItem)item);
+            if (index >= 0 && index != select) { ResetSelect(); SetSelect(index); }
+            return true;
+        }
+        return base.OnEvent(evt);
+    }
+
+    private bool ScrollGesture(Event evt)
     {
         if (evt.type != Event.TOUCH)
         {
@@ -196,15 +212,7 @@ public sealed class GUICountryList : GUIElement
                 if (touched && touchInertia.TouchEnd(touchX, touchY, touchIndex))
                 {
                     touched = false;
-                    if (!touchMoved)
-                    {
-                        int selectedIndex = GelSelItem(touchX, touchY);
-                        if (selectedIndex >= 0 && select != selectedIndex)
-                        {
-                            ResetSelect();
-                            SetSelect(selectedIndex);
-                        }
-                    }
+
                 }
                 // like MOVE, END continues with the default dispatch
                 return false;
@@ -259,13 +267,19 @@ public sealed class GUICountryList : GUIElement
 
             var item = new GUICountryItem();
             item.Init(belligerent.name, belligerent.id, itemRect);
-            AddChild(item, true);
+
             countryItem.Add(item);
             ++index;
         }
 
         // the original assumes at least one selectable country and selects the first one
         SetSelect(0);
+        NativeSurface = new NativeSelectionList(this, countryItem, evt => ScrollGesture(evt),
+            () => touchMoved, ResetTouchState);
+        AddChild(NativeSurface);
+        hCountryItem = NativeSurface.RowHeight;
+        dyCountryItem = NativeSurface.RowSpacing;
+        selectedOffset = NativeSurface.SelectedOffset;
     }
 
     /// <summary>Id of the selected country, or null when nothing is selected.</summary>
@@ -296,7 +310,6 @@ public sealed class GUICountryList : GUIElement
 
         item.GetPos(out float itemX, out float itemY);
         item.SetPos(itemX - selectedOffset, itemY);
-        MoveToFront(item);
 
         // OTHER/6 = the conquest country selection changed; bubbled to the parent by the base
         var selectEvent = Event.Gui(Event.Info.GUIInfo.OTHER, this, 6);
@@ -382,5 +395,6 @@ public sealed class GUICountryList : GUIElement
     {
         touchInertia.Init();
         touched = false;
+        touchMoved = false;
     }
 }

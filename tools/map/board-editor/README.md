@@ -663,3 +663,9 @@ one metrics update per animation frame. Holes do not count as filled land. Its
 cursor is a DOM overlay, so hovering or adjusting diameter does not redraw map
 geometry; completing a stroke retains the existing render cache. Selected IDs
 feed the same attribute and repartition controls as click selection.
+
+地图布置工作区可分别拖动兵模（蓝色三角）、城市属性（金色圆点）、旗帜（粉红菱形）和工事（绿色方块）。
+点位重叠时先用类型筛选选择需要移动的点。移动旗帜或工事不改变其他点位；城市属性点仍带动地名。
+旗帜记录为 `flag`（旗杆底部），工事记录为 `installation`，坐标均为 map-local，放在独立的渲染点表中。
+生成时工事优先放在兵模右下；旧文件缺少 `installation` 时沿用 `building`，无需重新生成整个工程。
+此扩展保持 presentation 格式版本 1，游戏读取新字段，旧文件兼容原落点。

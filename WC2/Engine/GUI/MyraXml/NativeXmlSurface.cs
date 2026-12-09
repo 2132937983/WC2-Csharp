@@ -52,11 +52,17 @@ public class NativeXmlSurface : GUIElement, IGUITouchCapture
     }
 
     public GUIButton Button(string id) => (GUIButton)buttons[id].Identity;
+    internal void Register(string id, INativeControl control)
+    {
+        buttons.Add(id, control);
+        control.Initialize(this);
+    }
     internal RoutedLegacyButton Control(string id) => (RoutedLegacyButton)buttons[id];
     internal T Find<T>(string id) where T : Widget => desktop.Root.FindChildById<T>(id);
     internal Widget RootWidget => desktop.Root;
-    private bool CanInput()
+    protected bool CanInput()
     {
+        if (IsDisposed || receiver.IsDisposed) return false;
         if (GUIManager.Instance().fading != 0 || !inputAllowed()) return false;
         for (var p = parent; p != null; p = p.parent)
         {
@@ -125,7 +131,7 @@ public class NativeXmlSurface : GUIElement, IGUITouchCapture
         return true;
     }
 
-    public void CancelTouch(int index)
+    public virtual void CancelTouch(int index)
     {
         if (index != pointer && index != -1) return;
         foreach (var button in buttons.Values) button.CancelGesture();
@@ -141,11 +147,12 @@ public class NativeXmlSurface : GUIElement, IGUITouchCapture
             var identity = evt.info.gui.ptr;
             if (evt.info.gui.type == Event.Info.GUIInfo.BUTTON && identity is GUIButton button && button.soundBtn) GUIButton.PlayClickSound?.Invoke();
             string id = buttons.First(pair => pair.Value.Identity == identity).Key;
-            receiver.OnEvent(evt);
+            Dispatch(evt);
             if (evt.info.gui.type == Event.Info.GUIInfo.BUTTON) Log(clickLog + id);
             if (!CanInput()) { CancelTouch(-1); break; }
         }
     }
+    protected virtual void Dispatch(Event evt) => receiver.OnEvent(evt);
     public override void OnRender()
     {
         Synchronize();

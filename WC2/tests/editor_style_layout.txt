@@ -1,0 +1,25 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-status 这是一条较长的编辑器提示，用于检查换行之后文字是否完整位于背景框内，同时保留右侧和底部的间距。
+shot hud-long-status
+editor-status 简短提示
+shot hud-short-status
+editor-widget configurationToggle
+editor-expect map-visible 5
+shot map-five-items
+editor-widget mapNext
+editor-expect map-visible 4
+shot map-second-page
+editor-widget mapPrevious
+editor-widget mapRow0
+editor-widget mapRow0
+editor-widget closeConfiguration
+editor-expect confirming true
+shot new-dialog
+editor-widget confirmNo
+back
+editor-widget exit
+wait 2
+main-menu-check
+shot editor-caption
+exit

@@ -1,0 +1,56 @@
+wait 4.5
+mark
+menu-panel-click main commander
+wait 2
+expectlog Native commander XML loaded
+menu-panel-click commander rank
+wait 0.3
+expectlog Native commander control: rank
+menu-panel-click commander medal2
+wait 0.3
+expectlog Native commander control: medal2
+shot MP1_commander
+menu-panel-click commander back
+wait 2
+menu-panel-click main campaign
+wait 1.5
+campaign-click chapter0
+wait 3
+expectlog Native battle-selection XML loaded
+menu-panel-click battle-list row1
+wait 1
+expectlog Native selection row: row1
+menu-panel-click battle intro
+wait 0.4
+shot MP2_battle_intro
+menu-panel-click battle-intro ok
+wait 0.4
+menu-panel-click battle back
+wait 2
+campaign-click back
+wait 1.5
+conquest 1
+wait 4
+expectlog Native country-selection XML loaded
+menu-panel-click country-list row1
+wait 0.5
+menu-panel-click country countryIntro
+wait 0.4
+shot MP3_country_intro
+menu-panel-click country-intro ok
+wait 0.4
+menu-panel-click country back
+wait 2
+conquest 11
+wait 4
+menu-panel-click country-list row1
+wait 0.5
+menu-panel-click country intro
+wait 0.4
+menu-panel-click conquest-intro ok
+wait 0.4
+shot MP4_document_country
+menu-panel-click country ok
+wait 5
+expectlog Map scene ready: d-day-coast
+exit

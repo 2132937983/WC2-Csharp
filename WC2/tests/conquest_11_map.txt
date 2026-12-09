@@ -4,14 +4,14 @@ wait 4.5
 mark
 conquest 11
 wait 4
-expectlog Map scene ready: d-day-coast, 344 document regions
+expectlog Map scene ready: d-day-coast, 1195 document regions
 shot conquest11_country
 wheel 2
 wait 1
 shot conquest11_country_zoom
 click 552 302
 wait 5
-expectlog Map scene ready: d-day-coast, 344 document regions
+expectlog Map scene ready: d-day-coast, 1195 document regions
 shot conquest11_battle
 click 337 272
 wait 1

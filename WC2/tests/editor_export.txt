@@ -1,0 +1,13 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+# Use a fresh isolated --documents folder; confirms the real desktop export dialog.
+wait 9
+mark
+editor-widget saveScenario
+editor-widget saveExport
+wait 1
+shot export-destination
+click 491 305
+wait 1
+editor-expect saving false
+expectlog Scenario editor exported:
+exit

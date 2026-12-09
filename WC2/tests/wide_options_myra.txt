@@ -3,7 +3,7 @@ wait 4.5
 mark
 options-ui-check
 expectlog PASS native options:
-click 600 262
+menu-panel-click main options
 wait 1.5
 layout options_wide
 bars options_wide

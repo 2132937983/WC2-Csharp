@@ -52,6 +52,20 @@ public sealed class MapFontAtlas : IDisposable
         pages=data.Pages.Select(bitmap=>{using var image=SKImage.FromBitmap(bitmap);using var png=image.Encode(SKEncodedImageFormat.Png,100);using var stream=png.AsStream();return Texture2D.FromStream(device,stream);}).ToArray();
     }
     public float Width(string text,bool italic=false)=>text.EnumerateRunes().Sum(r=>glyphs[(r.ToString(),italic)].Advance);
+    public MapBounds Bounds(string text, bool italic = false) => Measure(glyphs, text, italic);
+    public static MapBounds Measure(IReadOnlyDictionary<(string Character, bool Italic), Glyph> glyphs, string text, bool italic = false)
+    {
+        float cursor = 0, left = float.PositiveInfinity, top = float.PositiveInfinity;
+        float right = float.NegativeInfinity, bottom = float.NegativeInfinity;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var glyph = glyphs[(rune.ToString(), italic)];
+            left = Math.Min(left, cursor + glyph.Offset.X); top = Math.Min(top, glyph.Offset.Y);
+            right = Math.Max(right, cursor + glyph.Offset.X + glyph.Source.Width);
+            bottom = Math.Max(bottom, glyph.Offset.Y + glyph.Source.Height); cursor += glyph.Advance;
+        }
+        return float.IsFinite(left) ? new(left, top, right - left, bottom - top) : default;
+    }
     public void Draw(SpriteBatch sprites,string text,Vector2 baseline,float scale,bool italic=false)
     {
         foreach(var rune in text.EnumerateRunes()){

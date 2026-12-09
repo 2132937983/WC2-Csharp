@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<editor-buffs>
+  <!-- New engine buffs can be registered here; all editor views share pagination and search. -->
+  <buff id="commander" kind="COMMANDER" name="指挥官" keywords="将领 commander general" />
+  <buff id="assault" kind="ASSAULT" name="进攻战术" keywords="攻击 突击 assault attack offense" />
+  <buff id="defence" kind="DEFENCE" name="防御战术" keywords="防守 defence defense" />
+  <buff id="carrier" kind="CARRIER" name="运输船" keywords="运输 登船 carrier transport ship" />
+</editor-buffs>

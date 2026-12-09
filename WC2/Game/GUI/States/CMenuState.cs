@@ -90,10 +90,7 @@ public sealed class CMenuState : CBaseState
         var screenRect = new GUIRect(0f, 0f, ecGraphics.Instance().screenW, ecGraphics.Instance().screenH);
         guiMainMenu.Init(screenRect);
         GUIManager.Instance().AddChild(guiMainMenu, true);
-        editorButton = new GUIButton();
-        editorButton.Init("button_mainmenu.png", "button_mainmenu.png", new GUIRect(8,8,96,30),g_Font1);
-        editorButton.text.SetText("EDITOR");
-        guiMainMenu.AddChild(editorButton,true);
+        editorButton = guiMainMenu.buttonEditor;
 
         // every other panel is created on demand by the GUI events
         guiOptions = null;

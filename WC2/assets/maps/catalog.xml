@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<editor-maps>
+  <!-- map 注册地图套件，并自动提供该套件的几何、链接、属性和点位分项。 -->
+  <map id="legacy-world" name="原版世界地图" kind="legacy" map="1" keywords="world 世界 原版" />
+  <map id="d-day" name="诺曼底" kind="layered" definition="maps/d-day.xml" areasenable="maps/d-day.enable.bin" regions="344" keywords="d-day Normandy 诺曼底 旧版" />
+  <map id="d-day-detailed" name="诺曼底 · 详细版" kind="layered" definition="maps/d-day-detailed.xml" areasenable="maps/d-day-detailed.enable.bin" regions="1195" keywords="d-day-detailed Normandy 诺曼底 详细" />
+  <!-- resource 可单独注册分项：Background / Links / Types / Economy /
+       Geography / LinkGeography / LinkAttributes / Presentation。
+       底图需要 width、height；其他分项从文件内读取拓扑版本以检查兼容性。 -->
+  <resource id="world-colored" name="世界底图 · 彩色" part="Background" file="maps/world-gameplay.svg" width="9843" height="5034" repeat-x="true" />
+</editor-maps>

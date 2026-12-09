@@ -1,0 +1,9 @@
+wait 4.5
+mark
+menu-panels-check commander
+expectlog PASS native menu panels: commander
+menu-panels-check battle
+expectlog PASS native menu panels: battle
+menu-panels-check country
+expectlog PASS native menu panels: country
+exit

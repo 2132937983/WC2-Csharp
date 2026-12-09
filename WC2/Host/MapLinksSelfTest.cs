@@ -15,11 +15,20 @@ internal static class MapLinksSelfTest
         var scene = new CScene();
         scene.Init(switches, 1, MAP_RENDER_MODE.LAYERED, definition, false);
         var map = scene.DocumentMap;
-        check(scene.areaCount == 344 && map.Links.EdgeCount == 958, "current conquest11 imports 344 regions and 958 authored links");
-        check(map.Attributes.Names.Count(n=>!string.IsNullOrEmpty(n))==23 && map.Attributes.Names[145]=="Paris" && map.Attributes.Names[179]=="" &&
-            map.Attributes.Types[145]=="capital", "updated Paris is the only Paris label and keeps its capital attribute");
-        check(map.Attributes.Edges.Count(e=>e.River)==55 && MapDecoration.RiverSegments(map.Geometry,map.Attributes).Length>0,
-            "production map inherits 55 river contacts with drawable contour segments");
+        check(scene.areaCount == 1195 && map.Links.EdgeCount == 3445, "current conquest11 imports 1195 regions and 3445 authored links");
+        check(map.Attributes.Names.Count(n=>!string.IsNullOrEmpty(n))==34 &&
+            map.Attributes.Names.Count(n=>n=="Paris")==1 && map.Attributes.Names[843]=="Paris" &&
+            map.Attributes.Types[843]=="capital", "detailed Normandy names and the unique Paris capital are preserved");
+        check(map.Attributes.Edges.Count(e=>e.River)==143 && MapDecoration.RiverSegments(map.Geometry,map.Attributes).Length>0,
+            "detailed Normandy river contacts have drawable contour segments");
+        using(var names=MapFontAtlas.Build(map.Attributes.Names.Select((name,id)=>(name,map.Attributes.NameItalic[id])))){
+            check(Enumerable.Range(0,scene.areaCount).Where(id=>map.Attributes.Names[id].Length>0).All(id=>{
+                var ink=MapFontAtlas.Measure(names.Glyphs,map.Attributes.Names[id],map.Attributes.NameItalic[id]);
+                var region=map.Geometry.Regions[id];var baseline=map.Presentation.Regions[id].Label;
+                float size=MapLabelLayout.FitScale(region,baseline,map.Presentation.Spans[id],ink);
+                return size>0&&MapLabelLayout.Fits(region,baseline,ink,size);
+            }),"all 34 detailed Normandy labels keep two thirds of their ink boxes in their regions without moving their baselines");
+        }
         check(map.Document.RegionPresentation!=null && map.Presentation.Regions.All(p=>p.Flag==p.Building) &&
             map.Presentation.Regions.Count(p=>p.Army!=p.Flag)>300,
             "exported flag feet align with construction icons while city attributes and troops retain separate anchors");
@@ -36,12 +45,12 @@ internal static class MapLinksSelfTest
             "new map anchors remain pickable after geometry update");
         int target = map.Links.Neighbors[0][0];
         scene.areaSelected = scene.GetArea(0);
-        check(map.AreaOverlays(scene, false, null).Where(o => o.AfterFill).Select(o => o.AreaId)
-            .Order().SequenceEqual(map.Links.Neighbors[0]), "selection shows exactly its authored neighbors with a separate subtle overlay");
+        check(scene.AdjacentLinkSegments(false).Select(e=>e.AreaId).Order().SequenceEqual(map.Links.Neighbors[0])&&
+            !map.AreaOverlays(scene,false,null).Any(o=>o.AfterFill),"selection draws authored neighbor links without tinting adjacent polygons");
         check(!scene.ShouldHighlightAdjacentArea(0, false) && map.AreaOverlays(scene, true, null).Count == 0,
-            "neighbor wash excludes selection and skip mode");
+            "neighbor links exclude selection and skip mode");
         scene.fightFlashAreaId[0] = target;
-        check(!scene.ShouldHighlightAdjacentArea(target, false), "combat flashes take priority over neighbor wash");
+        check(!scene.ShouldHighlightAdjacentArea(target, false), "combat flashes take priority over neighbor links");
         scene.fightFlashAreaId[0] = -1;
         string mask = Path.Combine(root, "links-switches.bin");
         void Mask(bool enabled) {
@@ -50,12 +59,12 @@ internal static class MapLinksSelfTest
             writer.Close(); scene.LoadAreaEnable(mask, true);
         }
         Mask(false);
-        check(!scene.ShouldHighlightAdjacentArea(target, false), "neighbor wash respects disabled region switches");
+        check(!scene.ShouldHighlightAdjacentArea(target, false), "neighbor links respect disabled region switches");
         check(scene.GetNumAdjacentAreas(target) == 0 && !scene.CheckAdjacent(0, target) && scene.IsAdjoin(0, target),
             "disabled regions filter runtime links without losing authored topology");
         Mask(true);
         scene.areaSelected = null;
-        check(map.AreaOverlays(scene, false, null).Count == 0, "clearing selection removes every neighbor overlay");
+        check(map.AreaOverlays(scene, false, null).Count == 0&&!scene.AdjacentLinkSegments(false).Any(), "clearing selection removes every neighbor line");
         check(scene.CheckAdjacent(0, target), "reenabling switches restores links");
         scene.DelAdjoin(0, target);
         check(!scene.IsAdjoin(0, target) && !scene.CheckAdjacent(target, 0), "link deletion updates both directions");
@@ -85,7 +94,7 @@ internal static class MapLinksSelfTest
             "independent links retain more than sixteen neighbors");
         scene.Release();
         scene.Init(null,1,MAP_RENDER_MODE.LAYERED,Path.Combine(root,"unlinked.xml"),false);
-        check(scene.areaCount==344&&scene.DocumentMap.Links==null&&scene.DocumentMap.Attributes.Names.All(string.IsNullOrEmpty),
+        check(scene.areaCount==1195&&scene.DocumentMap.Links==null&&scene.DocumentMap.Attributes.Names.All(string.IsNullOrEmpty),
             "JSON map wrappers remain loadable without optional attribute tables");
         scene.Release();
         var legacy = new CScene { areaCount = 2, adjoin = new int[34] };

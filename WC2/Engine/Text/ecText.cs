@@ -129,6 +129,21 @@ public class ecText
         return totalHeight + lineHeight;
     }
 
+    /// <summary>Visible glyph rectangles relative to the pen, including bearings and line advances.</summary>
+    public GUIRect GetInkBounds()
+    {
+        float x=0,y=0,left=float.PositiveInfinity,top=left,right=float.NegativeInfinity,bottom=right;
+        foreach(var glyph in textWithFont) {
+            if(glyph == null)continue;
+            if(glyph.image == null){x=0;y+=(font?.fontHeight??0)+fontSize[1];continue;}
+            var r=glyph.image.textureRect;
+            left=Math.Min(left,x-r.refx);top=Math.Min(top,y-r.refy);
+            right=Math.Max(right,x-r.refx+r.w);bottom=Math.Max(bottom,y-r.refy+r.h);
+            x+=glyph.w+fontSize[0];
+        }
+        return float.IsFinite(left)?new GUIRect(left,top,right-left,bottom-top):new GUIRect();
+    }
+
     public int GetNumLines()
     {
         int lines = 1;
@@ -156,13 +171,15 @@ public class ecText
                 char c = paragraph[i];
                 var glyph = font.GetCharImage(c);
                 float w = glyph?.w ?? 0f;
-                if (c == ' ' || c > 0x2E80) { lastBreak = sb.Length; widthAtBreak = lineWidth; }
+                if (c == ' ' || c > 0x2E80) { lastBreak = sb.Length; widthAtBreak = lineWidth + (c == ' ' ? w : 0); }
                 if (lineWidth + w > maxWidth && sb.Length > lineStart)
                 {
                     if (lastBreak > lineStart && c != ' ')
                     {
                         // break at the last opportunity
-                        sb.Insert(lastBreak + (sb[lastBreak] == ' ' ? 1 : 1), '\n');
+                        // A CJK break can point just past the current buffer:
+                        // its next glyph has not been appended yet.
+                        sb.Insert(lastBreak == sb.Length ? lastBreak : lastBreak + 1, '\n');
                         lineWidth -= widthAtBreak;
                     }
                     else

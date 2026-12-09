@@ -1,0 +1,14 @@
+<?xml version='1.0' encoding='utf-8'?>
+<board-package id="d-day-detailed" name="d-day-detailed" version="2" scene-scale="8" revision="512d7468346923431279cfc9dfac0fda1443916c7feaabe74de40191a4f20931" topology-id="4c6f19af17b097d65ae1053ca25f93591b37bb0f84e6bcf14f9884a2ce8f7613">
+  <scene width="154.35073495686447" height="74.32143014372991" wrap-x="false" />
+  <source image="bases/world-neutral.svg" appearance="geography-neutral" width="9843" height="5034" repeat-x="true" crop-x="4737.672495045637" crop-y="1428.6620873618474" crop-width="154.35073495686447" crop-height="74.32143014372991" />
+  <areas count="1195" geometry="d-day-detailed.board.geojson" mesh="d-day-detailed.board.mesh.bin" />
+  <links file="d-day-detailed.links.json" topology-id="4c6f19af17b097d65ae1053ca25f93591b37bb0f84e6bcf14f9884a2ce8f7613" />
+  <regionTypes file="d-day-detailed.regionTypes.json" />
+  <regionEconomy file="d-day-detailed.regionEconomy.json" />
+  <linkAttributes file="d-day-detailed.linkAttributes.json" />
+  <regionGeography file="d-day-detailed.regionGeography.json" />
+  <linkGeography file="d-day-detailed.linkGeography.json" />
+  <regionPresentation file="d-day-detailed.regionPresentation.json" />
+  <background generated="runtime-tiles" />
+</board-package>

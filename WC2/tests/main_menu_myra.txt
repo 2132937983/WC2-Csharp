@@ -4,53 +4,53 @@ mark
 main-menu-check
 expectlog PASS native main menu:
 shot M1_main
-press 510 262
+press 510 225
 wait 0.3
 shot M2_pressed
-move 400 262
-move 510 262
-release 510 262
+move 400 225
+move 510 225
+release 510 225
 wait 0.4
 expectnolog Native main menu click:
-touch down 8 1020 524
+touch down 8 1020 450
 wait 0.1
-touch cancel 8 1020 524
+touch cancel 8 1020 450
 wait 0.3
 expectnolog Native main menu click:
-click 510 262
+menu-panel-click main options
 wait 2
 expectlog Native main menu click: options
 shot M3_options
 back
 wait 1.2
 mark
-click 510 227
+menu-panel-click main commander
 wait 2
 expectlog Native main menu click: commander
 shot M4_commander
 back
 wait 1.5
 mark
-click 510 113
+menu-panel-click main campaign
 wait 1.5
 expectlog Native main menu click: campaign
 shot M5_campaign
 back
 wait 1.5
 mark
-click 510 150
+menu-panel-click main conquest
 wait 1.5
 expectlog Native main menu click: conquest
 shot M6_conquest
 back
 wait 1.5
 mark
-click 510 299
+menu-panel-click main quit
 wait 0.5
 expectlog Native main menu click: quit
 shot M7_quit
 mark
-click 510 262
+click 510 225
 wait 0.5
 expectnolog Native main menu click:
 back

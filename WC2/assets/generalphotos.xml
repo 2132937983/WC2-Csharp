@@ -15,4 +15,9 @@
 	<general name="Peng" filename="general_peng.webp" w="228" h="250" refx="114"/>
 	<general name="Player" filename="general_player.webp" w="267" h="252" refx="133"/>
 	<general name="Guider" filename="guider.webp" w="210" h="246" refx="105"/>
+	<general name="Bradley" filename="general_bradley.webp" w="260" h="260" refx="130" />
+	<general name="Eisenhower" filename="general_eisenhower.webp" w="248" h="260" refx="124" />
+	<general name="Kluge" filename="general_kluge.webp" w="208" h="260" refx="104" />
+	<general name="Rundstedt" filename="general_rundstedt.webp" w="211" h="260" refx="105" />
+	<general name="Simonds" filename="general_simonds.webp" w="210" h="260" refx="105" />
 </generals>

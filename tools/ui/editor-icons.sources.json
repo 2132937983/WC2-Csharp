@@ -1,0 +1,11 @@
+{
+  "style": "original-wc2-cloth-and-ivory-glyphs",
+  "ribbons": {"source": "cardtex_hd.webp", "map": "label_development.png", "country": "label_strategy.png", "unit": "label_groundforces.png"},
+  "glyphs": {
+    "menu-editor@2x.png": {"font": "Microsoft YaHei Bold (raster glyphs only)", "reference": "m_buttontext_commander.png", "size": "162x41", "glyphCenters": [20,81.5,143], "script": "tools/ui/build-editor-caption-and-frame.py"},
+    "editor-toggle.png": {"process": "notebook and pencil, original ivory glyph palette; pressed variant shrinks around its center", "script": "tools/ui/build-editor-toggle-icon.py"},
+    "map-icon.png": {"process": "locally rasterized folded-map pictogram in the original ivory/brown palette", "script": "tools/ui/build-editor-map-icon.py"},
+    "country-icon.png": {"source": "cardtex_hd.webp", "sprite": "label_strategy.png", "process": "ivory-flag extraction; tinted circular base removed", "script": "tools/ui/build-editor-country-icon.py"},
+    "unit-icon.png": {"source": "army_hd.webp", "sprite": "mark_carriers_soldier.png", "status": "original-infantry-transport-indicator"}
+  }
+}

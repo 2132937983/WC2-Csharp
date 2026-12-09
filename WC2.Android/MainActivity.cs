@@ -35,7 +35,7 @@ namespace WC2;
     LaunchMode = LaunchMode.SingleInstance,
     ScreenOrientation = ScreenOrientation.SensorLandscape,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode)]
-public class MainActivity : AndroidGameActivity
+public partial class MainActivity : AndroidGameActivity
 {
     private WC2Game game;
     private View view;
@@ -75,6 +75,8 @@ public class MainActivity : AndroidGameActivity
 
         ecGame.ConfigurePaths(assetsDir, null);
         Globals.SetDocumentPath(docsDir);
+        ScenarioEditor.ScenarioExport.PickDestination=PickScenarioExport;
+        ConfigureScenarioStorage();
         ecGame.HostHandlesLifecycle = true; // OnPause/OnResume below replace the window-focus polling
         Globals.Log($"Android screen {w}x{h}, density {density:0.###}, cutout {cutout[0]},{cutout[1]},{cutout[2]},{cutout[3]}, layout {logicalW}x{logicalH}");
 

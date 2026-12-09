@@ -29,21 +29,33 @@ public sealed class MapDecoration : IDisposable
             }
         return result.ToArray();
     }
-    private readonly List<(int Id, Vector2 Marker, Vector2 Label, float Span, string Name, string Type, bool Italic)> labels = new();
+    private sealed record Annotation(int Id, Vector2 Marker, Vector2 Label, float Span, string Name, string Type,
+        bool Italic, MapBounds Ink = default, float WorldScale = 0);
+    private readonly List<Annotation> labels = new();
     private readonly MapFontAtlas atlas;
     private readonly Texture2D markers;
-    private readonly Texture2D pixel;
+    private readonly MapRiverStroke riverStroke;
+    private readonly DynamicVertexBuffer riverVertices;
+    private Matrix riverTransform;
+    private float riverPixels = -1;
     private readonly RiverSegment[] rivers;
     public MapDecoration(GraphicsDevice device, MapGeometry geometry, MapMesh mesh, MapAttributes attributes, MapPresentation presentation)
     {
-        pixel=new(device,1,1);pixel.SetData(new[]{Color.White});
         rivers=RiverSegments(geometry,attributes);
+        riverStroke = new(rivers);
+        if (riverStroke.Vertices.Length > 0)
+            riverVertices = new(device, typeof(VertexPositionColor), riverStroke.Vertices.Length, BufferUsage.WriteOnly);
         foreach (var region in geometry.Regions) {
             string name=attributes.Names[region.Index],type=attributes.Types[region.Index]; if(string.IsNullOrEmpty(name)&&type=="normal")continue;
             var points=presentation.Regions[region.Index];
-            labels.Add((region.Index,points.Marker,points.Label,presentation.Spans[region.Index],name,type,attributes.NameItalic[region.Index]));
+            labels.Add(new(region.Index,points.Marker,points.Label,presentation.Spans[region.Index],name,type,attributes.NameItalic[region.Index]));
         }
         atlas = new(device,labels.Select(l=>(l.Name,l.Italic)));
+        for (int i = 0; i < labels.Count; i++) {
+            var label = labels[i]; var ink = atlas.Bounds(label.Name, label.Italic);
+            labels[i] = label with { Ink = ink,
+                WorldScale = MapLabelLayout.FitScale(geometry.Regions[label.Id], label.Label, label.Span, ink) };
+        }
         if(labels.Any(l=>l.Type is "large city" or "normal city" or "capital"))markers=CreateMarkers(device);
         Log($"Map decoration: {labels.Count(l=>l.Name.Length>0)} names, {atlas.GlyphCount} shared glyphs / {atlas.PageCount} atlas pages, {labels.Count(l=>l.Type is "large city" or "normal city" or "capital")} city markers, {rivers.Length} river contour segments");
     }
@@ -63,15 +75,19 @@ public sealed class MapDecoration : IDisposable
         }
         return bitmap;
     }
-    public void DrawRivers(SpriteBatch sprites,Matrix transform,float pixelsPerUnit,Rectangle clip)
+    public void DrawRivers(GraphicsDevice device, BasicEffect effect, Matrix transform, float pixelsPerUnit)
     {
-        // World-space river width scales with the map, with a small legibility
-        // floor. No coastline width override is introduced.
-        foreach(var segment in rivers){
-            var a=Vector2.Transform(segment.First,transform);var b=Vector2.Transform(segment.Second,transform);var delta=b-a;
-            if(Math.Max(a.X,b.X)<clip.Left||Math.Min(a.X,b.X)>clip.Right||Math.Max(a.Y,b.Y)<clip.Top||Math.Min(a.Y,b.Y)>clip.Bottom)continue;
-            float width=Math.Max(.7f,.16f*pixelsPerUnit)*segment.WidthScale;
-            sprites.Draw(pixel,a,null,new Color(95,151,177),MathF.Atan2(delta.Y,delta.X),new Vector2(0,.5f),new Vector2(delta.Length(),width),SpriteEffects.None,0);
+        if (riverVertices == null) return;
+        if (transform != riverTransform || pixelsPerUnit != riverPixels) {
+            riverStroke.Update(transform, pixelsPerUnit); riverTransform = transform; riverPixels = pixelsPerUnit;
+            if (riverStroke.VertexCount > 0) riverVertices.SetData(riverStroke.Vertices, 0, riverStroke.VertexCount, SetDataOptions.Discard);
+        }
+        if (riverStroke.VertexCount == 0) return;
+        device.SetVertexBuffer(riverVertices);
+        effect.World = Matrix.Identity; effect.View = Matrix.Identity;
+        effect.VertexColorEnabled = true; effect.DiffuseColor = Vector3.One; effect.Alpha = 1;
+        foreach (var pass in effect.CurrentTechnique.Passes) {
+            pass.Apply(); device.DrawPrimitives(PrimitiveType.TriangleList, 0, riverStroke.VertexCount / 3);
         }
     }
     public void DrawAnnotations(SpriteBatch sprites,Matrix transform,float pixelsPerUnit,Rectangle clip,MapGeometry geometry,MapBounds view,Func<int,bool> enabled,bool drawMarkers=true,bool drawNames=true)
@@ -84,13 +100,17 @@ public sealed class MapDecoration : IDisposable
             int icon=label.Type switch{"large city"=>0,"normal city"=>1,"capital"=>2,_=>-1};
             if(drawMarkers&&icon>=0&&markers!=null)sprites.Draw(markers,point,new Rectangle(icon*48,0,48,48),Color.White,0,new Vector2(24,24),markerSize/48,SpriteEffects.None,0);
             if(!drawNames||label.Name.Length==0)continue;
-            float size=Math.Clamp(label.Span*pixelsPerUnit*.32f,14,128)*.765f,scale=size/MapFontAtlas.FontPixels;
+            float scale = Math.Min(label.WorldScale * pixelsPerUnit, 128 * .765f / MapFontAtlas.FontPixels);
+            // Never inflate labels to a pixel-size floor on a detailed map.
+            // Tiny text returns naturally when the map is zoomed in.
+            if (scale * MapFontAtlas.FontPixels < 4) continue;
             var baseline=Vector2.Transform(label.Label,transform);
-            float width=atlas.Width(label.Name,label.Italic)*scale;
-            var box=new Rectangle((int)baseline.X-2,(int)(baseline.Y-size)-2,(int)MathF.Ceiling(width)+4,(int)MathF.Ceiling(size*1.3f)+4);
+            var box = new Rectangle((int)MathF.Floor(baseline.X + label.Ink.X * scale) - 1,
+                (int)MathF.Floor(baseline.Y + label.Ink.Y * scale) - 1,
+                (int)MathF.Ceiling(label.Ink.Width * scale) + 2, (int)MathF.Ceiling(label.Ink.Height * scale) + 2);
             if(!clip.Intersects(box)||occupied.Any(r=>r.Intersects(box)))continue;
             occupied.Add(box);atlas.Draw(sprites,label.Name,baseline,scale,label.Italic);
         }
     }
-    public void Dispose(){atlas.Dispose();markers?.Dispose();pixel.Dispose();}
+    public void Dispose(){atlas.Dispose();markers?.Dispose();riverVertices?.Dispose();}
 }

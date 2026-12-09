@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <LegacyOrderPanel>
+    <RoutedLegacyButton Id="back" Left="0" Top="0" Width="40" Height="38" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="buyMedals" Left="197" Top="714" Width="64" Height="54" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="ok" Left="0" Top="0" Width="40" Height="38" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="intro" Left="10" Top="0" Width="62" Height="52" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="countryIntro" Left="76" Top="0" Width="62" Height="52" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Panel>
+      <Panel Id="listBounds" Left="892" Top="20" Width="142" Height="728" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </Panel>
+  </LegacyOrderPanel>
+</Project>

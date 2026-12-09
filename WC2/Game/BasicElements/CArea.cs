@@ -123,29 +123,23 @@ public sealed partial class CArea
     /// <summary>Whether this area is encircled.</summary>
     public bool CheckEncirclement()
     {
-        if (country == null) return false;
         int adjacentNum = g_Scene.GetNumAdjacentAreas(id);
-        for (int i = 0; i < adjacentNum; ++i)
+        return IsEncircled(country,Enumerable.Range(0,adjacentNum).Select(i=>g_Scene.GetAdjacentArea(id,i)));
+    }
+    internal static bool IsEncircled(CCountry owner,IEnumerable<CArea> adjacent)
+    {
+        if(owner==null)return false;
+        bool any=false;
+        foreach(var area in adjacent)
         {
-            CArea area = g_Scene.GetAdjacentArea(id, i);
-            // an adjacent area without owner breaks the encirclement
-            if (area.country == null) return false;
-            // a capital / large city only counts when it has units
-            if (area.info.areaType == CAPITAL || area.info.areaType == LARGE_CITY)
-            {
-                if (area.country.alliance == country.alliance ||
-                    area.country.alliance == (int)NEUTRAL || area.armyCount == 0)
-                    return false;
-            }
-            else if (area.country.alliance == country.alliance ||
-                     area.country.alliance == (int)NEUTRAL)
-            {
-                // otherwise the area only needs to be occupied
-                // (the original behaviour would add "|| area->ArmyCount == 0" here)
+            any=true;
+            // Every linked neighbour must actually contain hostile troops.
+            // Ownership alone, including ordinary land, never closes the ring.
+            if (area?.country == null || area.armyCount == 0 ||
+                area.country.alliance == owner.alliance || area.country.alliance == (int)NEUTRAL)
                 return false;
-            }
         }
-        return true;
+        return any;
     }
 
     /// <summary>Applies (or lifts) the encirclement effect on the units of this area.</summary>

@@ -1,5 +1,5 @@
 "use strict";
-importScripts('board-presentation.js?v=6');
+importScripts('board-presentation.js?v=7');
 self.onmessage=event=>{
   try{const {areas,topologyId,triangulation,action,geometryRevision,resource}=event.data;
     const result=action==='import'?boardPresentation.importTable(areas,topologyId,geometryRevision,resource):boardPresentation.create(areas,topologyId,triangulation);

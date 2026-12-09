@@ -3,7 +3,7 @@ wait 4.5
 mark
 main-menu-check
 expectlog PASS native main menu:
-click 910 396
+menu-panel-click main conquest
 wait 1.5
 conquest-list-check
 expectlog PASS native conquest list:

@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Country description board of the conquest selection (gui/menus/conquests/GUIConquestCountryIntro.cpp).</summary>
 public sealed class GUIConquestCountryIntro : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     public GUIButtonEx buttonOk;
     public ecTexture textureBoard;
     public ecImage imageBoard;
@@ -47,6 +50,11 @@ public sealed class GUIConquestCountryIntro : GUIElement
         textConquestCountryName.SetColor(0xFF33313E);
         textVictory.SetColor(0xFF33313E);
         SetCountry(countryName, id, conquestId);
+            NativeView = new NativeBoundView(this, "selection-intro");
+        NativeView.Bind("ok", buttonOk);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native selection-intro XML loaded");
     }
 
     /// <summary>
@@ -79,6 +87,7 @@ public sealed class GUIConquestCountryIntro : GUIElement
 
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         GetAbsRect(out GUIRect absoluteRect);
         bool wide = ecGraphics.Instance().widthMode == 3;
         ecGraphics.Instance().Fade(0.5f);

@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Campaign battle intro panel shown after entering a level (GUIBattleIntro.cpp).</summary>
 public sealed class GUIBattleIntro : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     // Size of the intro condition texts; 1.0f is the original size.
     private const float kBattleIntroConditionTextScale = 0.7f;
 
@@ -119,11 +122,17 @@ public sealed class GUIBattleIntro : GUIElement
 
         SetBattle(seriesIn, levelIn);
         x15C = false;
+            NativeView = new NativeBoundView(this, "selection-intro");
+        NativeView.Bind("ok", buttonOk);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native selection-intro XML loaded");
     }
 
     /// <summary>Draws the dim, the board and the battle objective texts.</summary>
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         GetAbsRect(out var absRect);
 
         ecGraphics.Instance().Fade(0.5f);

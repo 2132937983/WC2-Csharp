@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Battle selection screen of a campaign chapter (gui/menus/battles/GUISelBattle.cpp).</summary>
 public sealed class GUISelBattle : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     /// <summary>Flag / arrow picture placed on the minimap (GUISelBattle::ImageInfo of the original).</summary>
     public sealed class ImageInfo
     {
@@ -88,6 +91,7 @@ public sealed class GUISelBattle : GUIElement
     /// <summary>Draws the minimap, the flags/arrows of the selected battle, the year and the faction logo.</summary>
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         ecGraphics.Instance().SetViewPoint(xMinimap, yMinimap, 1f);
 
         // the minimap on the left
@@ -534,6 +538,17 @@ public sealed class GUISelBattle : GUIElement
         {
             guiBattleList.SetSelect(0);
         }
+            NativeView = new NativeBoundView(this, "battle-selection", () => guiBattleIntro == null || !guiBattleIntro.IsShown);
+        NativeView.Bind("back", buttonBack);
+        NativeView.Bind("buyMedals", guiMedal.buttonAdd, guiMedal);
+        NativeView.Bind("ok", buttonOk);
+        if (buttonIntro != null) NativeView.Bind("intro", buttonIntro);
+        else NativeView.Control("intro").Visible = false;
+        NativeView.Layout("listBounds", guiBattleList);
+        guiBattleList.NativeSurface.InputAllowed = () => guiBattleIntro == null || !guiBattleIntro.IsShown;
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native battle-selection XML loaded");
     }
 
 

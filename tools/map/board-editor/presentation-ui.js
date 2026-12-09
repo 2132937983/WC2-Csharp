@@ -1,6 +1,10 @@
 "use strict";
 (() => {
   const el=id=>document.getElementById(id);
+  const pointRoles=['army','marker','flag','installation'];
+  const pointNames={army:'兵模点',marker:'城市属性点',flag:'旗帜点',installation:'工事点'};
+  const pointColors={army:'#75d5ff',marker:'#f4c85b',flag:'#f47e91',installation:'#78db9b'};
+  const pointOf=(entry,role)=>role==='installation'?(entry.installation??entry.building):entry[role];
   let selected=null,drag=null,preview=null,previewId,previewRoot,geometryCache=null,markerImages;
   const status=text=>{el('presentationStatus').textContent=text;};
   async function context(){
@@ -11,7 +15,7 @@
     return geometryCache={cells:p.cells,regions:p.regions,area,areas,basis,revision};
   }
   async function perform(request){
-    const worker=new Worker('presentation-worker.js?v=5');
+    const worker=new Worker('presentation-worker.js?v=6');
     try{return await new Promise((resolve,reject)=>{
       worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data.result);
       worker.onerror=()=>reject(Error('点位生成 Worker 失败'));
@@ -39,7 +43,7 @@
       }else{
         snapshot();state.project.regionPresentation=resource;selected=null;
         const doc=captureWorkspaceDocument('presentation');doc.presentationData=resource;
-        setMode('placement');status(`已${action==='create'?'生成':'导入'} ${resource.entries.length} 个地块的点位。蓝色为兵模点，金色为城市属性点；地名随属性点放在右上方。`);
+        setMode('placement');status(`已${action==='create'?'生成':'导入'} ${resource.entries.length} 个地块的点位。兵模、城市属性、旗帜、工事可独立拖动；地名随属性点移动。`);
       }
     }catch(error){status(`点位处理失败：${error.message}`);}
     finally{state.generating=false;ui.generationProgress.hidden=true;refreshAll();}
@@ -89,9 +93,9 @@
     }
     const current=w.documents.find(d=>d.id===w.currentDocumentId);
     if(allowed&&current&&resource&&!current.presentationData)current.presentationData=resource;
-    el('presentationCount').textContent=resource?`${resource.entries.length} 个地块 · 两类可编辑点位`:'尚未生成点位';
+    el('presentationCount').textContent=resource?`${resource.entries.length} 个地块 · 四类可编辑点位`:'尚未生成点位';
     const entry=resource?.entries.find(e=>e.areaId===selected?.id);
-    el('presentationSelection').textContent=entry?`地块 #${entry.areaId} · ${selected.role==='army'?'兵模点':'城市属性点'}`:'点击或拖动地图上的点；支持撤销。';
+    el('presentationSelection').textContent=entry?`地块 #${entry.areaId} · ${pointNames[selected.role]}`:'点击或拖动地图上的点；重叠时可先筛选点位类型。支持撤销。';
   }
   function offset(point){
     const width=state.project.source.width||0;
@@ -107,15 +111,17 @@
     ctx.save();ctx.lineWidth=1.5/scale;ctx.font=`${12/scale}px "Times New Roman", serif`;
     for(const e of entries){
       const wrap=offset(e.army),baseX=area.x+wrap,baseY=area.y;
-      const roles=roleFilter==='all'?['army','marker']:[roleFilter];
+      const roles=roleFilter==='all'?pointRoles:[roleFilter];
       for(const role of roles){
-        const p=e[role],x=p[0]+baseX,y=p[1]+baseY;
+        const p=pointOf(e,role),x=p[0]+baseX,y=p[1]+baseY;
         const sx=x*scale+state.transform.x,sy=y*scale+state.transform.y;if(sx< -20||sy< -30||sx>canvas.clientWidth+20||sy>canvas.clientHeight+20)continue;
         const active=selected?.id===e.areaId&&selected.role===role,r=(active?7:5)/scale;
         const bucket=`${role}:${Math.floor(sx/14)}:${Math.floor(sy/14)}`;if(!active&&occupied.has(bucket))continue;occupied.add(bucket);
         ctx.beginPath();if(role==='army'){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y+r);ctx.lineTo(x-r,y+r);ctx.closePath();}
+        else if(role==='flag'){ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();}
+        else if(role==='installation')ctx.rect(x-r,y-r,r*2,r*2);
         else ctx.arc(x,y,r,0,Math.PI*2);
-        ctx.fillStyle=role==='army'?'#75d5ff':'#f4c85b';ctx.strokeStyle=active?'#fff':'#18252d';ctx.fill();ctx.stroke();
+        ctx.fillStyle=pointColors[role];ctx.strokeStyle=active?'#fff':'#18252d';ctx.fill();ctx.stroke();
       }
       const type=typeMap.get(e.areaId),image=markerImages?.[type?.type];
       if(image?.complete&&image.naturalWidth)ctx.drawImage(image,baseX+e.marker[0]-8/scale,baseY+e.marker[1]-8/scale,16/scale,16/scale);
@@ -140,7 +146,7 @@
     const kind=el('presentationPointKind').value,radius=12/state.transform.scale,area=state.project.workArea;
     let best;
     for(const entry of state.project.regionPresentation.entries){const wrap=offset(entry.army);
-      for(const role of kind==='all'?['army','marker']:[kind]){const p=entry[role],distance=Math.hypot(point.x-area.x-wrap-p[0],point.y-area.y-p[1]);
+      for(const role of kind==='all'?pointRoles:[kind]){const p=pointOf(entry,role),distance=Math.hypot(point.x-area.x-wrap-p[0],point.y-area.y-p[1]);
         if(distance<=radius&&(!best||distance<best.distance))best={entry,role,wrap,distance};}}
     if(!best)return;
     selected={id:best.entry.areaId,role:best.role};drag={...best,original:state.project.regionPresentation,snapshotted:false};
@@ -153,7 +159,7 @@
     const p=[point.x-state.project.workArea.x-drag.wrap,point.y-state.project.workArea.y],area=sourceArea(drag.entry);
     try{const next=boardPresentation.move(drag.original,area,drag.role,p);
       if(!drag.snapshotted){snapshot();drag.snapshotted=true;}state.project.regionPresentation=next;
-      status(drag.role==='marker'?'城市属性点与地名一起移动；建筑和旗帜点保持独立。':'已移动兵模点。');
+      status(drag.role==='marker'?'城市属性点与地名一起移动；旗帜、建筑和工事点保持独立。':`已移动${pointNames[drag.role]}，其他点位保持独立。`);
     }catch(error){status(error.message);}
   }
   function end(cancel=false){if(cancel&&drag?.snapshotted)state.project.regionPresentation=drag.original;drag=null;refresh();}

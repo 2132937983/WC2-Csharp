@@ -1,0 +1,165 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+shot ownership-flags
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depAbandon
+editor-target land
+editor-widget configurationToggle
+editor-widget depOwner
+editor-target
+editor-widget configurationToggle
+editor-widget depUnitsTab
+editor-widget depChooseUnit
+editor-input depSearch de-infantry
+editor-widget depRow0
+editor-target
+editor-widget configurationToggle
+editor-widget depChooseUnit
+editor-input depSearch de-tank
+editor-widget depRow0
+editor-target
+editor-expect armies 2
+editor-expect runtime-bound true
+editor-expect sidebar true
+editor-widget configurationToggle
+editor-widget countryTab
+editor-widget closeConfiguration
+editor-expect armies 2
+editor-expect runtime-bound true
+shot units-in-factions
+editor-widget configurationToggle
+editor-widget mapTab
+editor-widget closeConfiguration
+editor-expect armies 2
+shot units-in-map
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depUnitsTab
+editor-widget depPlaceUnit
+editor-widget sideUnit0
+editor-widget sideLevelUp
+editor-expect unit-level 1
+editor-input sideBuffSearch attack
+editor-expect sidebar-buff-options 1
+editor-widget sideBuff0
+editor-expect unit-buffs 1
+editor-input sideBuffSearch transport
+editor-expect sidebar-buff-options 1
+editor-widget sideBuff0
+editor-expect unit-buffs 5
+editor-input sideBuffSearch
+editor-expect sidebar-buff-options 4
+shot searchable-unit-buffs
+shot original-army-sidebar
+editor-widget sideUnit1
+editor-expect unit-name de-tank
+editor-expect slot 2
+editor-expect front-unit de-infantry
+editor-widget sideUp
+editor-expect slot 1
+editor-expect front-unit de-tank
+editor-widget sideDown
+editor-expect slot 2
+editor-expect front-unit de-infantry
+editor-sidebar-drag 1 0
+editor-expect unit-name de-tank
+editor-expect slot 1
+editor-expect front-unit de-tank
+shot selected-unit-dragged
+editor-widget depTrayUndo
+editor-expect front-unit de-infantry
+editor-widget depTrayRedo
+editor-expect front-unit de-tank
+editor-sidebar-drag 0 1
+editor-expect slot 2
+editor-expect front-unit de-infantry
+editor-widget sideUnit0
+editor-expect unit-name de-infantry
+editor-expect slot 1
+editor-expect runtime-bound true
+editor-widget sideHide
+editor-expect sidebar false
+editor-widget sideShow
+editor-expect sidebar true
+editor-widget depTrayFold
+editor-expect tray-folded true
+editor-expect tool Unit
+editor-tray-drag 20 -80
+shot folded-moved-tray
+editor-widget depTrayFold
+editor-expect tray-folded false
+editor-widget sideFreeMove
+editor-expect free-move true
+editor-widget sideUnit1
+editor-expect slot 2
+editor-expect front-unit de-infantry
+editor-expect move-pending true
+back
+editor-expect move-pending false
+editor-widget sideUnit0
+editor-expect move-pending true
+back
+editor-expect move-pending false
+editor-widget sideUnit0
+editor-expect move-pending true
+editor-mark-area source
+editor-target remote
+editor-expect move-pending false
+editor-expect armies 1
+editor-expect unit-name de-infantry
+editor-expect unit-level 1
+editor-expect unit-buffs 5
+editor-expect remembered-armies source 1
+editor-expect runtime-bound true
+shot moved-unit-and-link-lines
+editor-widget sideFreeMove
+editor-expect free-move false
+editor-widget sideFork
+editor-expect tool ForkGarrison
+editor-target remote
+editor-expect armies 1
+editor-expect unit-level 1
+editor-expect unit-buffs 5
+editor-expect runtime-bound true
+shot copied-garrison
+editor-widget saveScenario
+editor-expect saving true
+editor-input saveName ../invalid
+editor-widget saveApply
+editor-expect saving true
+editor-input saveName editor-garrison-test
+shot save-dialog
+editor-widget saveApply
+wait .2
+editor-expect saving false
+editor-expect dirty false
+editor-expect saved-roundtrip editor-garrison-test
+editor-widget saveScenario
+editor-widget saveApply
+editor-expect confirming true
+editor-widget confirmNo
+editor-expect saving true
+editor-widget saveCancel
+editor-expect saving false
+editor-widget loadScenario
+editor-expect library true
+editor-input loadSearch editor-garrison-test
+editor-expect library-count 1
+shot saved-scenario-library
+editor-widget loadRow0
+wait 4
+editor-expect library false
+editor-expect dirty false
+editor-expect countries 2
+editor-expect saved-roundtrip editor-garrison-test
+editor-widget loadScenario
+editor-widget loadAssets
+editor-input loadSearch conquest_11
+editor-expect library-count 1
+shot asset-scenario-library
+editor-widget loadRow0
+wait 4
+editor-expect countries 2
+editor-expect library false
+exit

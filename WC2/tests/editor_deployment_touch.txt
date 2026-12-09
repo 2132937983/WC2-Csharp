@@ -1,0 +1,22 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depInteraction
+editor-expect brush true
+editor-widget depDisable
+editor-document mark
+camera mark
+touch down 51 570 320
+touch down 52 670 320
+touch move 52 720 350
+touch up 52 720 350
+touch up 51 570 320
+editor-document same
+camera moved
+editor-document mark
+touch down 53 570 320
+touch cancel 53
+editor-document same
+shot brush-after-touch-cancel
+exit

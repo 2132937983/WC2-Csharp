@@ -1,0 +1,103 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget countryTab
+editor-expect faction-mode List
+editor-expect commander-portraits true
+shot factions-list
+editor-widget factionAdd
+editor-expect faction-field money 300
+editor-expect faction-field industry 100
+editor-widget factionId
+editor-type de1
+editor-key Enter
+editor-expect faction-field id de1
+shot faction-basic
+editor-widget factionName
+editor-input factionSearch de
+shot faction-flags
+editor-widget factionPickRow0
+editor-widget factionCommander
+editor-input factionSearch Guderian
+editor-expect faction-options 1
+shot faction-commanders
+editor-widget factionPickRow0
+editor-widget factionPlayer
+editor-widget defeatCore
+editor-widget factionEconomyTab
+editor-input factionMoney 3500
+editor-input factionIndustry 1600
+editor-input factionTax 1.25
+editor-input factionTech 4
+editor-widget techPlus
+editor-expect faction-field techlevel 5
+editor-input factionAlliance y
+editor-widget alliancePlus
+editor-expect faction-field alliance z
+shot faction-economy
+editor-widget factionColorTab
+editor-widget factionColorPicker
+editor-expect faction-field r 45
+shot faction-palette-click
+editor-input factionHex 4757635A
+editor-expect faction-field a 90
+shot faction-color
+editor-widget factionApply
+editor-expect countries 3
+editor-expect faction-order de,de1,am
+editor-expect selected-faction de1
+editor-expect faction-value commander Guderian
+editor-expect faction-value money 3500
+editor-expect faction-value industry 1600
+editor-expect faction-value ai 0
+editor-expect faction-value defeated core
+editor-expect faction-value alliance z
+editor-expect faction-value r 71
+editor-expect faction-value a 90
+editor-widget factionEdit
+editor-input factionId de2
+editor-widget factionApply
+editor-expect selected-faction de2
+editor-expect countries 3
+editor-widget factionUp
+editor-expect selected-faction de2
+editor-expect faction-order de2,de,am
+shot factions-order
+editor-widget factionDown
+editor-expect faction-order de,de2,am
+editor-widget factionEdit
+editor-widget factionCommander
+editor-input factionSearch Bradley
+editor-expect faction-options 1
+shot commander-bradley-picker
+editor-widget factionPickRow0
+shot commander-bradley
+editor-widget factionCommander
+editor-input factionSearch Simonds
+editor-expect faction-options 1
+editor-widget factionPickRow0
+shot commander-simonds
+editor-widget factionApply
+editor-expect faction-value commander Simonds
+editor-widget factionAdd
+editor-input factionId de2
+editor-widget factionApply
+editor-expect faction-mode Form
+editor-expect countries 3
+shot faction-duplicate
+editor-widget factionCancel
+editor-widget factionRow0
+editor-widget factionFork
+editor-expect selected-faction de_1
+editor-expect faction-order de,de_1,de2,am
+editor-expect countries 4
+shot forked-faction
+editor-widget factionRow0
+editor-widget unitTab
+editor-expect workspace Units
+editor-expect selected-faction de
+shot faction-deployment
+editor-widget closeConfiguration
+editor-target
+editor-expect selected true
+exit

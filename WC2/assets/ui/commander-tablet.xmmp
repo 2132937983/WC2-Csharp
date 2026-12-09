@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <LegacyOrderPanel>
+    <RoutedLegacyButton Id="back" Left="0" Top="0" Width="40" Height="38" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="buyMedals" Left="197" Top="714" Width="64" Height="54" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="upgrade" Left="857" Top="212" Width="128" Height="64" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="rank" Left="504" Top="454" Width="100" Height="160" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal0" Left="648" Top="430" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal1" Left="752" Top="430" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal2" Left="856" Top="430" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal3" Left="700" Top="530" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal4" Left="804" Top="530" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="medal5" Left="908" Top="530" Width="62" Height="96" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </LegacyOrderPanel>
+</Project>

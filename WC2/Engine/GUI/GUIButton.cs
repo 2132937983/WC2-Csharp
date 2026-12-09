@@ -8,6 +8,10 @@ namespace WC2;
 /// </summary>
 public class GUIButton : GUIElement
 {
+    /// <summary>Opt-in stretching for reusable atlas fields and editor list rows.</summary>
+    public bool stretchImage;
+    public float TextSize { get; set; }
+    internal float TextRenderScale => TextSize>0&&text?.font?.fontHeight>0?TextSize/text.font.fontHeight:1;
     public ecUniFont textFont;
     public ecText text;
     public int textHeight;
@@ -123,12 +127,18 @@ public class GUIButton : GUIElement
                 picture.SetColor(Tint(iPressedDown == 1 && greyEnable ? greyPressed : grey), -1);
             else
                 picture.SetColor(Tint((int)(greyValue * 110f)), -1);
-            picture.Render(abs.x, abs.y);
+            if (stretchImage) picture.Render(abs.x, abs.y, abs.w, abs.h);
+            else picture.Render(abs.x, abs.y);
         }
 
         if (text != null)
         {
-            text.DrawText(abs.x + abs.w * 0.5f + textOffset[0],
+            if(TextSize>0) {
+                float scale=TextRenderScale;var ink=text.GetInkBounds();
+                float x=abs.x+(abs.w-ink.w*scale)*.5f-ink.x*scale+textOffset[0];
+                float y=abs.y+(abs.h-ink.h*scale)*.5f-ink.y*scale+textOffset[1];
+                ecTextDrawScaled(text,MathF.Round(x),MathF.Round(y),TextAlign.LEFT_ALIGNED,scale);
+            } else text.DrawText(abs.x + abs.w * 0.5f + textOffset[0],
                           abs.y + (abs.h - textHeight) * 0.5f + textOffset[1],
                           textAlign);
         }

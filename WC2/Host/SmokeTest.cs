@@ -57,6 +57,8 @@ public static class SmokeTest
     private static readonly List<string> s_marked = new();
     private static bool s_marking;
     private static float s_cameraX, s_cameraY, s_cameraScale;
+    private static string s_editorDocument;
+    private static readonly Dictionary<string,int> s_editorAreas=new();
 
     private static void OnLog(string line)
     {
@@ -126,6 +128,16 @@ public static class SmokeTest
     {
         switch (c.name)
         {
+            case "menu-panels-check":
+                MenuPanelsSelfTest.Run(c.args[0]); break;
+            case "menu-panel-click":
+            {
+                var point = MenuPanelsSelfTest.Center(c.args[0], c.args[1]);
+                ecGame.ecTouchBegin(point.X, point.Y, 1); ecGame.ecTouchEnd(point.X, point.Y, 1);
+                s_waitUntil = elapsed + .2; break;
+            }
+            case "save-ui-check":
+                SaveUiSelfTest.Run();break;
             case "options-ui-check":
                 OptionsUiSelfTest.Run();break;
             case "options-click":
@@ -162,16 +174,40 @@ public static class SmokeTest
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;
                 var p=editor.UI.ControlCenter(c.args[0]);
-                ecGame.ecTouchBegin(p.X,p.Y,1);ecGame.ecTouchEnd(p.X,p.Y,1);
-                Log("Smoke: editor widget "+c.args[0]);s_waitUntil=elapsed+.15;break;
+                string gesture=c.args.Length>1?c.args[1]:"click";
+                if(gesture!="up")ecGame.ecTouchBegin(p.X,p.Y,1);
+                if(gesture!="down")ecGame.ecTouchEnd(p.X,p.Y,1);
+                Log($"Smoke: editor widget {c.args[0]} at {p.X},{p.Y}");s_waitUntil=elapsed+.15;break;
             }
             case "editor-input":
                 ((CEditState)CStateManager.Instance().currentState).UI.InputText(c.args[0],string.Join(" ",c.args.Skip(1)));s_waitUntil=elapsed+.10;break;
+            case "editor-type":
+                foreach(char ch in string.Join(" ",c.args))((CEditState)CStateManager.Instance().currentState).UI.TextEntered(ch);
+                s_waitUntil=elapsed+.10;break;
+            case "editor-key":
+                ((CEditState)CStateManager.Instance().currentState).UI.KeyDown((int)Enum.Parse<Microsoft.Xna.Framework.Input.Keys>(c.args[0]));
+                s_waitUntil=elapsed+.10;break;
+            case "editor-status":
+                ((CEditState)CStateManager.Instance().currentState).UI.ShowStatus(string.Join(" ",c.args));s_waitUntil=elapsed+.10;break;
+            case "editor-document":
+            {
+                var doc=((CEditState)CStateManager.Instance().currentState).Document;
+                string snapshot=doc.Xml+"\n"+string.Join("",doc.Enabled.Select(v=>v?'1':'0'));
+                if(c.args[0]=="mark")s_editorDocument=snapshot;
+                else if(snapshot==s_editorDocument)Log("PASS editor document unchanged");
+                else {
+                    int difference=Enumerable.Range(0,Math.Min(snapshot.Length,s_editorDocument.Length)).FirstOrDefault(i=>snapshot[i]!=s_editorDocument[i]);
+                    Log($"editor document check failed: unexpected mutation at {difference}, lengths {s_editorDocument.Length}/{snapshot.Length}; before {s_editorDocument.Substring(difference,Math.Min(90,s_editorDocument.Length-difference)).Replace("\r","\\r").Replace("\n","\\n")}; after {snapshot.Substring(difference,Math.Min(90,snapshot.Length-difference)).Replace("\r","\\r").Replace("\n","\\n")}");
+                }
+                break;
+            }
             case "editor-target":
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;var graphics=ecGraphics.Instance();
-                int id=editor.SelectedAreaId;
-                if(id<0)id=g_Scene.areaList.Where(a=>a.armyCount==0).Select(a=>{
+                int sourceId=editor.SelectedAreaId;
+                int id=c.args.Contains("land")||c.args.Contains("remote")?-1:sourceId;
+                if(id<0)id=g_Scene.areaList.Where(a=>a.armyCount==0&&(!c.args.Contains("land")||!a.info.sea)&&
+                    (!c.args.Contains("remote")||a.id!=sourceId&&!g_Scene.CheckAdjacent(sourceId,a.id))).Select(a=>{
                     var world=g_Scene.DocumentMap?.Anchor(a.id)??new Microsoft.Xna.Framework.Vector2(a.info.armyPos[0],a.info.armyPos[1]);
                     float x=(world.X-g_Scene.camera.centerPos[0])*g_Scene.camera.scale+graphics.screenW/2;
                     float y=(world.Y-g_Scene.camera.centerPos[1])*g_Scene.camera.scale+graphics.screenH/2;
@@ -179,16 +215,86 @@ public static class SmokeTest
                 }).Where(p=>!editor.UI.IsOverUI(p.x,p.y)).MinBy(p=>p.d).id;
                 var target=g_Scene.DocumentMap?.Anchor(id)??new Microsoft.Xna.Framework.Vector2(g_Scene.GetArea(id).info.armyPos[0],g_Scene.GetArea(id).info.armyPos[1]);
                 float sx=(target.X-g_Scene.camera.centerPos[0])*g_Scene.camera.scale+graphics.screenW/2,sy=(target.Y-g_Scene.camera.centerPos[1])*g_Scene.camera.scale+graphics.screenH/2;
-                ecGame.ecTouchBegin(sx,sy,1);ecGame.ecTouchEnd(sx,sy,1);s_waitUntil=elapsed+.15;break;
+                if(c.args.Contains("move"))ecGame.ecTouchMove(sx,sy,1);
+                else {if(!c.args.Contains("up"))ecGame.ecTouchBegin(sx,sy,1);if(!c.args.Contains("down"))ecGame.ecTouchEnd(sx,sy,1);}
+                s_waitUntil=elapsed+.15;break;
+            }
+            case "editor-mark-area":
+                s_editorAreas[c.args[0]]=((CEditState)CStateManager.Instance().currentState).SelectedAreaId;break;
+            case "editor-tray-drag":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;var before=editor.UI.ControlCenter("depTrayDrag");
+                ecGame.ecTouchBegin(before.X,before.Y,1);ecGame.ecTouchMove(before.X+F(c.args[0]),before.Y+F(c.args[1]),1);ecGame.ecTouchEnd(before.X+F(c.args[0]),before.Y+F(c.args[1]),1);
+                var after=editor.UI.ControlCenter("depTrayDrag");Log(Microsoft.Xna.Framework.Vector2.Distance(before,after)>5?"PASS editor tray moved":"editor tray movement check failed");s_waitUntil=elapsed+.2;break;
+            }
+            case "editor-sidebar-drag":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;
+                var from=editor.UI.ControlCenter("sideUnit"+c.args[0]);var to=editor.UI.ControlCenter("sideUnit"+c.args[1]);
+                ecGame.ecTouchBegin(from.X,from.Y,1);ecGame.ecTouchMove(to.X,to.Y,1);ecGame.ecTouchEnd(to.X,to.Y,1);
+                s_waitUntil=elapsed+.2;break;
+            }
+            case "editor-map-switch-fixture":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;
+                var entry=new WC2.ScenarioEditor.EditorMapCatalog().Entries.Single(e=>e.Id=="d-day");
+                string mask=GetDocumentPath("map-default-test.bin");
+                var expected=Enumerable.Range(0,entry.Regions).Select(id=>id%13!=0).ToArray();AreaEnableFile.Write(mask,expected);
+                editor.OpenMap(entry with{Switches=mask});
+                Log(editor.Document.Enabled.SequenceEqual(expected)&&g_Scene.areaList.Select(a=>a.info.enable).SequenceEqual(expected)?"PASS map default switches inherited":"editor map switches failed");
+                editor.NewScenario();Log(editor.Document.Enabled.SequenceEqual(expected)?"PASS blank scenario retains switches":"editor blank scenario switches failed");
+                s_waitUntil=elapsed+.2;break;
             }
             case "editor-expect":
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;var doc=editor.Document;int id=editor.SelectedAreaId;
                 string actual=c.args[0] switch {
                     "owner"=>(string)doc.Area(id)?.Attribute("country"),"enabled"=>doc.Enabled[id].ToString().ToLowerInvariant(),
+                    "unowned"=>string.IsNullOrEmpty((string)doc.Area(id)?.Attribute("country")).ToString().ToLowerInvariant(),
                     "armies"=>(doc.Area(id)?.Elements("army").Count()??0).ToString(),"tool"=>editor.ActiveTool.ToString(),
-                    "countries"=>doc.Countries.Count().ToString(),_=>throw new InvalidOperationException("unknown editor expectation")};
-                Log(actual==c.args[1]?"PASS editor "+c.args[0]+"="+actual:"editor check failed: "+c.args[0]+" expected "+c.args[1]+" got "+actual);break;
+                    "countries"=>doc.Countries.Count().ToString(),"regions"=>doc.Enabled.Length.ToString(),
+                    "selected-faction"=>editor.SelectedCountry,
+                    "faction-order"=>string.Join(",",doc.Countries.Select(c=>(string)c.Attribute("id"))),
+                    "commander-portraits"=>new[]{"bradley","eisenhower","kluge","rundstedt","simonds"}
+                        .All(n=>GUIElement.s_TextureRes.HasImage("general_"+n+".png")&&GUIElement.s_TextureRes.HasImage("match_general_"+n+".png")).ToString().ToLowerInvariant(),
+                    "faction-mode"=>editor.UI.FactionMode,
+                    "faction-options"=>editor.UI.FactionOptions.ToString(),
+                    "deployment-mode"=>editor.UI.DeploymentMode,
+                    "deployment-options"=>editor.UI.DeploymentOptions.ToString(),
+                    "brush"=>editor.BrushEnabled.ToString().ToLowerInvariant(),
+                    "slot"=>(editor.TargetArmySlot+1).ToString(),
+                    "sidebar"=>editor.UI.ArmySidebarVisible.ToString().ToLowerInvariant(),
+                    "tray-folded"=>editor.UI.TrayFolded.ToString().ToLowerInvariant(),
+                    "free-move"=>editor.FreeMoveEnabled.ToString().ToLowerInvariant(),
+                    "move-pending"=>editor.UnitMovePending.ToString().ToLowerInvariant(),
+                    "runtime-bound"=>g_Scene.areaList.All(a=>a.country==doc.Runtime.Areas[a.id].Country&&Enumerable.Range(0,a.armyCount).All(i=>ReferenceEquals(a.army[i],doc.Runtime.Areas[a.id].Armies[i]))).ToString().ToLowerInvariant(),
+                    "unit-name"=>doc.Runtime.Area(id)?.Armies.ElementAtOrDefault(editor.TargetArmySlot)?.basicAbilities.name,
+                    "front-unit"=>doc.Runtime.Area(id)?.Armies.FirstOrDefault()?.basicAbilities.name,
+                    "remembered-armies"=>doc.Runtime.Areas[s_editorAreas[c.args[1]]].Armies.Count.ToString(),
+                    "unit-level"=>(string)doc.Area(id)?.Elements("army").ElementAtOrDefault(editor.TargetArmySlot)?.Attribute("level"),
+                    "unit-buffs"=>(string)doc.Area(id)?.Elements("army").ElementAtOrDefault(editor.TargetArmySlot)?.Attribute("cards"),
+                    "construction"=>(string)doc.Area(id)?.Attribute("construction"),
+                    "construction-level"=>(string)doc.Area(id)?.Attribute("level"),
+                    "installation"=>(string)doc.Area(id)?.Attribute("installation"),
+                    "faction-field"=>editor.UI.FactionField(c.args[1]),
+                    "faction-value"=>(string)doc.Country(editor.SelectedCountry)?.Attribute(c.args[1]),
+                    "workspace"=>editor.UI.Workspace.ToString(),"selected"=>(id>=0).ToString().ToLowerInvariant(),
+                    "configuration"=>editor.UI.ConfigurationOpen.ToString().ToLowerInvariant(),
+                    "confirming"=>editor.UI.Confirming.ToString().ToLowerInvariant(),
+                    "saving"=>editor.UI.Saving.ToString().ToLowerInvariant(),
+                    "library"=>editor.UI.LoadingLibrary.ToString().ToLowerInvariant(),
+                    "library-count"=>editor.UI.LibraryCount.ToString(),
+                    "sidebar-buff-options"=>editor.UI.SidebarBuffCount.ToString(),
+                    "saved-roundtrip"=>WC2.ScenarioEditor.ScenarioDocument.Load(GetDocumentPath(c.args[1]+".xml"),doc.Enabled.Length).ExportXml().Root.Elements("list").SelectMany(e=>e.Elements()).Select(e=>e.ToString()).SequenceEqual(doc.ExportXml().Root.Elements("list").SelectMany(e=>e.Elements()).Select(e=>e.ToString()))?c.args[1]:"mismatch",
+                    "map-results"=>editor.UI.FilteredMapCount.ToString(),"map"=>doc.MapDefinition,"render"=>doc.RenderMode.ToString(),
+                    "map-visible"=>editor.UI.VisibleMapCount.ToString(),
+                    "map-part"=>editor.UI.BrowsingPart,"dirty"=>doc.Dirty.ToString().ToLowerInvariant(),
+                    "economy"=>(g_Scene.DocumentMap?.Attributes.HasEconomy == true).ToString().ToLowerInvariant(),
+                    "loading"=>editor.UI.IsLoading.ToString().ToLowerInvariant(),
+                    "loading-shown"=>editor.UI.LoadingWasPresented.ToString().ToLowerInvariant(),
+                    _=>throw new InvalidOperationException("unknown editor expectation")};
+                string expected=c.args[c.args[0] is "faction-field" or "faction-value" or "remembered-armies"?2:1];
+                Log(actual==expected?"PASS editor "+c.args[0]+"="+actual:"editor check failed: "+c.args[0]+" expected "+expected+" got "+actual);break;
             }
             case "conquest":
             {
@@ -310,6 +416,20 @@ public static class SmokeTest
                 else if (what == "still" && moved) Log($"camera failed: the map moved from {s_cameraX:0.#},{s_cameraY:0.#} to {x:0.#},{y:0.#}");
                 else Log($"Smoke: camera {what} at {x:0.#},{y:0.#} x{scale:0.###}");
                 s_cameraX = x; s_cameraY = y; s_cameraScale = scale;
+                break;
+            }
+            case "map-detail-test":
+            {
+                var map = g_Scene.DocumentMap ?? throw new InvalidOperationException("Document map required");
+                int focus = Array.IndexOf(map.Attributes.Names, c.args[0]);
+                if (focus < 0) throw new InvalidOperationException("Missing fixture label: " + c.args[0]);
+                foreach (var area in g_Scene.areaList) area.targetType = 0;
+                var point = map.Anchor(focus);
+                var nearby = Enumerable.Range(0, g_Scene.areaCount).OrderBy(id =>
+                    Microsoft.Xna.Framework.Vector2.DistanceSquared(map.Anchor(id), point)).Take(8).ToArray();
+                for (int i = 0; i < nearby.Length; i++) g_Scene.GetArea(nearby[i]).targetType = i % 2 + 1;
+                g_Scene.camera.SetPosAndScale(point.X, point.Y, c.args.Length > 1 ? F(c.args[1]) : 2.4f);
+                Log($"Map detail fixture: {c.args[0]}, {nearby.Length} recruitment arrows, zoom {g_Scene.camera.scale}");
                 break;
             }
             case "presentation-test":

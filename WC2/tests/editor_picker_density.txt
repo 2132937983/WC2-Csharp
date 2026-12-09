@@ -1,0 +1,19 @@
+wait 9
+editor-widget configurationToggle
+editor-widget countryTab
+editor-widget factionAdd
+editor-widget factionCommander
+shot commanders-twelve
+editor-widget factionPickNext
+shot commanders-next-page
+editor-widget factionPickRow10
+editor-widget factionCancel
+editor-widget unitTab
+editor-widget depUnitsTab
+editor-widget depChooseUnit
+shot units-ten
+editor-widget depNext
+shot units-next-page
+editor-widget depRow9
+editor-expect tool Unit
+exit

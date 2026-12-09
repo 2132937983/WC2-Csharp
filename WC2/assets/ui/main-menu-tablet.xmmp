@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project>
   <Panel>
-    <LegacyMenuStack Width="214" Top="283" Spacing="14" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <LegacyMenuStack Width="214" Top="203" Spacing="14" HorizontalAlignment="Left" VerticalAlignment="Top">
       <RoutedLegacyButton Id="campaign" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png" />
       <RoutedLegacyButton Id="conquest" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_conquest.png" />
       <RoutedLegacyButton Id="tutorial" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_tutorials.png" />
       <RoutedLegacyButton Id="commander" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_commander.png" />
       <RoutedLegacyButton Id="options" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+      <RoutedLegacyButton Id="editor" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_editor.png" />
       <RoutedLegacyButton Id="quit" Width="214" Height="66" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_quitgame.png" />
     </LegacyMenuStack>
   </Panel>

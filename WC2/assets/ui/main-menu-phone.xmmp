@@ -2,12 +2,13 @@
 <!-- WC2 artwork and button identities; Myra owns layout and interaction. -->
 <Project>
   <Panel>
-    <LegacyMenuStack Width="107" Top="98" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <LegacyMenuStack Width="107" Top="61" Spacing="4" HorizontalAlignment="Left" VerticalAlignment="Top">
       <RoutedLegacyButton Id="campaign" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_campaign.png" />
       <RoutedLegacyButton Id="conquest" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_conquest.png" />
       <RoutedLegacyButton Id="tutorial" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_tutorials.png" />
       <RoutedLegacyButton Id="commander" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_commander.png" />
       <RoutedLegacyButton Id="options" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_options.png" />
+      <RoutedLegacyButton Id="editor" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_editor.png" />
       <RoutedLegacyButton Id="quit" Width="107" Height="33" NormalImage="button_mainmenu.png" PressedImage="button_mainmenu.png" TextImage="m_buttontext_quitgame.png" />
     </LegacyMenuStack>
   </Panel>

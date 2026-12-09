@@ -12,13 +12,17 @@ public sealed partial class CScene
         float vectorY = 0.0f;
         CArea startArea = GetArea(startAreaId);
         CArea targetArea = GetArea(targetAreaId);
-        int startX = startArea.info.armyPos[0];
-        int startY = startArea.info.armyPos[1];
-        int endX = targetArea.info.armyPos[0];
-        int endY = targetArea.info.armyPos[1];
-        int yDif = endY - startY;
-        int xDif = endX - startX;
-        float distance = InvSqrt((float)(xDif * xDif) + (float)(yDif * yDif));
+        float startX = DocumentMap?.Anchor(startAreaId).X ?? startArea.info.armyPos[0];
+        float startY = DocumentMap?.Anchor(startAreaId).Y ?? startArea.info.armyPos[1];
+        float endX = DocumentMap?.Anchor(targetAreaId).X ?? targetArea.info.armyPos[0];
+        float endY = DocumentMap?.Anchor(targetAreaId).Y ?? targetArea.info.armyPos[1];
+        float yDif = endY - startY;
+        float xDif = endX - startX;
+        float length = MathF.Sqrt(xDif * xDif + yDif * yDif);
+        float distance = length > 0 ? 1 / length : 0;
+        float halfWidth = DocumentMap == null ? 22 : Math.Min(length * .22f,
+            Math.Min(DocumentMap.RecruitIndicatorScale(startAreaId, 1),
+                DocumentMap.RecruitIndicatorScale(targetAreaId, 1)) * .3f);
         vectorX = xDif * distance;
         vectorY = yDif * distance;
         // hgeVector::Rotate(1.5708f): rotate the unit direction by 90 degrees.
@@ -30,14 +34,14 @@ public sealed partial class CScene
             vectorY = ry;
         }
 
-        targetArea.arrowStartOffset[0] = startX + vectorX * 22.0f;
-        targetArea.arrowStartOffset[1] = startY + vectorY * 22.0f;
-        targetArea.arrowStartOffsetMinus[0] = startX - vectorX * 22.0f;
-        targetArea.arrowStartOffsetMinus[1] = startY - vectorY * 22.0f;
-        targetArea.arrowEndOffset[0] = endX + vectorX * 22.0f;
-        targetArea.arrowEndOffset[1] = endY + vectorY * 22.0f;
-        targetArea.arrowEndOffsetMinus[0] = endX - vectorX * 22.0f;
-        targetArea.arrowEndOffsetMinus[1] = endY - vectorY * 22.0f;
+        targetArea.arrowStartOffset[0] = startX + vectorX * halfWidth;
+        targetArea.arrowStartOffset[1] = startY + vectorY * halfWidth;
+        targetArea.arrowStartOffsetMinus[0] = startX - vectorX * halfWidth;
+        targetArea.arrowStartOffsetMinus[1] = startY - vectorY * halfWidth;
+        targetArea.arrowEndOffset[0] = endX + vectorX * halfWidth;
+        targetArea.arrowEndOffset[1] = endY + vectorY * halfWidth;
+        targetArea.arrowEndOffsetMinus[0] = endX - vectorX * halfWidth;
+        targetArea.arrowEndOffsetMinus[1] = endY - vectorY * halfWidth;
         arrowTimer = 0.2f;
     }
 

@@ -317,6 +317,14 @@
 	<string>能源危机</string>
 	<key>conquest name 9</key>
 	<string>欧洲 1939（扩展测试）</string>
+	<key>conquest name 10</key>
+	<string>欧洲 1939（循环地图测试）</string>
+	<key>conquest name 11</key>
+	<string>最漫长的一天</string>
+	<key>conquest age 11</key>
+	<string>1944.6.6</string>
+	<key>conquest intro 11</key>
+	<string>清晨，诺曼底的滩头平静如常。值夜的德军士兵刚刚生出困意，头\n顶轰隆的引擎声立即让他们精神了起来。随着远处的薄雾\n散去，大量运输船出现在了海的那边。在盟军的战略欺骗下，\n德军误判了盟军的登陆方向，将主力部署在了加莱。盟军预计数天\n便能突破海滩，随后展开阵型同法国南方登陆的友军一\n起完成夹击。然而，大红一师登上海滩的那一刻，严阵以待的德\n军352师的机枪便发出怒吼，对各个海滩的盟军和德军士兵\n而言，他们即将迎来一生中最漫长的一天。</string>
     
 	<key>conquest age default</key>
 	<string>????</string>

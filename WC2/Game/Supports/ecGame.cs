@@ -214,6 +214,8 @@ public static class ecGame
                 guiManager.LoadTextureRes(hd ? "text_en_hd.xml" : "text_en.xml", hd);
             guiManager.LoadTextureRes(hd ? "image_newgame_hd.xml" : "image_newgame.xml", hd);
         }
+        // Additional commanders share the original small-portrait lookup names.
+        guiManager.LoadTextureRes("general_extra_hd.xml", true);
     }
 
     /// <summary>Runs a start-up step and logs instead of crashing when a data file is broken.</summary>

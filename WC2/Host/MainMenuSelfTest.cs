@@ -16,13 +16,13 @@ internal static class MainMenuSelfTest
         var reference = new Depr.GUIMainMenuDepr();
         reference.guiMainButton = new GUIImage { rect = menu.guiMainButton.rect };
         var oldButtons = new List<GUIButton>();
-        string[] ids = { "campaign", "conquest", "tutorial", "commander", "options", "quit" };
-        string[] art = { "campaign", "conquest", "tutorials", "commander", "options", "quitgame" };
+        string[] ids = { "campaign", "conquest", "tutorial", "commander", "options", "editor", "quit" };
+        string[] art = { "campaign", "conquest", "tutorials", "commander", "options", "editor", "quitgame" };
         for (int i = 0; i < ids.Length; i++)
         {
             var button = new GUIButton();
             button.Init("button_mainmenu.png", "button_mainmenu.png",
-                new GUIRect(0, (tablet ? 283 : 98) + i * (tablet ? 80 : 37), tablet ? 214 : 107, tablet ? 66 : 33), null);
+                new GUIRect(0, (tablet ? 203 : 61) + i * (tablet ? 80 : 37), tablet ? 214 : 107, tablet ? 66 : 33), null);
             button.SetTextImage("m_buttontext_" + art[i] + ".png"); button.greyEnable = true;
             reference.guiMainButton.AddChild(button); oldButtons.Add(button);
         }
@@ -105,6 +105,6 @@ internal static class MainMenuSelfTest
             reference.guiMainButton.Dispose();
             graphics.Flush(); device.SetRenderTargets(previous); device.Viewport = viewport;
         }
-        Log($"PASS native main menu: {checks} checks, 7 visual variants, 0 changed pixels ({(tablet ? "tablet" : "phone")})");
+        Log($"PASS native main menu: {checks} checks, 8 visual variants, 0 changed pixels ({(tablet ? "tablet" : "phone")})");
     }
 }

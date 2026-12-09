@@ -1,0 +1,95 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-expect loading false
+editor-expect loading-shown true
+editor-expect countries 2
+editor-expect regions 1195
+editor-status 这是一条较长的编辑器提示，用于检查换行之后文字是否完整位于背景框内，同时保留右侧和底部的间距。
+shot hud-long-status
+editor-status 简短提示
+shot hud-short-status
+editor-widget configurationToggle
+editor-expect map-part Components
+editor-expect map-results 9
+editor-expect map-visible 5
+shot map-components
+editor-widget mapNext
+editor-expect map-visible 4
+shot map-components-page2
+editor-widget mapPrevious
+camera mark
+drag 10 170 40 150 0.4
+camera still
+editor-input mapSearch nowhere
+editor-expect map-results 0
+editor-widget clearSearch
+editor-widget mapRow1
+editor-expect map-part Background
+editor-expect map-results 2
+shot background-resources
+editor-widget resourceBack
+editor-input mapSearch 经济
+editor-widget mapRow0
+editor-expect map-part Economy
+editor-expect map-results 2
+editor-widget mapRow0
+editor-expect map-part Components
+editor-expect economy true
+editor-widget closeConfiguration
+wait 5
+editor-expect configuration false
+editor-expect countries 2
+editor-expect regions 1195
+editor-expect economy false
+editor-expect dirty true
+editor-widget configurationToggle
+editor-widget mapRow0
+editor-expect map-part Geometry
+editor-expect map-results 2
+editor-widget mapRow0
+editor-widget closeConfiguration
+editor-expect confirming true
+shot map-change-confirm
+editor-widget countryTab
+editor-expect workspace Map
+editor-expect confirming true
+editor-widget confirmNo
+editor-expect regions 1195
+editor-widget closeConfiguration
+editor-widget confirmYes
+wait 3
+editor-expect regions 344
+editor-expect countries 0
+shot d-day-combination
+editor-widget configurationToggle
+editor-widget legacyMaps
+editor-widget mapRow0
+editor-expect render LAYERED
+editor-expect configuration true
+editor-widget closeConfiguration
+editor-expect confirming true
+shot legacy-change-confirm
+editor-widget confirmYes
+wait 5
+editor-expect render LEGACY
+editor-expect countries 0
+editor-target
+editor-expect selected true
+shot legacy-selected
+editor-widget configurationToggle
+editor-widget layeredMaps
+editor-widget mapRow0
+editor-widget mapRow1
+editor-widget closeConfiguration
+editor-expect confirming true
+shot layered-change-confirm
+editor-widget confirmYes
+wait 3
+editor-expect regions 1195
+editor-expect render LAYERED
+editor-widget exit
+editor-widget confirmYes
+wait 2
+main-menu-check
+shot editor-menu-caption
+exit

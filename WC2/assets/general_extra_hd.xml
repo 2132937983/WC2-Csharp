@@ -1,0 +1,13 @@
+<Texture name="general_extra_hd.webp" />
+<Images>
+    <Image name="general_bradley.png" x="1" y="1" w="105" h="105" refx="0" refy="100" />
+    <Image name="match_general_bradley.png" x="1" y="1" w="105" h="105" refx="0" refy="100" />
+    <Image name="general_eisenhower.png" x="129" y="1" w="100" h="105" refx="0" refy="100" />
+    <Image name="match_general_eisenhower.png" x="129" y="1" w="100" h="105" refx="0" refy="100" />
+    <Image name="general_kluge.png" x="257" y="1" w="84" h="105" refx="0" refy="100" />
+    <Image name="match_general_kluge.png" x="257" y="1" w="84" h="105" refx="0" refy="100" />
+    <Image name="general_rundstedt.png" x="385" y="1" w="85" h="105" refx="0" refy="100" />
+    <Image name="match_general_rundstedt.png" x="385" y="1" w="85" h="105" refx="0" refy="100" />
+    <Image name="general_simonds.png" x="513" y="1" w="85" h="105" refx="0" refy="100" />
+    <Image name="match_general_simonds.png" x="513" y="1" w="85" h="105" refx="0" refy="100" />
+</Images>

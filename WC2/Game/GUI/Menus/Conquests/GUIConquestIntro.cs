@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Conquest description board of the conquest selection (gui/menus/conquests/GUIConquestIntro.cpp).</summary>
 public sealed class GUIConquestIntro : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     public GUIButtonEx buttonOk;
     public ecTexture textureBoard;
     public ecImage imageBoard;
@@ -66,6 +69,11 @@ public sealed class GUIConquestIntro : GUIElement
         textConquestIntro.SetColor(0xFF33313E);
         textConquestName.SetColor(0xFF33313E);
         SetConquest(id);
+            NativeView = new NativeBoundView(this, "selection-intro");
+        NativeView.Bind("ok", buttonOk);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native selection-intro XML loaded");
     }
 
     /// <summary>Sets the described conquest.</summary>
@@ -81,6 +89,7 @@ public sealed class GUIConquestIntro : GUIElement
     /// <summary>Renders the conquest description.</summary>
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         GetAbsRect(out GUIRect absoluteRect);
         bool wide = ecGraphics.Instance().widthMode == 3;
         ecGraphics.Instance().Fade(0.5f);

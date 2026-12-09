@@ -8,6 +8,9 @@ public sealed class GUILoading : GUIElement
     private ecTexture textureTitle;
     private ecImage imageTitle;
     private readonly ecText tip = new();
+    private readonly ecText message = new();
+    public bool Standalone { get; set; }
+    public void SetMessage(string value) { message.Init(g_FontHt); message.SetText(value); }
 
     public GUILoading() { }
 
@@ -65,16 +68,17 @@ public sealed class GUILoading : GUIElement
     public override void OnRender()
     {
         float fadeTimer = GUIManager.Instance().fadeTimer;
-        if (fadeTimer < 0.5f) return;
+        if (!Standalone && fadeTimer < 0.5f) return;
         if (imageLoading == null) return;
 
-        uint intensity = (uint)(((fadeTimer - 0.5f) * 2.0f) * 255.0f);
+        uint intensity = Standalone ? 255 : (uint)(((fadeTimer - 0.5f) * 2.0f) * 255.0f);
         uint color = unchecked(0x01010101U * intensity);
         imageLoading.SetColor(color, -1);
         imageTitle?.SetColor(color, -1);
         tip.SetColor(color);
 
         ecGraphics graphics = ecGraphics.Instance();
+        if (Standalone) graphics.RenderRect(0, 0, graphics.screenW, graphics.screenH, 0xff17120cu);
         imageTitle?.Render(0, 0);
         ecTextDrawScaled(tip, graphics.widthMode == 3 ? 50 : (graphics.screenW - 480) * .5f + 30,
             graphics.widthMode == 3 ? 370 : 150, 0, .65f);
@@ -82,5 +86,9 @@ public sealed class GUILoading : GUIElement
             imageLoading.Render(850.0f, 730.0f);
         else
             imageLoading.Render(graphics.screenW - 86.0f, 300.0f);
+        if (Standalone) {
+            message.SetColor(0xffd9e6efu);
+            message.DrawText(graphics.widthMode == 3 ? 50 : 30, graphics.screenH - (graphics.widthMode == 3 ? 65 : 36), 0);
+        }
     }
 }

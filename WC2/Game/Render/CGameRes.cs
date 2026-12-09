@@ -313,7 +313,9 @@ public sealed class CGameRes
                 imageMarkCarriersNew[armyId] = carrierMark;
         }
 
-        foreach (string country_name in country_list)
+        foreach (string country_name in country_list.Concat(textureResArmy.image.Keys
+            .Where(n=>n.StartsWith("flag_",StringComparison.Ordinal)&&n.EndsWith(".png",StringComparison.Ordinal)&&n!="flag_shadow.png")
+            .Select(n=>n[5..^4])).Distinct())
         {
             // Flags load independently of the unit art; a country without unit art may still own a flag.
             imageFlag[country_name] = textureResArmy.GetImageByFormat("flag_%s.png", country_name);
@@ -573,9 +575,13 @@ public sealed class CGameRes
                     armyType = (int)INFANTRY;
                 }
                 imageMarkCarriersColor[3].SetColor(allianceColor, -1);
-                float markY=scaleTransportMarks?y-army_image.height*.42f:y-20;
                 float target=army_image.width*.24f;
                 float badgeScale=target/Math.Max(1,imageMarkCarriersColor[3].width);
+                // Atlas hotspots differ: place the badge's bottom above the actual
+                // ship top, including stack height, instead of offsetting its anchor.
+                float shipTop=y-tmp[armyCount-1]-army_image.textureRect.refy;
+                float badgeBottom=(imageMarkCarriersColor[3].height-imageMarkCarriersColor[3].textureRect.refy)*badgeScale;
+                float markY=scaleTransportMarks?shipTop-badgeBottom-army_image.height*.12f:y-20;
                 if(scaleTransportMarks)imageMarkCarriersColor[3].RenderEx(x,markY,0,badgeScale,0);
                 else imageMarkCarriersColor[3].Render(x,markY);
                 if (imageMarkCarriersNew.TryGetValue(armyType, out ecImage carrierMark) && carrierMark != null)

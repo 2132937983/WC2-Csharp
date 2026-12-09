@@ -1,0 +1,10 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640 --documents <fresh-profile>
+wait 9
+mark
+editor-map-switch-fixture
+expectlog PASS map default switches inherited
+expectlog PASS blank scenario retains switches
+editor-expect countries 0
+editor-expect regions 344
+shot inherited-map-switches
+exit

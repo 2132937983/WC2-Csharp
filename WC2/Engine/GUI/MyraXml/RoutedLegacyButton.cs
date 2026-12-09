@@ -16,6 +16,8 @@ public sealed class RoutedLegacyButton : Myra.Graphics2D.UI.Button, INativeContr
     public string NormalImage { get; set; }
     public string PressedImage { get; set; }
     public string TextImage { get; set; }
+    public string Caption { get; set; }
+    public bool StretchImage { get; set; }
     public string BackgroundImage { get; set; }
     public bool GreyPressed { get; set; } = true;
     /// <summary>Atlas anchor correction in logical units for fractional legacy origins.</summary>
@@ -57,9 +59,11 @@ public sealed class RoutedLegacyButton : Myra.Graphics2D.UI.Button, INativeContr
         skin = new GUIButton();
         ownsSkin = true;
         skin.Init(NormalImage, PressedImage, new GUIRect(), null);
+        if (!string.IsNullOrEmpty(Caption)) skin.SetText(Caption);
         if (!string.IsNullOrEmpty(TextImage)) skin.SetTextImage(TextImage);
         if (!string.IsNullOrEmpty(BackgroundImage)) skin.SetBackground(BackgroundImage);
         skin.greyEnable = GreyPressed;
+        skin.stretchImage = StretchImage;
         skin.soundBtn = false;
         // An event destination, not a fake GUI parent (which would corrupt its
         // child list on Dispose). The visual stays out of the old GUI tree.

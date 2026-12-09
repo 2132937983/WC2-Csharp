@@ -47,6 +47,28 @@ public sealed partial class CScene
             return false;
         return CheckAdjacent(areaSelected.id, areaId);
     }
+    public IEnumerable<(int AreaId,Vector2 Start,Vector2 End)> AdjacentLinkSegments(bool skip)
+    {
+        if(areaSelected==null)yield break;
+        Vector2 Point(int id)=>DocumentMap?.Anchor(id)??new Vector2(areaList[id].info.armyPos[0],areaList[id].info.armyPos[1]);
+        var start=Point(areaSelected.id);
+        for(int i=0;i<GetNumAdjacentAreas(areaSelected.id);i++){
+            int id=GetAdjacentAreaID(areaSelected.id,i);if(!ShouldHighlightAdjacentArea(id,skip))continue;
+            var end=Point(id);
+            if(mapWrapX&&size[0]>0){if(end.X-start.X>size[0]/2)end.X-=size[0];else if(start.X-end.X>size[0]/2)end.X+=size[0];}
+            yield return(id,start,end);
+        }
+    }
+    private void RenderAdjacentLinks()
+    {
+        var graphics=ecGraphics.Instance();float unit=1/Math.Max(.001f,camera.scale);
+        foreach(var segment in AdjacentLinkSegments(g_GameManager.SkipMode)){
+            var delta=segment.End-segment.Start;float length=delta.Length();if(length<.001f)continue;
+            var offset=delta/length*Math.Min(length*.15f,5*unit);var a=segment.Start+offset;var b=segment.End-offset;
+            graphics.RenderLine(a.X,a.Y,b.X,b.Y,0x3036b9ffu,4*unit);
+            graphics.RenderLine(a.X,a.Y,b.X,b.Y,0xc055d7ffu,1.2f*unit);
+        }
+    }
     private const int kRenderSpatialBucketSize = 256;
 
     private static int GetRenderSpatialBucketCoordinate(float position)
@@ -307,19 +329,7 @@ public sealed partial class CScene
                                        0.0f, xFactor, 0.0f);
         }
 
-        // Document maps draw this wash in their polygon renderer. Legacy maps
-        // reuse the exact zone masks, after ownership tint and before buildings.
-        if (DocumentMap == null && areaSelected != null)
-        {
-            for (int i = 0; i < GetNumAdjacentAreas(areaSelected.id); i++)
-            {
-                int id = GetAdjacentAreaID(areaSelected.id, i);
-                if (!ShouldHighlightAdjacentArea(id, g_GameManager.SkipMode) || zoneImage[id] == null)
-                    continue;
-                zoneImage[id].SetColor(GetAdjacentAreaColor(id), -1);
-                zoneImage[id].RenderEx(areaData[id].AreaPos[0], areaData[id].AreaPos[1], 0, xFactor, 0);
-            }
-        }
+        RenderAdjacentLinks();
 
         if (DocumentMap == null && !g_GameManager.SkipMode && areaSelected?.info.enable == true)
             RenderSelectedZoneOutline(xFactor);
@@ -337,7 +347,18 @@ public sealed partial class CScene
         {
             CArea RenderArea = visibleRenderAreaList[i].area;
             RenderArea.Render();
-            if (RenderArea.targetType == 1)
+            if (DocumentMap is { } map && RenderArea.targetType is 1 or 2)
+            {
+                var arrow = RenderArea.targetType == 1 ? g_GameRes.imageArrowGreen : g_GameRes.imageArrowYellow;
+                var shadow = g_GameRes.imageArrowshadow;
+                float indicatorScale = map.RecruitIndicatorScale(RenderArea.id, arrow.height);
+                float motion = verticalArrowTimer * indicatorScale;
+                var point = map.Anchor(RenderArea.id);
+                float shadowScale = arrow.height * indicatorScale * .65f / Math.Max(1, shadow.width);
+                shadow.RenderEx(point.X - motion * .5f, point.Y + motion * .5f, 0, shadowScale, 0);
+                arrow.RenderEx(point.X, point.Y + motion, 0, indicatorScale, 0);
+            }
+            else if (RenderArea.targetType == 1)
             {
                 g_GameRes.imageArrowshadow.RenderEx(RenderArea.info.armyPos[0] - verticalArrowTimer * 0.5f,
                                                     RenderArea.info.armyPos[1] + verticalArrowTimer * 0.5f,

@@ -5,20 +5,35 @@ test('render points keep independent IDs, center troops and separate northwest f
   const triangles=[1,2,0,0,10,0,10,10,0,0,10,10,0,10];
   const table=context.boardPresentation.create(areas,'topology',triangles),entry=table.entries[0];
   assert.equal(table.coordinateSpace,'map-local');assert.equal(table.topologyId,'topology');assert.equal(entry.sourceRegionId,42);
-  for(const name of ['army','flag','marker','building'])assert(entry[name].every(v=>v>0&&v<10));
+  for(const name of ['army','flag','marker','building','installation'])assert(entry[name].every(v=>v>0&&v<10));
   assert(entry.flag[0]<entry.army[0]&&entry.flag[1]<entry.army[1]);
   assert.deepEqual([...entry.army],[5,5]);
   assert(entry.marker[0]<entry.army[0]&&entry.marker[1]>entry.army[1]);
   assert(Math.hypot(entry.flag[0]-entry.army[0],entry.flag[1]-entry.army[1])>=3);
   assert.notDeepEqual(entry.flag,entry.army);assert(entry.label[0]>entry.marker[0]&&entry.label[1]>entry.marker[1]);
   assert.deepEqual(entry.flag,entry.building);assert.notDeepEqual(entry.flag,entry.marker);
+  assert(entry.installation[0]>entry.army[0]&&entry.installation[1]>entry.army[1]);
   assert.deepEqual(areas[0].geometry[0][0],ring);
 });
 test('disconnected islands never receive an anchor in the gap between components',()=>{
   const square=x=>[[x,0],[x+2,0],[x+2,2],[x,2],[x,0]],areas=[{id:0,sourceRegionId:99,geometry:[[square(0)],[square(20)]]}];
   const triangles=[1,4,0,0,2,0,2,2,0,0,2,2,0,2,20,0,22,0,22,2,20,0,22,2,20,2];
   const e=context.boardPresentation.create(areas,'islands',triangles).entries[0];
-  for(const key of ['army','flag','marker','building'])assert(e[key][0]<=2||e[key][0]>=20);
+  for(const key of ['army','flag','marker','building','installation'])assert(e[key][0]<=2||e[key][0]>=20);
+});
+test('flags and installations move independently and legacy tables keep their original installation position',()=>{
+  const area={id:0,sourceRegionId:42,geometry:[[[[0,0],[10,0],[10,10],[0,10],[0,0]]]]};
+  const table=context.boardPresentation.create([area],'topology',[1,2,0,0,10,0,10,10,0,0,10,10,0,10]);
+  const flag=context.boardPresentation.move(table,area,'flag',[2,3]);
+  const installation=context.boardPresentation.move(flag,area,'installation',[8,7]);
+  assert.deepEqual([...installation.entries[0].flag],[2,3]);assert.deepEqual([...installation.entries[0].installation],[8,7]);
+  for(const key of ['army','marker','building','label'])assert.deepEqual(installation.entries[0][key],table.entries[0][key]);
+  assert.throws(()=>context.boardPresentation.move(table,area,'installation',[12,2]),/内部/);
+  const legacy=JSON.parse(JSON.stringify(table));delete legacy.entries[0].installation;
+  const imported=context.boardPresentation.importTable([area],'topology','geometry',legacy);
+  assert.deepEqual([...imported.entries[0].installation],legacy.entries[0].building);
+  const invalid=JSON.parse(JSON.stringify(table));invalid.entries[0].installation=[12,2];
+  assert.throws(()=>context.boardPresentation.importTable([area],'topology','geometry',invalid),/区域外/);
 });
 test('manual property edits move only the property and its name, never buildings or flags',()=>{
   const areas=[{id:0,sourceRegionId:42,geometry:[[[[0,0],[10,0],[10,10],[0,10],[0,0]]]]}];

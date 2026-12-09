@@ -3,7 +3,7 @@ wait 4.5
 mark
 save-name-check
 expectlog PASS save name layout:
-click 600 113
+menu-panel-click main campaign
 wait 1.5
 campaign-ui-check
 expectlog PASS native campaign:

@@ -36,7 +36,8 @@
       const marker=near([army[0]-span*.28,army[1]+span*.28]);
       return {areaId:area.id,sourceRegionId:area.sourceRegionId,
         army:[...army],flag:[...building],
-        marker,label:[marker[0]+span*.18,marker[1]+span*.085],building};
+        marker,label:[marker[0]+span*.18,marker[1]+span*.085],building,
+        installation:near([army[0]+span*.3,army[1]+span*.28])};
     });
     if(cursor!==triangulation.length)throw Error('渲染点三角网格记录不匹配');
     return {format:'wc2-region-presentation',version:1,coordinateSpace:'map-local',topologyId,entries};
@@ -54,8 +55,8 @@
     const entries=file.entries.map(e=>{
       const area=byId.get(e.areaId);if(!area||area.sourceRegionId!==e.sourceRegionId||seen.has(e.areaId))throw Error('渲染点地块 ID 对应表无效或重复');
       seen.add(e.areaId);const entry={areaId:e.areaId,sourceRegionId:e.sourceRegionId};
-      for(const name of ['army','marker','flag','label','building']){
-        const p=e[name];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))throw Error('渲染点坐标无效');
+      for(const name of ['army','marker','flag','label','building','installation']){
+        const p=name==='installation'?(e.installation??e.building):e[name];if(!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite))throw Error('渲染点坐标无效');
         if(name!=='label'&&!contains(area.geometry,p))throw Error(`地块 ${e.areaId} 的 ${name} 点在区域外或孔洞中`);
         entry[name]=[...p];
       }return entry;
@@ -63,10 +64,10 @@
     return {...file,geometryRevision,entries};
   }
   function move(resource,area,role,point){
-    if(!['army','marker'].includes(role)||!point.every(Number.isFinite)||!contains(area.geometry,point))throw Error('请把点放在所属地块内部');
+    if(!['army','marker','flag','installation'].includes(role)||point.length!==2||!point.every(Number.isFinite)||!contains(area.geometry,point))throw Error('请把点放在所属地块内部');
     return {...resource,entries:resource.entries.map(e=>{
       if(e.areaId!==area.id||e.sourceRegionId!==area.sourceRegionId)return e;
-      if(role==='army')return {...e,army:[...point]};
+      if(role!=='marker')return {...e,[role]:[...point]};
       const delta=[point[0]-e.marker[0],point[1]-e.marker[1]],shift=p=>[p[0]+delta[0],p[1]+delta[1]];
       return {...e,marker:[...point],label:shift(e.label)};
     })};

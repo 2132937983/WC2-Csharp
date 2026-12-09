@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <Panel>
+    <OverflowPanel Id="slots" Width="1024" HorizontalAlignment="Center">
+      <RoutedLegacyButton Id="slot0" Left="21" Top="81" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot1" Left="21" Top="267" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot2" Left="21" Top="453" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot3" Left="634" Top="81" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot4" Left="634" Top="267" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot5" Left="634" Top="453" Width="360" Height="173" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="slot6" Left="400" Top="145" Width="220" Height="412" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    </OverflowPanel>
+    <RoutedLegacyButton Id="ok" Width="40" Height="38" NormalImage="buttontext_ok.png" PressedImage="buttontext_ok_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="back" Width="40" Height="38" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+  </Panel>
+</Project>

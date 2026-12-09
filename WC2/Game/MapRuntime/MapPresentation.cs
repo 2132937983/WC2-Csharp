@@ -3,7 +3,10 @@ using Microsoft.Xna.Framework;
 
 namespace WC2.MapRuntime;
 
-public sealed record MapRenderPoints(Vector2 Army, Vector2 Flag, Vector2 Marker, Vector2 Label, Vector2 Building);
+public sealed record MapRenderPoints(Vector2 Army, Vector2 Flag, Vector2 Marker, Vector2 Label, Vector2 Building)
+{
+    public Vector2 Installation {get;init;}=Building;
+}
 
 /// <summary>Map-local presentation anchors, independent of gameplay adjacency and attributes.</summary>
 public sealed class MapPresentation
@@ -38,8 +41,9 @@ public sealed class MapPresentation
                 throw new InvalidDataException("Presentation region ID mismatch");
             Vector2 Read(string key){var p=entry.GetProperty(key);if(p.GetArrayLength()!=2)throw new InvalidDataException("Invalid render point");
                 var point=new Vector2(p[0].GetSingle(),p[1].GetSingle());if(!float.IsFinite(point.X)||!float.IsFinite(point.Y))throw new InvalidDataException("Nonfinite render point");return point;}
-            var points=new MapRenderPoints(Read("army"),Read("flag"),Read("marker"),Read("label"),Read("building"));
-            foreach(var point in new[]{points.Army,points.Flag,points.Marker,points.Building})
+            var points=new MapRenderPoints(Read("army"),Read("flag"),Read("marker"),Read("label"),Read("building")){
+                Installation=entry.TryGetProperty("installation",out _)?Read("installation"):Read("building")};
+            foreach(var point in new[]{points.Army,points.Flag,points.Marker,points.Building,points.Installation})
                 if(!geometry.Regions[id].Contains(point.X,point.Y))throw new InvalidDataException($"Render point outside its region: {id}");
             Regions[id]=points;
         }
@@ -62,6 +66,6 @@ public sealed class MapPresentation
         var building=Near(army-new Vector2(span*.32f,span*.25f));
         var marker=Near(army+new Vector2(-span*.28f,span*.28f));
         return new(army,building,
-            marker,marker+new Vector2(span*.18f,span*.085f),building);
+            marker,marker+new Vector2(span*.18f,span*.085f),building){Installation=Near(army+new Vector2(span*.3f,span*.28f))};
     }
 }

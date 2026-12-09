@@ -188,23 +188,23 @@
       </section>
       <section class="workflow-panel workflow-presentation-entry">
         <h2>地图布置</h2>
-        <p class="hint">基于最终润滑边界生成点位，不受 Hex 中心限制。城市属性点优先选在地块左上方，允许手动调整。</p>
+        <p class="hint">基于最终润滑边界生成点位，不受 Hex 中心限制。兵模、城市属性、旗帜和工事可独立调整。</p>
         <button id="createPresentation" class="primary wide">自动生成地图布置工作区</button>
         <label class="file-button wide">导入独立渲染点表<input id="importPresentation" type="file" accept="application/json,.json"></label>
       </section>
       <section class="workflow-panel workflow-presentation">
-        <h2>地图布置 · 两类点位</h2>
+        <h2>地图布置 · 四类点位</h2>
         <p id="presentationCount" class="hint"></p>
-        <label class="workspace-field">编辑点位<select id="presentationPointKind"><option value="all">两类点位</option><option value="army">兵模点（蓝色三角）</option><option value="marker">城市属性点（金色圆点）</option></select></label>
+        <label class="workspace-field">编辑点位<select id="presentationPointKind"><option value="all">全部点位</option><option value="army">兵模点（蓝色三角）</option><option value="marker">城市属性点（金色圆点）</option><option value="flag">旗帜点（粉红菱形）</option><option value="installation">工事点（绿色方块）</option></select></label>
         <button id="placementMode" class="wide">拖动点位</button>
         <label class="toggle"><input id="showPresentationPoints" type="checkbox" checked><span>显示全部点位</span></label>
         <p id="presentationSelection" class="hint"></p>
         <label class="workspace-field">类型／名称预览资源<select id="presentationTypeDocument"></select></label>
         <label class="file-button wide">导入预览类型／名称表<input id="importPresentationTypes" type="file" accept="application/json,.json"></label>
         <p class="hint">可以引用属性工作区文件，或载入独立类型表作预览；不改写地块类型与经济表。</p>
-        <p class="hint">地名随城市属性点放在右上方。建筑和旗帜的点位独立自动生成，旗杆底部对齐可建造的城市／工业／港口图标中心，不绑定 large city 等属性标识。</p>
+        <p class="hint">地名随城市属性点移动。旗帜点表示旗杆底部，工事点用于要塞、战壕、防空和雷达。两者不再绑定建筑点；旧文件缺少工事点时沿用建筑点，拖动后独立保存。</p>
         <button id="exportPresentation" class="wide">导出独立渲染点表</button>
-        <p id="presentationStatus" class="hint">自动生成后可拖动兵模点与城市属性点；平移地图请用工具栏或空格。</p>
+        <p id="presentationStatus" class="hint">可拖动四类点位；点位重叠时先筛选类型。平移地图请用工具栏或空格。</p>
       </section>
       <section class="workflow-panel workflow-links">
         <h2>链接编辑</h2>
@@ -327,8 +327,8 @@
   <script src="board-links.js?v=1"></script>
   <script src="board-links-ui.js?v=5"></script>
   <script src="board-attributes.js?v=6"></script>
-  <script src="board-presentation.js?v=6"></script>
-  <script src="presentation-ui.js?v=4"></script>
+  <script src="board-presentation.js?v=7"></script>
+  <script src="presentation-ui.js?v=5"></script>
   <script src="board-geography.js?v=2"></script>
   <script src="board-attributes-ui.js?v=7"></script>
   <script src="board-geography-ui.js?v=2"></script>

@@ -1,0 +1,13 @@
+#! --width 1024 --height 768
+wait 4.5
+conquest 11
+wait 4
+click 1000 748
+wait 5
+click 420 600
+wait 1
+mark
+save-ui-check
+expectlog PASS native save UI:
+expectlog PASS actual save roundtrip:
+exit

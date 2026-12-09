@@ -1,0 +1,27 @@
+<Project>
+  <Panel Id="armySidebar" Width="150" Height="300" Left="-8" HorizontalAlignment="Right" VerticalAlignment="Center" Visible="False">
+    <LegacyCaption Id="sideInfo" PlateTexture="ui/scenario-editor/hint-plate.png" Left="0" Top="3" Width="118" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideHide" Left="124" Top="0" Width="24" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="-" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyArmySidebarBoard Id="sideBoard" Left="84" Top="26" Width="60" Height="240" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Button Id="sideUnit0" Left="84" Top="26" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"><LegacyArmySlotVisual Id="sideModel0" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" /></Button>
+    <Button Id="sideUnit1" Left="84" Top="86" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"><LegacyArmySlotVisual Id="sideModel1" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" /></Button>
+    <Button Id="sideUnit2" Left="84" Top="146" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"><LegacyArmySlotVisual Id="sideModel2" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" /></Button>
+    <Button Id="sideUnit3" Left="84" Top="206" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top"><LegacyArmySlotVisual Id="sideModel3" Width="60" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" /></Button>
+    <RoutedLegacyButton Id="sideLevelUp" Left="0" Top="30" Width="36" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="升级" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideLevelDown" Left="40" Top="30" Width="36" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="降级" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideUp" Left="0" Top="60" Width="36" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="上移" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideDown" Left="40" Top="60" Width="36" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="下移" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideFork" Left="0" Top="90" Width="76" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="复制驻军" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuffSearch" Left="0" Top="124" Width="76" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" Caption="搜索buff" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuff0" Left="0" Top="152" Width="76" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuff1" Left="0" Top="178" Width="76" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuff2" Left="0" Top="204" Width="76" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuff3" Left="0" Top="230" Width="76" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuffPrevious" Left="0" Top="254" Width="22" Height="16" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="&lt;" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="sideBuffPage" Left="26" Top="256" Width="28" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideBuffNext" Left="54" Top="254" Width="22" Height="16" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="&gt;" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideFreeMove" Left="0" Top="274" Width="76" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="移动：关" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="sideDelete" Left="84" Top="274" Width="60" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="删除" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </Panel>
+  <RoutedLegacyButton Id="sideShow" Width="64" Height="24" Left="-8" HorizontalAlignment="Right" VerticalAlignment="Center" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="驻军" Visible="False" />
+</Project>

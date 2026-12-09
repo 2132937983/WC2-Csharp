@@ -168,8 +168,8 @@ public sealed class MapRenderer : IDisposable
                         device.DrawIndexedPrimitives(PrimitiveType.LineList, 0, border.FirstIndex, border.IndexCount / 2); }
                 }
             }
+            decoration.DrawRivers(device,effect,transform,pixelsPerUnit);
             sprites.Begin(SpriteSortMode.Deferred,BlendState.NonPremultiplied,SamplerState.LinearClamp,DepthStencilState.None,rasterizer);
-            decoration.DrawRivers(sprites,transform,pixelsPerUnit,clip);
             if(annotations)decoration.DrawAnnotations(sprites,transform,pixelsPerUnit,clip,geometry,view,enabled??(_=>true));
             sprites.End();
         }

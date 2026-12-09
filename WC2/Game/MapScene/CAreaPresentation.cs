@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace WC2;
 
 /// <summary>Animation and rendering of an area (CAreaPresentation.cpp).</summary>
@@ -155,7 +157,7 @@ public sealed partial class CArea
     }
 
     /// <summary>Renders the port, the construction and the installation of the area.</summary>
-    public void RenderBuilding()
+    public void RenderBuilding(bool includeUnowned=false)
     {
         float constructionX = (float)info.constructionPos[0];
         float constructionY = (float)info.constructionPos[1];
@@ -168,17 +170,18 @@ public sealed partial class CArea
             else g_GameRes.RenderPort(constructionX, constructionY);
         }
 
-        if (country != null)
+        if (country != null || includeUnowned)
         {
             g_GameRes.RenderConstruction(
                 (int)info.constructionType,
                 info.constructionLevel,
                 constructionX,
                 constructionY,g_Scene.DocumentMap?.IconWidth(id)??0);
+            var installation=g_Scene.DocumentMap?.InstallationPoint(id)??new Vector2(info.installationPos[0],info.installationPos[1]);
             g_GameRes.RenderInstallation(
                 (int)installationType,
-                (float)info.installationPos[0],
-                (float)info.installationPos[1],g_Scene.DocumentMap?.IconWidth(id)??0);
+                installation.X,
+                installation.Y,g_Scene.DocumentMap?.IconWidth(id)??0);
         }
     }
 

@@ -140,16 +140,16 @@ public static class MapRuntimeSelfTest
         }
         // Keep the optional fixture launchable after the revision-mismatch test.
         doc.Source.Sha256 = ""; doc.Save(mapPath);
-        var unlinkedDocument = MapDocument.Load(GetPath("maps/conquest11/map.xml"));
+        var unlinkedDocument = MapDocument.Load(GetPath("maps/d-day-detailed.xml"));
         unlinkedDocument.Links = null; unlinkedDocument.RegionTypes = null; unlinkedDocument.RegionEconomy = null;
         unlinkedDocument.RegionGeography = null; unlinkedDocument.LinkGeography = null;
         unlinkedDocument.LinkAttributes = null; unlinkedDocument.RegionPresentation = null;
         unlinkedDocument.Save(Path.Combine(root, "unlinked.document.json"));
         string unlinkedDefinition = Path.Combine(root, "unlinked.xml");
         File.WriteAllText(unlinkedDefinition, "<map document=\"unlinked.document.json\" scene-scale=\"8\" />");
-        using (var sceneMap = new SceneMap("maps/conquest11/map.xml", false))
+        using (var sceneMap = new SceneMap("maps/d-day-detailed.xml", false))
         {
-            Check(sceneMap.Geometry.Regions.Length == 344 && !sceneMap.Document.RepeatX, "conquest11 imports the exported finite map");
+            Check(sceneMap.Geometry.Regions.Length == 1195 && !sceneMap.Document.RepeatX, "conquest11 imports the exported finite map");
             Check(sceneMap.Scale == 8, "explicit map-to-scene unit conversion");
             Check(sceneMap.Geometry.Regions.All(region => {
                 var anchor = sceneMap.Anchor(region.Index);
@@ -161,7 +161,7 @@ public static class MapRuntimeSelfTest
         var scene = new CScene();
         ecGraphics.Instance().screenW = 568; ecGraphics.Instance().screenH = 320;
         scene.Init(null, 1, MAP_RENDER_MODE.LAYERED, unlinkedDefinition, false);
-        Check(scene.areaCount == 344 && scene.areaMark.size[0] == 0 && scene.zoneImage.All(image => image == null),
+        Check(scene.areaCount == 1195 && scene.areaMark.size[0] == 0 && scene.zoneImage.All(image => image == null),
             "scene skips old RAW and zone images");
         Check(scene.areaList.Any(area => area.info.sea) && scene.areaList.Any(area => !area.info.sea), "imported land/sea attributes reach game areas");
         Check(Enumerable.Range(0, scene.areaCount).All(id => scene.GetNumAdjacentAreas(id) == 0), "unconfigured links do not inherit map1 adjacency");

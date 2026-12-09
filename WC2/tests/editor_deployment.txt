@@ -1,0 +1,91 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+shot deployment-territory
+editor-widget depEnable
+editor-expect tool Enable
+editor-expect configuration false
+editor-target land
+editor-expect enabled true
+editor-widget configurationToggle
+editor-widget depAbandon
+editor-target
+editor-expect unowned true
+editor-expect armies 0
+editor-widget configurationToggle
+editor-widget depOwner
+editor-target
+editor-expect owner de
+editor-widget configurationToggle
+editor-widget depUnitsTab
+shot deployment-units
+editor-widget depChooseUnit
+shot deployment-catalog
+editor-widget depUnitType
+shot deployment-first-level
+editor-input depSearch armor
+editor-expect deployment-options 1
+editor-widget depRow0
+editor-widget depArmyType
+editor-input depSearch tank
+shot deployment-second-level
+editor-widget depCatalogBack
+editor-input depSearch de-infantry
+editor-expect deployment-options 0
+editor-widget depSearchClear
+editor-widget depUnitType
+editor-widget depRow0
+editor-input depSearch de-infantry
+shot deployment-search
+editor-expect deployment-options 1
+editor-widget depRow0
+editor-expect tool Unit
+shot deployment-tool-tray
+editor-target
+editor-expect armies 1
+editor-widget configurationToggle
+editor-widget depLevelUp
+editor-target
+editor-widget sideUnit0
+editor-expect unit-level 1
+editor-widget configurationToggle
+editor-widget depBuffAdd
+shot deployment-buffs
+editor-widget depRow0
+editor-target
+editor-widget sideUnit0
+editor-expect unit-buffs 8
+editor-widget configurationToggle
+editor-widget depStructuresTab
+shot deployment-structures
+editor-widget depCity
+editor-target
+editor-expect construction city
+editor-target
+editor-expect construction-level 2
+editor-widget depTrayMode
+editor-expect brush true
+editor-target down
+editor-target move
+editor-target move
+shot deployment-brush-held
+editor-target up
+editor-expect construction-level 3
+editor-widget depTrayUndo
+editor-expect construction-level 2
+editor-widget depTrayRedo
+editor-expect construction-level 3
+editor-widget depTrayMode
+editor-expect brush false
+editor-widget configurationToggle
+editor-widget depRadar
+editor-target
+editor-expect installation radar
+editor-widget depTrayMode
+editor-expect brush true
+editor-target
+shot deployment-brush
+editor-widget depTrayCancel
+editor-expect tool Select
+exit

@@ -20,8 +20,11 @@ public sealed partial class CScene
             data.AreaSize[1] = (int)MathF.Ceiling((bounds.Y + bounds.Height) * map.Scale) - y;
             var building=map.Presentation.Regions[id].Building*map.Scale;
             data.ArmyPos[0]=(int)MathF.Round(anchor.X);data.ArmyPos[1]=(int)MathF.Round(anchor.Y);
-            data.ConstructPos[0]=data.InstallationPos[0]=(int)MathF.Round(building.X);
-            data.ConstructPos[1]=data.InstallationPos[1]=(int)MathF.Round(building.Y);
+            data.ConstructPos[0]=(int)MathF.Round(building.X);
+            data.ConstructPos[1]=(int)MathF.Round(building.Y);
+            var installation=map.InstallationPoint(id);
+            data.InstallationPos[0]=(int)MathF.Round(installation.X);
+            data.InstallationPos[1]=(int)MathF.Round(installation.Y);
             areaData[id] = data;
             var info = new AreaInfo { enable = true, sea = data.Type == WATER_SEA,
                 areaType = map.Attributes.Types[id] switch { "capital"=>CAPITAL,"port"=>PORT,"large city"=>LARGE_CITY,"normal city"=>NORMAL_CITY,_=>NORMAL },

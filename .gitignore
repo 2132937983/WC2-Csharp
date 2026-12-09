@@ -86,6 +86,20 @@ captures/
 Thumbs.db
 desktop.ini
 
+# Local materials, editor projects and generated review artifacts
+/materials/
+/.idea/
+/.tmp-map-icons/
+/.tmp-map-source/
+/output/
+/tmp/
+/tools/map/review/
+/tools/test/
+/tools/evidence
+/tools/evidence*.png
+/tools/evidence*.json
+/docs/map-preview/
+
 # Python bytecode/cache
 __pycache__/
 *.py[cod]

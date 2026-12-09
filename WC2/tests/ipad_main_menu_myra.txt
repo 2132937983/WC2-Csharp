@@ -4,21 +4,21 @@ mark
 main-menu-check
 expectlog PASS native main menu:
 shot I1_native_menu
-click 910 630
+menu-panel-click main options
 wait 2
 expectlog Native main menu click: options
 shot I2_options
 back
 wait 1.5
 mark
-click 910 396
+menu-panel-click main conquest
 wait 1.5
 expectlog Native main menu click: conquest
 shot I3_conquest
 back
 wait 1.5
 mark
-click 910 714
+menu-panel-click main quit
 wait 0.4
 expectlog Native main menu click: quit
 mark

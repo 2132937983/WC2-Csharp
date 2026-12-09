@@ -34,7 +34,11 @@ internal sealed class HostPointerInput
         setMouse(desktop, sample.Position);
         setTouch(desktop, sample.IsLeftButtonDown ? sample.Position : null);
         context.Reset();
-        if (desktop.Root != null) processInput(desktop.Root, context);
+        // ShowModal adds a top-level widget outside Root. Route the admitted
+        // sample to that modal so file dialogs work without leaking to the map.
+        var modal=desktop.Widgets.LastOrDefault(w=>w.Visible&&w.IsModal);
+        if(modal!=null)processInput(modal,context);
+        else if (desktop.Root != null) processInput(desktop.Root, context);
         processEvents();
         desktop.UpdateLayout();
         desktop.RenderVisual();

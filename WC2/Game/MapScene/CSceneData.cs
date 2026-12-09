@@ -233,8 +233,9 @@ public sealed partial class CScene
         RefreshDocumentAdjacency();
     }
 
-    /// <summary>Empty in the original library (map editor leftover).</summary>
-    public void SaveAreaEnable(string areasEnableIn) { }
+    /// <summary>Completes the original editor hook using the original independent BIN format.</summary>
+    public void SaveAreaEnable(string areasEnableIn)=>AreaEnableFile.Write(GetPath(areasEnableIn),
+        Enumerable.Range(0,areaCount).Select(id=>areaList[id].info.enable).ToArray());
 
     /// <summary>Disables every area outside the given rectangle.</summary>
     public void AreaDisableOutofRect(int x, int y, int w, int h)

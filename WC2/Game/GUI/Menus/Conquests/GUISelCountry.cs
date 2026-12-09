@@ -1,3 +1,5 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 // this file holds the conquest selection logic
@@ -5,6 +7,7 @@ namespace WC2;
 /// <summary>Conquest country selection screen (gui/menus/conquests/GUISelCountry.cpp).</summary>
 public sealed class GUISelCountry : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     /// <summary>Private preview map (the anonymous namespace ActualConquestMap of the original).</summary>
     public sealed class ActualConquestMap
     {
@@ -168,7 +171,7 @@ public sealed class GUISelCountry : GUIElement
         /// Sea areas take part in the connectivity, but flags are only shown on enclaves with units.
         /// </summary>
         /// <param name="flags">output flag picture list</param>
-        public void PlaceFlagsWithComponents(List<GUISelBattle.ImageInfo> flags)
+        public void PlaceFlagsWithComponents(List<GUISelBattle.ImageInfo> flags, ecImage shadow = null)
         {
             // clear the enclaves, anchors and pending focus of the previous computation
             largestComponentAnchor.Clear();
@@ -397,10 +400,36 @@ public sealed class GUISelCountry : GUIElement
                 {
                     flag.x = scene.areaData[anchor.id].AreaPos[0] + scene.areaData[anchor.id].AreaSize[0] * 0.2f;
                     flag.y = scene.areaData[anchor.id].AreaPos[1] + scene.areaData[anchor.id].AreaSize[1] * 0.2f;
+                    if (scene.DocumentMap is { } map) {
+                        var point = map.FlagPoint(anchor.id); flag.x = point.X; flag.y = point.Y;
+                    }
+                    FitPreviewFlag(flag, scene.size[0], scene.size[1], shadow);
                 }
                 ++flagIndex;
             }
         }
+    }
+
+    // Clamp the full transformed artwork, not only its anchor. Camera/gameplay
+    // still use the highest-value area selected above.
+    internal static void FitPreviewFlag(GUISelBattle.ImageInfo flag, float width, float height, ecImage shadow = null)
+    {
+        if (flag.image == null || width <= 0 || height <= 0) return;
+        float left = float.PositiveInfinity, top = left, right = float.NegativeInfinity, bottom = right;
+        float cos = MathF.Cos(flag.rot), sin = MathF.Sin(flag.rot);
+        foreach (var image in new[] { flag.image, shadow }) {
+            if (image == null) continue;
+            var r = image.textureRect;
+            foreach (float x in new[] { -r.refx, r.w-r.refx })
+                foreach (float y in new[] { -r.refy, r.h-r.refy }) {
+                    float px = x*cos-y*sin, py = x*sin+y*cos;
+                    left=Math.Min(left,px); right=Math.Max(right,px);
+                    top=Math.Min(top,py); bottom=Math.Max(bottom,py);
+                }
+        }
+        flag.scale = Math.Min(flag.scale, Math.Min(width/Math.Max(.001f,right-left), height/Math.Max(.001f,bottom-top)));
+        flag.x = Math.Clamp(flag.x, -left*flag.scale, Math.Max(-left*flag.scale,width-right*flag.scale));
+        flag.y = Math.Clamp(flag.y, -top*flag.scale, Math.Max(-top*flag.scale,height-bottom*flag.scale));
     }
 
     public GUIButton buttonBack;
@@ -491,108 +520,16 @@ public sealed class GUISelCountry : GUIElement
         var graphics = ecGraphics.Instance();
         float listLeft = graphics.widthMode == 3 ? 892f : xBase + 414f;
         if (x < 0 || x >= listLeft || y < 0 || y >= graphics.screenH) return;
-        var camera = scene.camera;
-        float oldScale = camera.scale;
-        float minScale = camera.MinimumScale;
-        float zoom = Math.Clamp(oldScale * MathF.Pow(1.15f, delta), minScale, camera.MaximumScale);
-        float localX = x - graphics.screenW / 2f, localY = y - graphics.screenH / 2f;
-        float worldX = camera.centerPos[0] + localX / oldScale;
-        float worldY = camera.centerPos[1] + localY / oldScale;
-        camera.SetPosAndScale(worldX - localX / zoom, worldY - localY / zoom, zoom);
+        scene.ZoomPreviewAt(x, y, MathF.Pow(1.15f, delta));
     }
 
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         ActualConquestMap actualMap = pActualConquestMap;
         if (actualMap != null)
         {
-            actualMap.scene.documentHighlightCountryId = guiCountryList.GetSelCountryID();
-            // apply the conquest map camera: world coordinates to the current screen viewport
-            actualMap.scene.camera.Apply();
-            // draw the map background first, then the area color layer
-            if (actualMap.scene.background != null)
-            {
-                float width = actualMap.scene.camera.mapSize[0];
-                float halfView = actualMap.scene.camera.screenHalfSize[0] /
-                                 actualMap.scene.camera.scale;
-                if (actualMap.scene.mapWrapX &&
-                    actualMap.scene.camera.centerPos[0] - halfView <
-                    actualMap.scene.camera.topLeftPos[0])
-                {
-                    actualMap.scene.camera.renderOffsetX = -width;
-                    actualMap.scene.camera.Apply();
-                    actualMap.scene.background.Render(actualMap.scene.camera);
-                }
-                actualMap.scene.camera.renderOffsetX = 0.0f;
-                actualMap.scene.camera.Apply();
-                actualMap.scene.background.Render(actualMap.scene.camera);
-                if (actualMap.scene.mapWrapX &&
-                    actualMap.scene.camera.centerPos[0] + halfView >
-                    actualMap.scene.camera.topLeftPos[0] + width)
-                {
-                    actualMap.scene.camera.renderOffsetX = width;
-                    actualMap.scene.camera.Apply();
-                    actualMap.scene.background.Render(actualMap.scene.camera);
-                    actualMap.scene.camera.renderOffsetX = 0.0f;
-                    actualMap.scene.camera.Apply();
-                }
-            }
-            int areaCount = Math.Min(actualMap.scene.areaCount, actualMap.scene.areaList.Count);
-            if (actualMap.scene.mapRenderMode == MAP_RENDER_MODE.LAYERED)
-                areaCount = 0;
-            // every enabled area: country color for owned areas, a common translucent color for the sea
-            for (int areaId = 0; areaId < areaCount; ++areaId)
-            {
-                CArea area = actualMap.scene.areaList[areaId];
-                ecImage zone = actualMap.scene.zoneImage[areaId];
-                if (area == null || zone == null || !area.info.enable) continue;
-                uint color = 0x50708080u;
-                if (area.country != null)
-                {
-                    // like CSceneRender::RenderAreasType: r, g, b, a are consecutive bytes used as the color
-                    color = area.country.ColorRGBA;
-                }
-                else if (area.info.sea)
-                {
-                    color = 0x507090A0u;
-                }
-                zone.SetColor(color, -1);
-                zone.RenderEx(actualMap.scene.areaData[areaId].AreaPos[0],
-                              actualMap.scene.areaData[areaId].AreaPos[1],
-                              0f, g_contenscalefactor == 1.0f ? 2f : 1f, 0f);
-            }
-
-            // find the scene country of the entry selected in the list on the right
-            string selectedCountryId = guiCountryList.GetSelCountryID();
-            CCountry selectedCountry = null;
-            if (selectedCountryId != null)
-            {
-                foreach (CCountry country in actualMap.countries)
-                {
-                    if (country.id == selectedCountryId)
-                    {
-                        selectedCountry = country;
-                        break;
-                    }
-                }
-            }
-            if (selectedCountry != null)
-            {
-                // overlay the flashing alpha on every area of the selected country as highlight
-                for (int areaId = 0; areaId < areaCount; ++areaId)
-                {
-                    CArea area = actualMap.scene.areaList[areaId];
-                    ecImage zone = actualMap.scene.zoneImage[areaId];
-                    if (area == null || zone == null || !area.info.enable ||
-                        area.country != selectedCountry) continue;
-                    uint color = selectedCountry.ColorRGBA;
-                    zone.SetColor(color, -1);
-                    zone.SetAlpha(actualMap.scene.flashTimer, -1);
-                    zone.RenderEx(actualMap.scene.areaData[areaId].AreaPos[0],
-                                  actualMap.scene.areaData[areaId].AreaPos[1],
-                                  0f, g_contenscalefactor == 1.0f ? 2f : 1f, 0f);
-                }
-            }
+            actualMap.scene.RenderPreview(guiCountryList.GetSelCountryID());
         }
         else
         {
@@ -820,6 +757,17 @@ public sealed class GUISelCountry : GUIElement
         }
         xMinimap = centerX;
         yMinimap = centerY;
+            NativeView = new NativeBoundView(this, "country-selection", () => (guiConquestIntro == null || !guiConquestIntro.IsShown) && (guiCountryIntro == null || !guiCountryIntro.IsShown));
+        NativeView.Bind("back", buttonBack);
+        NativeView.Bind("buyMedals", guiMedal.buttonAdd, guiMedal);
+        NativeView.Bind("ok", buttonOk);
+        NativeView.Bind("intro", buttonConquestIntro);
+        NativeView.Bind("countryIntro", buttonCountryIntro);
+        NativeView.Layout("listBounds", guiCountryList);
+        guiCountryList.NativeSurface.InputAllowed = () => (guiConquestIntro == null || !guiConquestIntro.IsShown) && (guiCountryIntro == null || !guiCountryIntro.IsShown);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native country-selection XML loaded");
     }
 
 
@@ -948,7 +896,7 @@ public sealed class GUISelCountry : GUIElement
         }
         if (pActualConquestMap != null)
         {
-            pActualConquestMap.PlaceFlagsWithComponents(imageFlag);
+            pActualConquestMap.PlaceFlagsWithComponents(imageFlag, imageFlagShadow);
         }
     }
 

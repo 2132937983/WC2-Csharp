@@ -1,0 +1,12 @@
+wait 4.5
+conquest 11
+wait 4
+click 552 302
+wait 5
+click 337 272
+wait 1
+mark
+save-ui-check
+expectlog PASS native save UI:
+expectlog PASS actual save roundtrip:
+exit

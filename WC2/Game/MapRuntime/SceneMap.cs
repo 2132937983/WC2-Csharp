@@ -61,7 +61,14 @@ public sealed class SceneMap : IDisposable
     }
     public int HitTest(float sceneX, float sceneY) => Geometry.HitTest(sceneX / Scale, sceneY / Scale) ?? 0xffff;
     public Vector2 Anchor(int id) => Presentation.Regions[id].Army*Scale;
-    public Vector2 FlagPoint(int id) => Presentation.Regions[id].Building*Scale;
+    public Vector2 FlagPoint(int id) => Presentation.Regions[id].Flag*Scale;
+    public Vector2 InstallationPoint(int id) => Presentation.Regions[id].Installation*Scale;
+    public float RecruitIndicatorScale(int id, float spriteHeight)
+    {
+        var bounds = Geometry.Regions[id].Bounds;
+        float extent = Math.Min(Presentation.Spans[id], Math.Min(bounds.Width, bounds.Height));
+        return extent * Scale * .6f / Math.Max(1, spriteHeight);
+    }
     public void PrepareRenderer()
     {
         var graphics = ecGraphics.Instance();
@@ -118,12 +125,6 @@ public sealed class SceneMap : IDisposable
                 area.country == currentCountry && (skip || area != scene.areaSelected))
                 overlays.Add(new(area.id, new Color { PackedValue = CScene.FlashAreaColor(area.country.ColorRGBA, scene.flashTimer) }));
         }
-        if (scene.areaSelected is { } selectedArea)
-            for (int index = 0; index < scene.GetNumAdjacentAreas(selectedArea.id); index++) {
-                int id = scene.GetAdjacentAreaID(selectedArea.id, index);
-                if (scene.ShouldHighlightAdjacentArea(id, skip))
-                    overlays.Add(new(id, new Color { PackedValue = scene.GetAdjacentAreaColor(id) }, true));
-            }
         return overlays;
     }
     public void Render(CScene scene)

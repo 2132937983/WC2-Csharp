@@ -5,6 +5,7 @@ public sealed class GUIMainMenu : GUIElement
 {
     public GUIImage guiMainButton;
     internal MyraXml.NativeMenuView nativeEntries;
+    private ecTexture editorCaptionTexture;
     internal MyraXml.NativeCampaignView nativeCampaign;
     public GUIImage guiSelCampaigns;
     public GUIImage guiSelMultiplayer;
@@ -30,6 +31,7 @@ public sealed class GUIMainMenu : GUIElement
     public GUIButton buttonTutorial;
     public GUIButton buttonCommander;
     public GUIButton buttonQuitGame;
+    public GUIButton buttonEditor;
     public GUIButton buttonMoreGame;
     public ecImage xC0;
     public ecTexture textureMainBg;
@@ -86,6 +88,8 @@ public sealed class GUIMainMenu : GUIElement
         if (IsDisposed) return;
 
         nativeEntries?.Dispose(); nativeEntries = null;
+        s_TextureRes.image.Remove("m_buttontext_editor.png");
+        if(editorCaptionTexture != null) { ecGraphics.Instance().FreeTexture(editorCaptionTexture); editorCaptionTexture=null; }
         nativeCampaign?.Dispose(); nativeCampaign = null;
         imageMainBg = null;
         if (textureMainBg != null)
@@ -335,6 +339,11 @@ public sealed class GUIMainMenu : GUIElement
         buttonLoadCampaign = nativeCampaign.Button("load"); buttonLoadCampaign.soundBtn = true;
         buttonBackCampaign = nativeCampaign.Button("back");
 
+        var captionReference = s_TextureRes.GetImage("m_buttontext_commander.png");
+        editorCaptionTexture = ecGraphics.Instance().LoadTexture("ui/scenario-editor/menu-editor@2x.png");
+        editorCaptionTexture.SetHd(!wideLayout);
+        s_TextureRes.CreateImage("m_buttontext_editor.png", editorCaptionTexture, 0, 0,
+            captionReference.w, captionReference.h, captionReference.refx, captionReference.refy);
         nativeEntries = new MyraXml.NativeMenuView(this,
             wideLayout ? "ui/main-menu-tablet.xmmp" : "ui/main-menu-phone.xmmp");
         guiMainButton.AddChild(nativeEntries);
@@ -344,6 +353,7 @@ public sealed class GUIMainMenu : GUIElement
         buttonCommander = nativeEntries.Button("commander");
         buttonOptions = nativeEntries.Button("options");
         buttonQuitGame = nativeEntries.Button("quit");
+        buttonEditor = nativeEntries.Button("editor");
         buttonMultiPlayer = null;
         // Programmatic transitions retain their original button references.
         foreach (var button in new[] { buttonConquest, buttonTutorial, buttonCommander, buttonOptions, buttonQuitGame })
@@ -573,6 +583,9 @@ public sealed class GUIMainMenu : GUIElement
             return base.OnEvent(evt);
         }
 
+        if (button == buttonEditor) {
+            CStateManager.Instance().SetCurState(EDIT); return true;
+        }
         CCSoundBox soundBox = null;
         if (button == buttonCampaign)
         {

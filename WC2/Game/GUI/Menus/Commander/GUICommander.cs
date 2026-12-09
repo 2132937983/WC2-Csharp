@@ -1,3 +1,5 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 // this file holds the main body of the headquarters (commander) screen
@@ -5,6 +7,7 @@ namespace WC2;
 /// <summary>Commander screen: rank, war medals and upgrades (gui/menus/commander/GUICommander.cpp).</summary>
 public sealed class GUICommander : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
     private const float kCommanderNameTextScale = 0.9f;
     private const float kCommanderIntroTextScale = 0.65f;
 
@@ -77,6 +80,7 @@ public sealed class GUICommander : GUIElement
     /// <summary>Draws the background, the commander portrait, the intro texts and the upgrade effect.</summary>
     public override void OnRender()
     {
+        NativeView?.Synchronize();
         imageCommonBg.Render(0f, 0f);
 
         if (ecGraphics.Instance().widthMode == 3)
@@ -474,5 +478,14 @@ public sealed class GUICommander : GUIElement
         }
 
         SetCommanderInfo();
+            NativeView = new NativeBoundView(this, "commander");
+        NativeView.Bind("back", buttonBack);
+        NativeView.Bind("buyMedals", guiMedal.buttonAdd, guiMedal);
+        NativeView.Bind("upgrade", guiUpgradeButton);
+        NativeView.Bind("rank", guiCommanderMedal);
+        for (int i = 0; i < 6; i++) NativeView.Bind("medal" + i, guiWarMedal[i]);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
+        Log("Native commander XML loaded");
     }
 }

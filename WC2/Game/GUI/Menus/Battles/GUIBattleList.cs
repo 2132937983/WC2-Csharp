@@ -1,8 +1,11 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Scrolling level list of the battle selection screen (gui/menus/battles/GUIBattleList.cpp).</summary>
 public sealed class GUIBattleList : GUIElement
 {
+    internal NativeSelectionList NativeSurface { get; private set; }
     public List<GUIBattleItem> battleItem = new();
     public float hBattleItem;
     public float dyBattleItem;
@@ -23,11 +26,12 @@ public sealed class GUIBattleList : GUIElement
     /// <summary>The original only builds the empty item vector and the touch inertia; the scalars are set by Init.</summary>
     public GUIBattleList() { }
 
-    /// <summary>battleItem only references the children; the child tree frees them.</summary>
+    /// <summary>battleItem owns detached entry visuals; its native surface owns input.</summary>
     public override void Dispose()
     {
         if (IsDisposed) return;
         base.Dispose();
+        foreach (var item in battleItem) item.Dispose();
     }
 
     /// <summary>
@@ -111,6 +115,7 @@ public sealed class GUIBattleList : GUIElement
     {
         touchInertia.Init();
         touched = false;
+        touchMoved = false;
     }
 
     /// <summary>
@@ -147,7 +152,6 @@ public sealed class GUIBattleList : GUIElement
 
         item.GetPos(out float itemX, out float itemY);
         item.SetPos(itemX - selectedOffset, itemY);
-        MoveToFront(item);
 
         // OTHER/7 = the level selection changed; handled by the parent GUISelBattle
         var selectEvent = Event.Gui(Event.Info.GUIInfo.OTHER, this, 7);
@@ -176,6 +180,18 @@ public sealed class GUIBattleList : GUIElement
     /// item under the finger when it was no drag.
     /// </summary>
     public override bool OnEvent(Event evt)
+    {
+        if (evt.type == Event.GUI && evt.info.gui.type == Event.Info.GUIInfo.BUTTON &&
+            NativeSurface?.ItemFor(evt.info.gui.ptr) is { } item)
+        {
+            int index = battleItem.IndexOf((GUIBattleItem)item);
+            if (index >= 0 && index != selectedLevel) { ResetSelect(); SetSelect(index); }
+            return true;
+        }
+        return base.OnEvent(evt);
+    }
+
+    private bool ScrollGesture(Event evt)
     {
         if (evt.type != Event.TOUCH)
         {
@@ -268,15 +284,7 @@ public sealed class GUIBattleList : GUIElement
                 }
 
                 touched = false;
-                if (!touchMoved)
-                {
-                    int level = GelSelItem(touchX, touchY);
-                    if (level >= 0 && level != selectedLevel)
-                    {
-                        ResetSelect();
-                        SetSelect(level);
-                    }
-                }
+
                 return false;
             }
 
@@ -337,7 +345,7 @@ public sealed class GUIBattleList : GUIElement
 
             var item = new GUIBattleItem();
             item.Init(series, level, itemRect);
-            AddChild(item, true);
+
             battleItem.Add(item);
 
             item.rank = g_Commander.GetNumBattleStars(series, level);
@@ -364,5 +372,11 @@ public sealed class GUIBattleList : GUIElement
                 itemY += dyBattleItem;
             }
         }
+        NativeSurface = new NativeSelectionList(this, battleItem, evt => ScrollGesture(evt),
+            () => touchMoved, ResetTouchState);
+        AddChild(NativeSurface);
+        hBattleItem = NativeSurface.RowHeight;
+        dyBattleItem = NativeSurface.RowSpacing;
+        selectedOffset = NativeSurface.SelectedOffset;
     }
 }

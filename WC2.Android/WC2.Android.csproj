@@ -39,6 +39,8 @@
     <Compile Include="..\WC2\Host\ConquestListSelfTest.cs" Link="Host\ConquestListSelfTest.cs" />
     <Compile Include="..\WC2\Host\CampaignUiSelfTest.cs" Link="Host\CampaignUiSelfTest.cs" />
     <Compile Include="..\WC2\Host\OptionsUiSelfTest.cs" Link="Host\OptionsUiSelfTest.cs" />
+    <Compile Include="..\WC2\Host\SaveUiSelfTest.cs" Link="Host\SaveUiSelfTest.cs" />
+    <Compile Include="..\WC2\Host\MenuPanelsSelfTest.cs" Link="Host\MenuPanelsSelfTest.cs" />
   </ItemGroup>
 
   <ItemGroup>
