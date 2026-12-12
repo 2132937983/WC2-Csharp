@@ -1,0 +1,43 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-expect configuration-clear true
+shot fullscreen-map-components
+editor-widget mapRow0
+editor-expect configuration-clear true
+shot fullscreen-map-resources
+editor-widget countryTab
+editor-expect configuration-clear true
+shot fullscreen-faction-order
+editor-widget factionAdd
+shot responsive-faction-basic
+editor-widget factionEconomyTab
+shot responsive-faction-economy
+editor-widget factionBasicTab
+editor-widget factionCommander
+editor-expect configuration-clear true
+shot fullscreen-commanders
+editor-widget factionPickNext
+editor-widget factionPickRow0
+editor-widget factionCancel
+editor-widget unitTab
+shot responsive-tools-territory
+editor-widget depStructuresTab
+shot responsive-tools-structures
+editor-widget depUnitsTab
+shot responsive-tools-units
+editor-widget depChooseUnit
+editor-widget depQuickCatalog
+editor-expect configuration-clear true
+shot fullscreen-unit-catalog
+editor-widget depRow0
+editor-widget depQuickAdvanced
+editor-expect configuration-clear true
+shot fullscreen-unit-order
+editor-widget depOrderReset
+editor-expect palette-first am-infantry
+editor-widget depOrderNext
+editor-widget depOrderRow11
+editor-expect configuration-clear true
+shot fullscreen-unit-order-next
+exit

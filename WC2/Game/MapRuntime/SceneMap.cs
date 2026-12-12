@@ -96,7 +96,10 @@ public sealed class SceneMap : IDisposable
     public Color BaseRegionColor(CScene scene, int id, bool skip, CCountry currentCountry)
     {
         var area = scene.areaList[id];
-        if (!area.info.enable) return new Color(0, 0, 0, 170);
+        // The renderer supplies the original textured surface for disabled areas.
+        // Do not replace that material with a flat gray or an ownership tint.
+        if (!area.info.enable)
+            return Color.Transparent;
         if (!skip && area == scene.areaSelected) return Color.Transparent;
         if (area.country != null) {
             if (scene.documentHighlightCountryId == null) {
@@ -159,7 +162,8 @@ public sealed class SceneMap : IDisposable
         var current = scene.newRoundFlashing ? g_GameManager.GetCurCountry() : null;
         renderer.Draw(transform, view, Scale * zoom * graphics.layoutToScreenMultiplier[0], graphics.screenClip,
             id => BaseRegionColor(scene, id, skip, current), AreaOverlays(scene, skip, current),
-            !skip && scene.areaSelected?.info.enable == true ? scene.areaSelected.id : -1,id=>scene.areaList[id].info.enable,!scene.documentDeferAnnotations);
+            !skip && scene.areaSelected?.info.enable == true ? scene.areaSelected.id : -1,id=>scene.areaList[id].info.enable,!scene.documentDeferAnnotations,
+            id => scene.areaList[id].info.sea);
     }
     public void RenderAnnotations(CScene scene, bool markers = true, bool names = true)
     {

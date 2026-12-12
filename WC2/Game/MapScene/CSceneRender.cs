@@ -261,7 +261,7 @@ public sealed partial class CScene
         int SelectedAreaID = -1;
         if (!g_GameManager.SkipMode)
         {
-            if (areaSelected != null && areaSelected.id >= 0)
+            if (areaSelected != null && areaSelected.info.enable && areaSelected.id >= 0)
             {
                 SelectedAreaID = areaSelected.id;
                 ecImage selectedZone = zoneImage[SelectedAreaID];
@@ -330,9 +330,6 @@ public sealed partial class CScene
         }
 
         RenderAdjacentLinks();
-
-        if (DocumentMap == null && !g_GameManager.SkipMode && areaSelected?.info.enable == true)
-            RenderSelectedZoneOutline(xFactor);
 
         if (!mapWrapX && mapRenderMode == MAP_RENDER_MODE.LEGACY)
             background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);

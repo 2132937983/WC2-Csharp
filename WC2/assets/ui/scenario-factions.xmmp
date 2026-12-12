@@ -5,29 +5,49 @@
       <RoutedLegacyButton Id="factionEdit" Left="88" Top="0" Width="82" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="编辑所选" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionFork" Left="176" Top="0" Width="82" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="复制势力" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <LegacyCaption Id="factionCurrent" Left="264" Top="4" Width="128" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
-      <VerticalStackPanel Left="0" Top="31" Width="392" Spacing="3" HorizontalAlignment="Left" VerticalAlignment="Top">
-        <RoutedLegacyButton Id="factionRow0" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-        <RoutedLegacyButton Id="factionRow1" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-        <RoutedLegacyButton Id="factionRow2" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-        <RoutedLegacyButton Id="factionRow3" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-        <RoutedLegacyButton Id="factionRow4" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-      </VerticalStackPanel>
+      <Panel Left="0" Top="31" Width="392" Spacing="3" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <RoutedLegacyButton Id="factionRow0" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="factionRow1" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="factionRow2" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="factionRow3" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="factionRow4" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="factionRow5" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow6" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow7" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow8" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow9" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow10" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow11" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow12" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow13" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow14" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow15" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow16" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow17" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow18" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow19" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow20" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow21" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow22" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="factionRow23" Width="392" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      </Panel>
       <RoutedLegacyButton Id="factionPrevious" Left="0" Top="172" Width="32" Height="24" NormalImage="buttontext_prev.png" PressedImage="buttontext_prev_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <LegacyCaption Id="factionPage" Left="48" Top="179" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionUp" Left="208" Top="173" Width="66" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="上移" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionDown" Left="282" Top="173" Width="66" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="下移" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionNext" Left="360" Top="172" Width="32" Height="24" NormalImage="buttontext_next.png" PressedImage="buttontext_next_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="factionCompose" Caption="编排顺序" Width="110" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
     </Panel>
     <Panel Id="factionForm" Visible="False">
       <RoutedLegacyButton Id="factionBasicTab" Left="0" Top="0" Width="112" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="基本资料" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionEconomyTab" Left="128" Top="0" Width="112" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="经济与科技" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionColorTab" Left="256" Top="0" Width="112" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="地图颜色" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <Panel Id="factionBasicPage" Top="30" Height="142" VerticalAlignment="Top">
-        <LegacyCaption Text="ID" Left="4" Top="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="派系名称" Left="4" Top="34" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="将领" Left="4" Top="64" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="控制" Left="4" Top="94" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="失败条件" Left="4" Top="124" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Text="ID" Left="4" Top="4" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionBasicPageLabel0" />
+        <LegacyCaption Text="派系名称" Left="4" Top="34" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionBasicPageLabel1" />
+        <LegacyCaption Text="将领" Left="4" Top="64" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionBasicPageLabel2" />
+        <LegacyCaption Text="控制" Left="4" Top="94" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionBasicPageLabel3" />
+        <LegacyCaption Text="失败条件" Left="4" Top="124" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionBasicPageLabel4" />
         <RoutedLegacyButton Id="factionId" Left="68" Top="0" Width="178" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionName" Left="68" Top="30" Width="178" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionCommander" Left="68" Top="60" Width="178" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
@@ -40,22 +60,22 @@
         <LegacyFactionPreview Id="factionPortrait" Kind="portrait" Left="272" Top="61" Width="84" Height="81" HorizontalAlignment="Left" VerticalAlignment="Top" />
       </Panel>
       <Panel Id="factionEconomyPage" Top="30" Height="142" Visible="False" VerticalAlignment="Top">
-        <LegacyCaption Text="经济" Left="4" Top="4" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="工业" Left="4" Top="32" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="税收倍率" Left="4" Top="60" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="科技等级" Left="4" Top="88" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="阵营" Left="4" Top="116" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Text="经济" Left="4" Top="4" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel0" />
+        <LegacyCaption Text="工业" Left="4" Top="32" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel1" />
+        <LegacyCaption Text="税收倍率" Left="4" Top="60" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel2" />
+        <LegacyCaption Text="科技等级" Left="4" Top="88" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel3" />
+        <LegacyCaption Text="阵营" Left="4" Top="116" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel4" />
         <RoutedLegacyButton Id="factionMoney" Left="94" Top="0" Width="190" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionIndustry" Left="94" Top="28" Width="190" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionTax" Left="94" Top="56" Width="190" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="techMinus" Left="94" Top="84" Width="32" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="-" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionTech" Left="132" Top="84" Width="114" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="techPlus" Left="252" Top="84" Width="32" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="+" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="1 - 5" Left="302" Top="88" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Text="1 - 5" Left="302" Top="88" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel5" />
         <RoutedLegacyButton Id="allianceMinus" Left="94" Top="112" Width="32" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="-" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="factionAlliance" Left="132" Top="112" Width="114" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="alliancePlus" Left="252" Top="112" Width="32" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="+" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="a - z" Left="302" Top="116" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Text="a - z" Left="302" Top="116" FontSize="12" HorizontalAlignment="Left" VerticalAlignment="Top" Id="factionEconomyPageLabel6" />
       </Panel>
       <Panel Id="factionColorPage" Top="30" Height="142" Visible="False" VerticalAlignment="Top">
         <LegacyFactionColorPicker Id="factionColorPicker" Left="4" Top="0" Width="224" Height="142" HorizontalAlignment="Left" VerticalAlignment="Top" />
@@ -105,6 +125,30 @@
       <RoutedLegacyButton Id="factionPickRow10" Left="34" Top="168" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <LegacyFactionPreview Id="factionPickImage11" Left="220" Top="168" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" />
       <RoutedLegacyButton Id="factionPickRow11" Left="254" Top="168" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      <RoutedLegacyButton Id="factionPickRow12" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow13" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow14" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow15" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow16" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow17" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow18" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow19" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow20" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow21" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow22" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <RoutedLegacyButton Id="factionPickRow23" Left="34" Top="28" Width="178" Height="26" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage12" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage13" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage14" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage15" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage16" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage17" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage18" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage19" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage20" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage21" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage22" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+      <LegacyFactionPreview Id="factionPickImage23" Left="0" Top="28" Width="30" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
     </Panel>
   </Panel>
 </Project>

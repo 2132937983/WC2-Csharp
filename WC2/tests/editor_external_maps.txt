@@ -1,0 +1,22 @@
+#! Run --test-map-runtime tmp/map-import-validation-2 first; use its map-import-user as --documents.
+wait 9
+mark
+editor-external-map-fixture new
+expectlog PASS external new map loads
+wait 3
+shot external-new-disabled-surfaces
+editor-widget configurationToggle
+shot external-map-catalog
+editor-import-map-path tmp/map-import-validation-2/external-source/entrance.json
+wait 3
+editor-expect confirming true
+shot external-import-confirm
+editor-widget confirmYes
+editor-expect regions 3
+editor-widget closeConfiguration
+wait 3
+editor-expect regions 3
+editor-external-map-fixture legacy
+expectlog PASS external legacy map loads
+shot external-legacy-disabled-surfaces
+exit

@@ -41,19 +41,18 @@ public sealed class LegacySprite : Widget
 }
 
 /// <summary>Preserve the game's bitmap font and localized caption rendering.</summary>
-public sealed class LegacyCaption : Widget, IDisposable
+public sealed class LegacyCaption : Widget
 {
     private string value;
     public string Text { get => value; set { if (this.value == value) return; this.value = value; InvalidateMeasure(); } }
     public bool Wrap { get; set; }
+    public bool Centered {get;set;}
     public Color TextColor { get; set; } = new(51, 49, 62);
-    public string PlateTexture { get; set; }
     public float FontSize { get; set; }
     private float FontScale => FontSize>0&&text.font?.fontHeight>0?FontSize/text.font.fontHeight:1;
-    private ecTexture plateTexture;
-    private ecImage plate;
     private readonly ecText text = new();
     private string displayed;
+    internal GUIRect LastInkBounds {get;private set;}
     private void Prepare(int width)
     {
         if (text.font == null) text.Init(g_FontHt);
@@ -63,7 +62,7 @@ public sealed class LegacyCaption : Widget, IDisposable
     protected override Point InternalMeasure(Point availableSize)
     {
         Prepare(availableSize.X);
-        if (FontSize>0 || !string.IsNullOrEmpty(PlateTexture)) {
+        if (FontSize>0) {
             var ink = text.GetInkBounds();
             return new Point((int)Math.Ceiling(Math.Max(ink.w,text.GetStringWidth(0,true))*FontScale), (int)Math.Ceiling(ink.h*FontScale));
         }
@@ -75,19 +74,18 @@ public sealed class LegacyCaption : Widget, IDisposable
         Prepare(Bounds.Width);
         LegacyVisual.Draw(this, context, (rect, opacity) => {
             float x=rect.x,y=rect.y,scale=FontScale;var ink=text.GetInkBounds();
-            if(!string.IsNullOrEmpty(PlateTexture)) {
-                if(plate == null){plateTexture=ecGraphics.Instance().LoadTexture(PlateTexture);plate=new ecImage(plateTexture,0,0,plateTexture.w,plateTexture.h);}
-                float unit=ecGraphics.Instance().widthMode==3?2:1;
-                plate.SetAlpha(opacity,-1);
-                plate.Render(x-7*unit,y-4*unit,ink.w*scale+14*unit,ink.h*scale+8*unit);
-            }
-            if(FontSize>0||plate!=null){x-=ink.x*scale;y-=ink.y*scale;}
+            // Myra positions this text widget inside its padded parent. The
+            // bitmap font's bearing is normalized here; backgrounds belong to
+            // the parent and are drawn by Myra's normal background mechanism.
+            if(FontSize>0){x-=ink.x*scale;y-=ink.y*scale;}
+            if(Centered)x+=(rect.w-ink.w*scale)/2;
+            x=MathF.Round(x);y=MathF.Round(y);
+            LastInkBounds=new GUIRect(x+ink.x*scale,y+ink.y*scale,ink.w*scale,ink.h*scale);
             var color = TextColor;
             for (var p = Parent; p != null; p = p.Parent)
                 if (p is Myra.Graphics2D.UI.Button button && button.IsPressed) { color *= 210 / 255f; break; }
             text.SetColor(color.PackedValue); text.SetAlpha(opacity);
-            ecTextDrawScaled(text,MathF.Round(x),MathF.Round(y),TextAlign.LEFT_ALIGNED,scale);
+            ecTextDrawScaled(text,x,y,TextAlign.LEFT_ALIGNED,scale);
         });
     }
-    public void Dispose(){ecGraphics.Instance().FreeTexture(plateTexture);plateTexture=null;plate=null;}
 }

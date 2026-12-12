@@ -101,7 +101,7 @@ public sealed class GUIBank : GUIElement
                 moneyGain = 60;
             }
 
-            if (medalCost != 0)
+            if (medalCost != 0 && !g_GameManager.IsPlayground)
             {
                 country = g_GameManager.GetCurCountry();
                 country.industry += industryGain;

@@ -1,5 +1,12 @@
 // Compact graph regions: spatial seeds, a bounded indexed frontier, then
 // connectivity-preserving boundary transfers toward random size quotas.
+/** 在已知连通组件内生成紧凑分组；返回每节点的全局组标签，长度等于 centers.size()。
+ * centers 仅用于空间评分，graph 才是权威邻接；components 必须完整覆盖节点，
+ * counts 与组件一一对应且满足 1 <= counts[i] <= components[i].size()。
+ * 调用方负责这些前置条件及 variation 的范围（通常0..1）。
+ * 配额按碎片数量随机分配；连通性和紧凑性优先，最终大小不保证精确达到配额。
+ * 本函数不修改输入图、坐标或组件；相同输入/种子可复现结果。
+ */
 std::vector<int> compactHexGroups(const std::vector<Point>& centers,
     const std::vector<std::vector<std::size_t>>& graph,
     const std::vector<std::vector<std::size_t>>& components,
@@ -17,6 +24,8 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
         return (hash(ix,iy,salt)*(1-u)+hash(ix+1,iy,salt)*u)*(1-v)+
             (hash(ix,iy+1,salt)*(1-u)+hash(ix+1,iy+1,salt)*u)*v;
     };
+    // 带反向位置表的最小堆：每节点最多一个堆项，改善优先级时原地上浮。
+    // 避免普通优先队列反复插入旧项造成大图内存膨胀。
     std::vector<int> labels(n,-1);
     std::vector<bool> settled(n,false),isSeed(n,false);
     std::vector<double> priority(n,std::numeric_limits<double>::infinity());
@@ -39,6 +48,8 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
             if(best==i)break;swapHeap(i,best);i=best;
         }return node;
     };
+    // ① 组件内最远点选种，候选数有上限；缓存最近 seed 距离，避免全量两两比较。
+    // variation 不参与选种，调随机强度时不会重新抽出另一套分区布局。
     for(std::size_t c=0;c<components.size();++c){
         const auto& nodes=components[c];const auto k=counts[c];
         const auto base=seeds.size();
@@ -61,6 +72,7 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
             if(part+1<k&&next==seed)for(const auto node:nodes)if(!isSeed[node]){next=node;break;}
             seed=next;
         }
+        // 权重在0.8..1.2之间；二分极端组合对应约40:60，至少为每个剩余组留一个节点。
         double weightSum=0;std::vector<double> weights(k);
         for(auto& weight:weights){weight=.8+.4*random();weightSum+=weight;}
         auto remaining=nodes.size();double remainingWeight=weightSum;
@@ -75,6 +87,8 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
             wavelengths.push_back(spacing*std::sqrt(static_cast<double>(nodes.size())/k)*1.3);
         }
     }
+    // ② 从固定 seed 沿输入图推进。只有已出堆节点才能扩展，seed 不被覆盖，
+    // 新节点经实际图边加入已有组；空间距离和低频噪声只影响扩展优先级。
     const auto grow=[&](double intensity){
         std::fill(labels.begin(),labels.end(),-1);std::fill(settled.begin(),settled.end(),false);
         std::fill(isSeed.begin(),isSeed.end(),false);std::fill(position.begin(),position.end(),n);
@@ -94,6 +108,7 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
     };
     // Relax spatial seeds before applying any noise. This improves size and
     // compactness without letting the intensity knob change the seed layout.
+    // ③ 先做无噪声生长和至多四轮质心松弛，再按用户强度做最终生长。
     grow(0);
     for(int pass=0;pass<4&&seeds.size()>1;++pass){
         std::vector<Point> sums(seeds.size(),{0,0});
@@ -111,6 +126,9 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
     // vertex or the last member is forbidden; receiving cells share a real edge.
     std::vector<std::uint32_t> visited(n,0);std::uint32_t stamp=0;
     std::vector<std::size_t> queue,order(n);std::iota(order.begin(),order.end(),0);
+    // 模拟删除单个候选节点：其同组邻居必须能绕开它互相到达。
+    // 在组本来连通的前提下，这等价于检查该节点不是割点；不先改标签再回退。
+    // 访问时间戳避免每次 BFS 都清空整张图的标记数组。
     const auto removable=[&](std::size_t node){
         const auto owner=labels[node];std::vector<std::size_t> frontier;
         for(const auto next:graph[node])if(labels[next]==owner&&std::find(frontier.begin(),frontier.end(),next)==frontier.end())frontier.push_back(next);
@@ -125,6 +143,9 @@ std::vector<int> compactHexGroups(const std::vector<Point>& centers,
             }
         return pending==0;
     };
+    // ④ 最多32轮平衡：只转移非seed、非最后成员的边界节点。
+    // 受体必须有真实邻接；接触数规则抑制更长边界和单节点细指，
+    // removable 在提交标签前保护供体连通性，无可行改进就停止。
     for(int pass=0;pass<32;++pass){
         for(std::size_t i=order.size();i>1;--i)std::swap(order[i-1],order[static_cast<std::size_t>(random()*i)%i]);
         std::size_t changed=0;

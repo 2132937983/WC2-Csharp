@@ -1,0 +1,20 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-expect status-plate-aligned true
+editor-status 简短提示
+wait .2
+editor-expect status-plate-aligned true
+shot status-plate-short
+editor-status 这是一条较长的编辑器提示，用于检查换行之后文字和背景处于同一区域，并保留四周的边距。
+wait .2
+editor-expect status-plate-aligned true
+shot status-plate-wrapped
+editor-target land
+wait .2
+editor-expect status-plate-aligned true
+shot status-plate-area-click
+editor-status ABC 123，测试不同字体边距
+wait .2
+editor-expect status-plate-aligned true
+shot status-plate-mixed
+exit

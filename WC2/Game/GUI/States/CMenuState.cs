@@ -79,6 +79,7 @@ public sealed class CMenuState : CBaseState
     /// </summary>
     public override void OnEnter()
     {
+        g_GameManager.LeavePlayground();
         // register ourselves as the current state
         GUIManager.Instance().currentState = this;
         GUIMotionManager.Instance().currentState = this;

@@ -26,11 +26,11 @@ public sealed class CAreaMark
     /// height of the mark bitmap (two ints), followed by one 16 bit area id per pixel.
     /// </summary>
     /// <param name="mapId">Map id.</param>
-    public void Init(int mapId)
+    public void Init(int mapId, string source = null)
     {
         Release();
 
-        string fileName = Sprintf("areamark%d.raw", mapId);
+        string fileName = source ?? Sprintf("areamark%d.raw", mapId);
 
         var file = new ecFile();
         string path = GetPath(fileName, null);

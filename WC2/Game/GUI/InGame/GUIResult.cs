@@ -190,6 +190,7 @@ public sealed class GUIResult : GUIElement
                 buttonNext.Hide();
         }
 
+        if(g_GameManager.IsPlayground){buttonNext.Hide();buttonRestart.Show();}
         xC8 = 1.0f;
         xCC = 1.0f;
         xD0 = 0;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Xna.Framework;
 using SkiaSharp;
 using WC2.MapRuntime;
 
@@ -51,6 +52,9 @@ public static class MapRuntimeSelfTest
         doc.Source.Sha256 = MapDocument.HashFile(doc.Source.Uri); // Explicit legacy checksum coverage.
         string mapPath = Path.Combine(root, "map.document.json"); doc.Save(mapPath); doc = MapDocument.Load(mapPath);
         var shape = new MapGeometry(doc); var mesh = new MapMesh(shape);
+        MapImportSelfTest.Run(root, Check);
+        foreach(var bounds in new[]{new MapBounds(-5,-5,10,10),new MapBounds(0,0,50,40),new MapBounds(9,9,4,4),new MapBounds(-10000,-10000,20000,20000),new MapBounds(100,100,1,1)})
+            Check(shape.Query(bounds).Select(r=>r.Index).Order().SequenceEqual(shape.Regions.Where(r=>r.Bounds.Intersects(bounds)).Select(r=>r.Index).Order()),"indexed brush query matches exhaustive bounds candidates: "+bounds);
         MapAttributesSelfTest.Run(root, Check);
         Check(MapMesh.RegionColor(doc, shape.Regions[0]).A == 0, "unassigned regions have no debug tile tint");
         Check(shape.HitTest(5, 5) == 0 && shape.HitTest(30, 20) == 1, "exact region picking");
@@ -188,6 +192,28 @@ public static class MapRuntimeSelfTest
         var testCountry = new CCountry { id = "test", r = 31, g = 117, b = 203, a = 90 };
         var sprite = new ecImage();
         selectedArea.country = testCountry; scene.areaSelected = selectedArea;
+        bool originalSea = selectedArea.info.sea;
+        selectedArea.info.enable = false;
+        foreach (bool sea in new[] { false, true })
+        {
+            selectedArea.info.sea = sea;
+            Check(CScene.PreviewZoneColor(selectedArea) == 0xFFFFFFFFu,
+                "disabled legacy preview draws the unmodified zone texture");
+            var disabledColor = scene.DocumentMap.BaseRegionColor(scene, 0, false, testCountry);
+            Check(disabledColor == Color.Transparent,
+                "disabled document region leaves its original surface art free of flat or ownership tints");
+            Check(scene.DocumentMap.AreaOverlays(scene, false, testCountry).All(item => item.AreaId != 0),
+                "disabled region cannot receive selection or owner highlights");
+        }
+        selectedArea.info.enable = true;
+        Check(CScene.PreviewZoneColor(selectedArea) == null, "enabled legacy sea exposes the base map");
+        selectedArea.info.sea = false;
+        Check(CScene.PreviewZoneColor(selectedArea) == testCountry.ColorRGBA,
+            "enabled legacy land uses its owner's tint");
+        selectedArea.country = null;
+        Check(CScene.PreviewZoneColor(selectedArea) == null, "enabled unowned land exposes the base map");
+        selectedArea.info.sea = originalSea;
+        selectedArea.country = testCountry;
         foreach (float alpha in new[] { .5f, .65f, .8f }) {
             scene.flashTimer = alpha;
             sprite.SetColor(testCountry.ColorRGBA); sprite.SetAlpha(alpha);
@@ -230,6 +256,14 @@ public static class MapRuntimeSelfTest
             float bottom = 160 + (scene.size[1]-camera.centerPos[1])*camera.scale;
             Check(right <= 568-camera.viewPadding[2]+.01f && bottom <= 320-camera.viewPadding[3]+.01f,
                 $"bottom/right map edges remain inside the sand-table margin at zoom {zoom:0.###}");
+        }
+        // An asymmetric right inset must reserve real screen space at overview and while panning.
+        camera.SetViewPadding(12,20,174,34);
+        foreach(float zoom in new[]{camera.MinimumScale,1f}){
+            camera.SetPosAndScale(float.MaxValue,scene.size[1]/2,zoom);
+            float right=camera.screenHalfSize[0]+(scene.size[0]-camera.centerPos[0])*camera.scale;
+            Check(right<=camera.screenHalfSize[0]*2-174+.01f,
+                $"rightmost territories remain outside the editor army sidebar at zoom {zoom:0.###}");
         }
         scene.Release();
         Check(scene.DocumentMap == null && scene.areaCount == 0, "scene releases imported map resources");

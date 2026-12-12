@@ -38,7 +38,32 @@ internal static class ScenarioEditorSelfTest
             doc.Xml.Root.Add(new XElement("unknown-extension",new XAttribute("value","retained")));});
         var unit=definitions[0];Check(ScenarioDocument.SearchUnits(unit.unitType,unit.armyType,unit.name[..Math.Min(2,unit.name.Length)].ToUpperInvariant()).Any(a=>a.id==unit.id),"two-level army taxonomy combines with case-insensitive name prefixes");
         string saved=doc.Save("editor-test");Check(File.Exists(saved)&&File.Exists(GetPath("user://editor-test.bin")),"save separate scenario XML and enable BIN into user data");
+        Check(ScenarioStorage.ResolveExternalScenario(GetPath("user://editor-test.bin")) == saved,
+            "external BIN selection locates its corresponding battle XML without modifying the source");
         var reload=ScenarioDocument.Load(saved,areaCount);
+        var currentMap = ScenarioDocument.New(mapXml, areaCount);
+        currentMap.SetEnabled(1, false);
+        string externalPath = Path.Combine(root, "external-current-map.xml");
+        var externalXml = reload.ExportXml();
+        externalXml.Root.SetAttributeValue("map", 1);
+        externalXml.Root.SetAttributeValue("map-render-mode", "legacy");
+        externalXml.Root.SetAttributeValue("map-definition", "missing-foreign-map.xml");
+        externalXml.Save(externalPath);
+        var importedOnMap = ScenarioDocument.LoadOnCurrentMap(externalPath, currentMap);
+        Check(importedOnMap.RenderMode == MAP_RENDER_MODE.LAYERED
+            && importedOnMap.MapDefinition == currentMap.Resolve(currentMap.MapDefinition)
+            && importedOnMap.Enabled.SequenceEqual(reload.Enabled)
+            && importedOnMap.Countries.Count() == reload.Countries.Count() && importedOnMap.Dirty,
+            "external scenario imports factions and BIN onto current map without loading foreign map references");
+        externalXml.Root.SetAttributeValue("areasenable", null);
+        externalXml.Save(externalPath);
+        Check(ScenarioDocument.LoadOnCurrentMap(externalPath, currentMap).Enabled.SequenceEqual(currentMap.Enabled),
+            "external scenario without a BIN preserves current map switches");
+        bool mismatchRejected = false;
+        try { ScenarioDocument.LoadOnCurrentMap(saved, ScenarioDocument.New(mapXml, areaCount - 1)); }
+        catch (InvalidDataException) { mismatchRejected = true; }
+        Check(mismatchRejected && !currentMap.Enabled[1],
+            "external scenario with incompatible IDs or BIN count fails before modifying current map");
         Check(reload.MapDefinition=="maps/d-day-detailed.xml"&&(string)reload.Xml.Root.Attribute("areasenable")=="user://editor-test.bin","saved scenario reuses the named map and resolves its independent mask");
         Check((string)reload.Area(id).Attribute("custom-rule")=="keep"&&(int)reload.Area(id).Elements("army").First().Attribute("cards")==5&&reload.Xml.Root.Element("unknown-extension")!=null,"unsupported buffs and extension data survive load/edit/save");
         Check(reload.Countries.Count()==3&&reload.Enabled.SequenceEqual(doc.Enabled),"reopening preserves factions and switches");
@@ -133,6 +158,7 @@ internal static class ScenarioEditorSelfTest
         }
         Check(FactionColor.ParseHex("#475763",90)==settings.Color,"six-digit HEX preserves existing transparency");
         Check(File.ReadAllText(sourcePath)==sourceBefore&&Directory.GetFiles(root,"*",SearchOption.AllDirectories).SequenceEqual(filesBefore),"faction add/edit creates no files and never overwrites source assets");
+        PlaygroundSelfTest.Run(root,Check);
         ScenarioDeploymentSelfTest.Run(Check);
         ScenarioRuntimeSelfTest.Run(root,Check);
         Console.WriteLine($"Scenario editor: {checks} checks passed. Output: {root}");

@@ -1,0 +1,35 @@
+# 新版地图入口：每项一行 key=value，不需要引号、逗号或花括号。
+# 以 # 或 ; 开头的整行是注释；空行忽略。保存为 UTF-8 的 .txt。
+# 桌面导入时直接选此 TXT；手机先授权地图文件夹，再点选本 TXT。
+# 同目录可以有多个入口，只导入你明确选择的那个。
+# format=wc2-editor-map是固定字段，请不要更改
+
+[map]
+format=wc2-editor-map
+version=1
+kind=document
+id=my-map
+name=我的新版地图
+
+# 地编导出的 board-package XML，也可填 wc2-map-document JSON。
+# 此文件及引用的资源放在本 TXT 同目录或子目录，不用绝对路径或 ../。
+document=my-map.board-package.xml
+
+# 游戏坐标缩放；套件中若为 scene-scale="8"，这里也填 8。
+sceneScale=8
+
+# 可选开关 BIN：留空表示全部启用。
+# 文件格式为 int32 小端地块数量 + 每块一个字节（0 禁用、1 启用）。
+areasEnable=
+
+# 配套文件示例：
+# my-map.board-package.xml、my-map.board.geojson、my-map.board.mesh.bin、world.svg。
+# XML 的 source/image 对应 SVG 底图，areas/geometry 对应最终 GeoJSON，
+# areas/mesh 对应配套网格 BIN；几何和网格必须同步导出。
+# source 内 width/height 是底图尺寸，crop-x/y/width/height 是裁切范围。
+# 可选 XML 分项及 file 属性对应的文件：
+# links：地块链接；regionTypes：地块类型和名称；regionEconomy：税收和工业；
+# regionGeography：海陆；linkGeography：海岸、河流和宽度；
+# linkAttributes：链接属性；regionPresentation：渲染点位；regionTerrain：地形。
+# 没有的分项从套件 XML 删除，拓扑 ID、地块 ID 和几何版本必须配套。
+# 若使用地图文档 JSON，这些文件写在相应对象的 uri 中，底图用 source.uri。

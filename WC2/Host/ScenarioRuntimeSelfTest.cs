@@ -9,6 +9,12 @@ internal static class ScenarioRuntimeSelfTest
     public static void Run(string root,Action<bool,string> check)
     {
         var doc=ScenarioDocument.New("maps/d-day-detailed.xml",5);doc.AddCountry("blue","z","de");doc.AddCountry("red","a","am");
+        var rosterDoc=ScenarioDocument.New("maps/d-day-detailed.xml",0);rosterDoc.AddCountry("blue","z","de");rosterDoc.AddCountry("red","a","am");
+        rosterDoc.AddCountry("green","b","gb");
+        var originalBlue=rosterDoc.Runtime.Country("blue");
+        rosterDoc.ReorderFactions(new[]{"green","red"});
+        check(rosterDoc.Runtime.Countries.Select(c=>c.id).SequenceEqual(new[]{"green","red","blue"})&&ReferenceEquals(originalBlue,rosterDoc.Runtime.Country("blue")),"faction multi-selection moves the ordered prefix without replacing runtime factions");
+        check(rosterDoc.Undo()&&rosterDoc.Runtime.Countries.Select(c=>c.id).SequenceEqual(new[]{"blue","red","green"})&&rosterDoc.Redo()&&rosterDoc.Runtime.Countries[0].id=="green","faction roster application is one reversible editor command");
         var units=CObjectDef.Instance().armyDefsById.Values.OrderBy(a=>a.id).Take(2).ToArray();
         doc.AddArmy(0,"blue",units[0].name);doc.AddArmy(0,"blue",units[1].name);
         var army=doc.Runtime.Areas[0].Armies[0];var country=doc.Runtime.Country("blue");

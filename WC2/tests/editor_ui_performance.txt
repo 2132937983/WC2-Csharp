@@ -1,0 +1,13 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-ui-performance steady
+editor-target land
+editor-ui-performance steady
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depUnitsTab
+editor-widget depChooseUnit
+editor-ui-performance steady
+editor-widget depQuickAdvanced
+editor-ui-performance steady
+exit

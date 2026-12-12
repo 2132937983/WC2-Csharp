@@ -1,0 +1,40 @@
+#! --scenario-editor conquest_11.xml --documents <fresh-profile>
+wait 9
+mark
+editor-map-switch-fixture
+wait 3
+shot lighter-disabled-water
+editor-widget configurationToggle
+editor-map-txt-choices zip
+editor-expect library true
+editor-widget loadCancel
+editor-map-spool-clean
+editor-map-txt-choices
+editor-expect library true
+editor-expect library-count 2
+shot txt-entrance-picker
+editor-input loadSearch b-selected
+editor-expect library-count 1
+editor-widget loadRow0
+wait 3
+editor-expect confirming true
+editor-expect regions 344
+shot txt-import-confirm
+editor-widget confirmYes
+editor-widget closeConfiguration
+editor-widget confirmYes
+wait 4
+editor-expect regions 2
+editor-expect render LEGACY
+editor-widget loadScenario
+editor-expect library true
+shot ordinary-library-after-txt-import
+editor-widget loadCancel
+editor-widget configurationToggle
+editor-map-txt-choices zip
+editor-widget loadRow1
+wait 3
+editor-expect confirming true
+editor-widget confirmYes
+editor-map-spool-clean
+exit

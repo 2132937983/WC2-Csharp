@@ -1,0 +1,52 @@
+# 旧版地图入口：每项一行 key=value，不需要引号、逗号或花括号。
+# 以 # 或 ; 开头的整行是注释；保存为 UTF-8 的 .txt。
+# 手机先授权整个地图文件夹，再明确选择要导入的 TXT。
+# 同目录可以保留多个入口；文件引用从所选 TXT 所在目录计算。
+# format=wc2-editor-map是固定字段，请不要更改
+
+[map]
+format=wc2-editor-map
+version=1
+kind=legacy
+id=my-legacy-map
+name=我的旧版地图
+
+# 可选开关 BIN，留空表示全启用：int32 数量 + N 个开关字节（0/1）。
+areasEnable=
+
+[legacy]
+# int32 数量 N + N×44 字节，每条为 11 个小端 int32：
+# 区域左上 x/y、宽/高、兵模 x/y、建筑 x/y、工事 x/y、海陆（0 陆/1 海）。
+areaData=area1.bin
+
+# int32 宽、高 + 宽×高个 uint16 ID；65535 为空，每像素对应 8×8 游戏坐标。
+areaMark=areamark1.raw
+
+# 原版拼写为 adjion。int32 数量 + 每块 17 个 int32：邻接数 + 16 个 ID 槽。
+# 邻接数 0–16，各文件地块 ID 必须一致，邻接应双向一致。
+adjacency=adjion1.bin
+
+# XML：<areas><area id="0" type="normal" tax="100"/>...</areas>
+# 每个 ID 都要有一条。type 支持 normal/normal city/large city/capital/port。
+areaTax=areatax1.xml
+
+# 底图按从左到右、从上到下排列，从 1 编号，{index} 自动展开。
+# 游戏宽高 = RAW 宽高×8，各向下取整至 100；每格覆盖 500×500。
+# 普通瓦片为 512×512（含 6 像素边），@2x 为 1024×1024，保留 @2x 后缀。
+# 支持 PNG/WebP/PKM。
+backgroundPattern=map1_{index}@2x.pkm
+
+# 若瓦片不符合编号命名，可删除上面的 backgroundPattern，按顺序重复写：
+# backgroundTile=第一张@2x.png
+# backgroundTile=第二张@2x.png
+
+# 图集可用 * 匹配，也可逐张列出；每个图集单独一行 zoneAtlas，可重复。
+# XML 中 <Texture name="..."/> 引用的图片也必须配套放在图集同目录。
+# Images/Image 的 name 为 0000.png 这样的四位地块 ID，所有 ID 都必须覆盖。
+# 图集坐标及比例应与 areaData 保持一致；以下为原版 HD 图集。
+# xml 对应的png也要放入目录里！
+zoneAtlas=m1_zone*_1.xml
+zoneAtlas=m1_zone*_2.xml
+
+# 将此 TXT 和以上文件放在同一地图目录（可有子目录），再导入。
+# ZIP 也可用，选择后会列出包内入口，仍需明确选中一个。

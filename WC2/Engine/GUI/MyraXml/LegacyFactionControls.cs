@@ -19,7 +19,9 @@ public sealed class LegacyFactionPreview : Widget, IDisposable
     {
         if(loaded!=Kind+":"+Source) {
             Dispose();loaded=Kind+":"+Source;
-            if(Kind=="flag"&&g_GameRes.imageFlag.TryGetValue(Source,out var flag)&&flag!=null)
+            if(Kind=="banner"&&g_GameRes.GetFlagImage("flag_"+Source+".png") is {} banner)
+                image=new ecImage(banner);
+            else if(Kind=="flag"&&g_GameRes.imageFlag.TryGetValue(Source,out var flag)&&flag!=null)
                 image=new ecImage(flag.texture,flag.textureRect);
             else if(Kind=="portrait"&&Source!="") {
                 var photo=CObjectDef.Instance().GetGeneralPhoto(Source);

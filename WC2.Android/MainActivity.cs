@@ -48,7 +48,11 @@ public partial class MainActivity : AndroidGameActivity
 
     protected override void OnCreate(Bundle bundle)
     {
+        // MonoGame defaults to dispatching every frame back onto Android's UI thread.
+        // Keep heavy map/editor work on its GL worker so input can always be acknowledged.
+        RenderOnUIThread = false;
         base.OnCreate(bundle);
+        StartResponsivenessMonitor();
 
         string assetsDir = Path.Combine(FilesDir.AbsolutePath, "game");
         string docsDir = Path.Combine(FilesDir.AbsolutePath, "documents");
@@ -299,6 +303,7 @@ public partial class MainActivity : AndroidGameActivity
     // Wc2Activity.onPause -> nativePause (background save + pause flag); onResume -> nativeResume
     protected override void OnPause()
     {
+        responsivenessForeground = false;
         base.OnPause();
         try { ecGame.nativePause(); }
         catch (Exception ex) { Globals.Log("nativePause failed: " + ex.Message); }
@@ -309,6 +314,8 @@ public partial class MainActivity : AndroidGameActivity
         try { ecGame.nativeResume(); }
         catch (Exception ex) { Globals.Log("nativeResume failed: " + ex.Message); }
         base.OnResume();
+        Interlocked.Exchange(ref uiProbeSentAt, 0);
+        responsivenessForeground = true;
         HideSystemUi();
     }
 

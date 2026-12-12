@@ -11,12 +11,9 @@ shot hud-short-status
 editor-widget configurationToggle
 editor-expect map-part Components
 editor-expect map-results 9
-editor-expect map-visible 5
+editor-expect map-visible 9
+editor-expect configuration-clear true
 shot map-components
-editor-widget mapNext
-editor-expect map-visible 4
-shot map-components-page2
-editor-widget mapPrevious
 camera mark
 drag 10 170 40 150 0.4
 camera still

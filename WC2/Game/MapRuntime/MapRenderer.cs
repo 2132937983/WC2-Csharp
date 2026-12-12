@@ -24,6 +24,7 @@ public sealed class MapRenderer : IDisposable
     private readonly Color[] colors;
     private readonly MapAttributes attributes;
     private readonly MapDecoration decoration;
+    private MapDisabledSurface disabledSurface;
     private long frame;
     public MapRenderer(GraphicsDevice device, MapGeometry geometry, MapMesh mesh, MapAttributes attributes = null, MapPresentation presentation = null)
     {
@@ -67,13 +68,17 @@ public sealed class MapRenderer : IDisposable
         return ready;
     }
     public void Draw(Matrix transform, MapBounds view, float pixelsPerUnit, Rectangle clip,
-        Func<int, Color> colorForRegion, IReadOnlyList<MapOverlay> overlays, int selectedArea = -1, Func<int,bool> enabled = null, bool annotations = true)
+        Func<int, Color> colorForRegion, IReadOnlyList<MapOverlay> overlays, int selectedArea = -1, Func<int,bool> enabled = null, bool annotations = true,
+        Func<int, bool> isSea = null)
     {
         ++frame;
         UploadCompletedTiles();
         while (tiles.Count > 32) { var oldest = tiles.OrderBy(pair => pair.Value.Used).First(); oldest.Value.Texture.Dispose(); tiles.Remove(oldest.Key); }
+        bool disabledVisible = false;
         for (int id = 0; id < colors.Length; id++)
         {
+            if (enabled != null && !enabled(id) && geometry.Regions[id].Bounds.Intersects(view))
+                disabledVisible = true;
             var color = colorForRegion(id); if (colors[id] == color) continue;
             colors[id] = color; var range = mesh.AreaVertices[id];
             for (int i = range.FirstIndex; i < range.FirstIndex + range.IndexCount; i++) mesh.Vertices[i].Color = color;
@@ -142,32 +147,16 @@ public sealed class MapRenderer : IDisposable
             foreach (var pass in effect.CurrentTechnique.Passes) { pass.Apply(); foreach (var batch in mesh.FillBatches)
                 if (batch.Bounds.Intersects(view)) device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, batch.FirstIndex, batch.IndexCount / 3); }
             DrawOverlays(true);
+            if (disabledVisible)
+            {
+                disabledSurface ??= new(device, mesh);
+                disabledSurface.Draw(device, effect, geometry, mesh, view, enabled,
+                    isSea ?? (id => attributes.Domains[id] == "sea"));
+            }
+            device.SetVertexBuffer(vertices);
             effect.VertexColorEnabled = false; effect.DiffuseColor = new(.08f, .1f, .11f); effect.Alpha = 1; device.Indices = lines;
             foreach (var pass in effect.CurrentTechnique.Passes) { pass.Apply(); foreach (var batch in mesh.BorderBatches)
                 if (batch.Bounds.Intersects(view)) device.DrawIndexedPrimitives(PrimitiveType.LineList, 0, batch.FirstIndex, batch.IndexCount / 2); }
-            if (selectedArea >= 0 && selectedArea < mesh.AreaBorders.Length && geometry.Regions[selectedArea].Bounds.Intersects(view))
-            {
-                var border = mesh.AreaBorders[selectedArea];
-                var outline = new Color { PackedValue = CScene.SelectedOutlineColor };
-                // Feather outward in physical pixels: a quiet halo, a soft
-                // shoulder, then a thin warm center instead of an opaque band.
-                for (int stroke = 0; stroke < 13; stroke++) {
-                    int dx, dy;
-                    if (stroke < 8) {
-                        dx = stroke < 4 ? (stroke == 0 ? -2 : stroke == 1 ? 2 : 0) : ((stroke & 1) == 0 ? -1 : 1);
-                        dy = stroke < 4 ? (stroke == 2 ? -2 : stroke == 3 ? 2 : 0) : (stroke < 6 ? -1 : 1);
-                        effect.Alpha = .12f;
-                    } else if (stroke < 12) {
-                        dx = stroke == 8 ? -1 : stroke == 9 ? 1 : 0;
-                        dy = stroke == 10 ? -1 : stroke == 11 ? 1 : 0;
-                        effect.Alpha = .32f;
-                    } else { dx = dy = 0; effect.Alpha = outline.A / 255f; }
-                    effect.DiffuseColor = outline.ToVector3() / effect.Alpha;
-                    effect.World = transform * Matrix.CreateTranslation(dx, dy, 0);
-                    foreach (var pass in effect.CurrentTechnique.Passes) { pass.Apply();
-                        device.DrawIndexedPrimitives(PrimitiveType.LineList, 0, border.FirstIndex, border.IndexCount / 2); }
-                }
-            }
             decoration.DrawRivers(device,effect,transform,pixelsPerUnit);
             sprites.Begin(SpriteSortMode.Deferred,BlendState.NonPremultiplied,SamplerState.LinearClamp,DepthStencilState.None,rasterizer);
             if(annotations)decoration.DrawAnnotations(sprites,transform,pixelsPerUnit,clip,geometry,view,enabled??(_=>true));
@@ -188,7 +177,7 @@ public sealed class MapRenderer : IDisposable
     }
     public void Dispose()
     {
-        background.Dispose(); decoration.Dispose(); foreach (var tile in tiles.Values) tile.Texture.Dispose();
+        background.Dispose(); decoration.Dispose(); disabledSurface?.Dispose(); foreach (var tile in tiles.Values) tile.Texture.Dispose();
         vertices.Dispose(); fills.Dispose(); lines.Dispose(); effect.Dispose(); sprites.Dispose(); rasterizer.Dispose();
     }
 }

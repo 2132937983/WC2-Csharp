@@ -21,6 +21,7 @@ editor-widget configurationToggle
 editor-widget depUnitsTab
 shot deployment-units
 editor-widget depChooseUnit
+editor-widget depQuickCatalog
 shot deployment-catalog
 editor-widget depUnitType
 shot deployment-first-level

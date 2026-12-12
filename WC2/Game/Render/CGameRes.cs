@@ -575,18 +575,15 @@ public sealed class CGameRes
                     armyType = (int)INFANTRY;
                 }
                 imageMarkCarriersColor[3].SetColor(allianceColor, -1);
-                float target=army_image.width*.24f;
-                float badgeScale=target/Math.Max(1,imageMarkCarriersColor[3].width);
-                // Atlas hotspots differ: place the badge's bottom above the actual
-                // ship top, including stack height, instead of offsetting its anchor.
-                float shipTop=y-tmp[armyCount-1]-army_image.textureRect.refy;
-                float badgeBottom=(imageMarkCarriersColor[3].height-imageMarkCarriersColor[3].textureRect.refy)*badgeScale;
-                float markY=scaleTransportMarks?shipTop-badgeBottom-army_image.height*.12f:y-20;
-                if(scaleTransportMarks)imageMarkCarriersColor[3].RenderEx(x,markY,0,badgeScale,0);
-                else imageMarkCarriersColor[3].Render(x,markY);
+                var badge=imageMarkCarriersColor[3];
+                float badgeScale=scaleTransportMarks?army_image.width*.24f/Math.Max(1,badge.width):1;
+                // Both sprites are rendered in the same object-scale scope. The ship's
+                // atlas hotspot is near its keel, not its center. Attach the badge TIP
+                // to the mirrored ship center rather than separating the bounding boxes.
+                var mark=TransportMarkLayout.Place(army_image,badge,x,y-tmp[armyCount-1],direction,badgeScale);
+                badge.RenderEx(mark.X,mark.Y,0,badgeScale,0);
                 if (imageMarkCarriersNew.TryGetValue(armyType, out ecImage carrierMark) && carrierMark != null)
-                    if(scaleTransportMarks)carrierMark.RenderEx(x,markY,0,badgeScale,0);
-                    else carrierMark.Render(x,markY);
+                    carrierMark.RenderEx(mark.X,mark.Y,0,badgeScale,0);
             }
         }
     }

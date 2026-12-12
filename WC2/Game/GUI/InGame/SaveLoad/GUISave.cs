@@ -13,6 +13,7 @@ public sealed class GUISave : GUIElement
     public ecImage imageCommonBg;
     public int gameMode;
     public bool load;
+    private bool playground;
     public int selectedItem;
 
     public GUISave() { }
@@ -39,6 +40,7 @@ public sealed class GUISave : GUIElement
     public void Init(in GUIRect rectIn, int gameModeIn, bool isLoad)
     {
         ecGraphics graphics = ecGraphics.Instance();
+        playground=g_GameManager.IsPlayground;
         bool wideLayout = graphics.widthMode == 3;
         bool useHdFlags = wideLayout || g_contenscalefactor == 2.0f;
         s_TextureRes.LoadRes(useHdFlags ? "flag_hd.xml" : "flag.xml", !wideLayout && useHdFlags);
@@ -171,7 +173,7 @@ public sealed class GUISave : GUIElement
                         {
                             var saveHeader = new SaveHeader();
                             g_GameManager.GetSaveHeader(saveName, saveHeader);
-                            g_GameManager.LoadGame(saveName);
+                            g_GameManager.LoadGame(playground?"playground/"+saveName:saveName);
                         }
                         else
                         {

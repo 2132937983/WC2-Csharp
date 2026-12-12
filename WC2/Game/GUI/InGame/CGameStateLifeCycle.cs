@@ -134,6 +134,12 @@ public sealed partial class CGameState
         tmp_rect.w = 60.0f;
         tmp_rect.y = (graphics.screenH - 240.0f) * 0.5f;
         guiSelArmy.Init(tmp_rect);
+        // Allow the rightmost territories to pan clear of the stacked-army selector.
+        var camera=g_Scene.camera;
+        bool overview=camera.centerAtMinimumScale&&camera.scale<=camera.MinimumScale*1.001f;
+        camera.SetViewPadding(camera.viewPadding[0],camera.viewPadding[1],
+            Math.Max(camera.viewPadding[2],tmp_rect.w+16),camera.viewPadding[3]);
+        camera.SetPosAndScale(camera.centerPos[0],camera.centerPos[1],overview?camera.MinimumScale:camera.scale);
         guiSelArmy.Hide();
         GUIManager.Instance().AddChild(guiSelArmy, true);
         guiBegin = new GUIBegin();

@@ -8,6 +8,7 @@ namespace WC2.MyraXml;
 public sealed class LegacyUnitPreview : Widget
 {
     public string Unit {get;set;}="";
+    public bool Selected {get;set;}
     private string loaded;
     private ecImage image;
     public override bool InputFallsThrough(Point point)=>true;
@@ -22,6 +23,11 @@ public sealed class LegacyUnitPreview : Widget
         }
         if(image==null)return;
         LegacyVisual.Draw(this,context,(r,opacity)=>{
+            if(Selected){
+                var graphics=ecGraphics.Instance();
+                graphics.RenderRect(r.x,r.y,r.w,r.h,0x225c3600);
+                graphics.RenderLine(r.x,r.y+r.h,r.x+r.w,r.y+r.h,0xff4c6884,1);
+            }
             float scale=Math.Min(r.w/Math.Max(1,image.width),r.h/Math.Max(1,image.height));
             image.SetColor(0xffffffff,-1);image.SetAlpha(opacity,-1);
             image.RenderEx(r.x+(r.w-image.width*scale)/2,r.y+(r.h-image.height*scale)/2,0,scale,scale);

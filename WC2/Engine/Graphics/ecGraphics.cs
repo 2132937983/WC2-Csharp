@@ -471,8 +471,9 @@ public sealed class ecGraphics
     /// is preferred, and the extension falls back through png / webp / pkm like the original
     /// format compatibility layer.
     /// </summary>
-    public static string ResolveTextureFile(string textureName, out bool isHd)
+    public static string ResolveTextureFile(string textureName, out bool isHd, Func<string, bool> exists = null)
     {
+        exists ??= File.Exists;
         isHd = false;
         if (string.IsNullOrEmpty(textureName)) return null;
         string ext = Ext(textureName);
@@ -492,7 +493,7 @@ public sealed class ecGraphics
             foreach (var e in exts)
             {
                 string candidate = GetPath(b + e);
-                if (File.Exists(candidate))
+                if (exists(candidate))
                 {
                     isHd = b.EndsWith("@2x", StringComparison.OrdinalIgnoreCase);
                     return candidate;

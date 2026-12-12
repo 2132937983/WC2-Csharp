@@ -1,5 +1,7 @@
 # Map Board Editor
 
+[中文说明](README_CN.md) · English
+
 A browser editor for authoring map partitions. It keeps authoring guides separate
 from the exported board and stores geometry in an open JSON project format.
 

@@ -9,6 +9,8 @@ public sealed partial class CGameManager
     /// <param name="fileName">save file name</param>
     public void LoadGame(string fileName)
     {
+        IsPlayground=IsPlaygroundSave(fileName);
+        fileName=SaveSlotPath(fileName);
         var tmp_file = new ecFile();
         var ptr = new SaveHeader();
         if (tmp_file.Open(GetDocumentPath(fileName), "rb"))
@@ -40,6 +42,7 @@ public sealed partial class CGameManager
     /// </summary>
     public void NewGame(int GameMode, int MapId, int CampaignSeriesId, int LevelId)
     {
+        LeavePlayground();
         campaignSeriesId = CampaignSeriesId;
         campaignLevelId = LevelId;
         if (MapId >= 0)
@@ -202,7 +205,7 @@ public sealed partial class CGameManager
     /// </summary>
     public void BattleVictory()
     {
-        if (gameMode != CGameManager.CAMPAIGN || campaignLevelId >= 80)
+        if (IsPlayground || gameMode != CGameManager.CAMPAIGN || campaignLevelId >= 80)
             return;
         // stars of this victory
         int star = GetNumVictoryStars();

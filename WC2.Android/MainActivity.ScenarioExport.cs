@@ -26,6 +26,7 @@ public partial class MainActivity
     protected override void OnActivityResult(int requestCode,Result resultCode,Intent data)
     {
         base.OnActivityResult(requestCode,resultCode,data);
+        if(HandleMapStorageResult(requestCode,resultCode,data))return;
         if(HandleScenarioStorageResult(requestCode,resultCode,data))return;
         if(requestCode!=ScenarioExportRequest)return;
         var completion=scenarioExportCompletion;var bytes=scenarioExportBytes;
@@ -44,10 +45,13 @@ public partial class MainActivity
     }
     protected override void OnDestroy()
     {
+        StopResponsivenessMonitor();
         scenarioExportCompletion?.TrySetResult(null);scenarioExportCompletion=null;scenarioExportBytes=null;
         ScenarioEditor.ScenarioExport.PickDestination=null;
         folderCompletion?.TrySetResult(null);filesCompletion?.TrySetResult(null);
         ScenarioEditor.ScenarioStorage.ChooseFolder=null;ScenarioEditor.ScenarioStorage.ChooseFiles=null;ScenarioEditor.ScenarioStorage.WriteFolder=null;
+        mapFolderCompletion?.TrySetResult(null);mapFolderCompletion=null;
+        ScenarioEditor.ScenarioStorage.ChooseMapFolder=null;ScenarioEditor.ScenarioStorage.WriteMapTemplates=null;
         base.OnDestroy();
     }
 }

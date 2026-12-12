@@ -211,7 +211,10 @@ public sealed partial class CArea
 
         if (armyDrafting != null)
         {
-            RenderArmy(armyX, armyY + (int)draftingArmyOffset, 1, armyDrafting);
+            // The timer remains in legacy units so arrival timing is unchanged;
+            // only the displayed displacement follows the local troop scale.
+            float draftScale=g_Scene.DocumentMap?.UnitScale(id)??1;
+            RenderArmy(armyX, armyY + draftingArmyOffset*draftScale, 1, armyDrafting);
         }
 
         if (armyMovingIn != null)

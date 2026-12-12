@@ -227,6 +227,56 @@ public static class SmokeTest
                 ecGame.ecTouchBegin(before.X,before.Y,1);ecGame.ecTouchMove(before.X+F(c.args[0]),before.Y+F(c.args[1]),1);ecGame.ecTouchEnd(before.X+F(c.args[0]),before.Y+F(c.args[1]),1);
                 var after=editor.UI.ControlCenter("depTrayDrag");Log(Microsoft.Xna.Framework.Vector2.Distance(before,after)>5?"PASS editor tray moved":"editor tray movement check failed");s_waitUntil=elapsed+.2;break;
             }
+            case "editor-ui-performance":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;editor.UI.Update();
+                int layouts=editor.UI.LayoutPasses;long allocated=GC.GetAllocatedBytesForCurrentThread();
+                var watch=System.Diagnostics.Stopwatch.StartNew();
+                for(int i=0;i<120;i++)editor.UI.Update();
+                watch.Stop();allocated=GC.GetAllocatedBytesForCurrentThread()-allocated;
+                int passes=editor.UI.LayoutPasses-layouts;
+                Log($"Editor UI benchmark: 120 idle updates, {passes} layouts, {watch.Elapsed.TotalMilliseconds:F2} ms, {allocated/1024.0:F1} KiB allocated");
+                if(c.args.Contains("steady")&&passes>0)throw new InvalidOperationException("idle editor keeps rebuilding layout");
+                break;
+            }
+            case "editor-brush-performance":
+            {
+                var editor=(CEditState)CStateManager.Instance().currentState;var graphics=ecGraphics.Instance();
+                editor.BrushEnabled=true;editor.UseTool(EditorTool.Disable);
+                string before=editor.Document.Xml.ToString()+string.Join("",editor.Document.Enabled);
+                int layouts=editor.UI.LayoutPasses;var timer=System.Diagnostics.Stopwatch.StartNew();
+                float x=graphics.screenW*.3f,y=graphics.screenH*.5f;editor.TouchBegin(x,y,81);
+                for(int i=0;i<200;i++)editor.TouchMove(x+(i%40)*2,y+(i/40)*2,81);
+                int during=editor.UI.LayoutPasses-layouts;
+                editor.TouchEnd(x+78,y+8,81);timer.Stop();
+                if(during>2)throw new InvalidOperationException("brush re-laid out UI during movement: "+during);
+                if(editor.Document.Xml.ToString()+string.Join("",editor.Document.Enabled)==before)throw new InvalidOperationException("brush benchmark did not hit any region");
+                editor.Document.Undo();editor.SyncPreview();editor.UI.Refresh();
+                if(editor.Document.Xml.ToString()+string.Join("",editor.Document.Enabled)!=before)throw new InvalidOperationException("brush undo did not restore the full stroke");
+                Log($"PASS brush: 200 moves, {during} layout passes, {timer.ElapsedMilliseconds} ms; one undo restores all hits");
+                break;
+            }
+            case "playground-check":
+            {
+                var manager=g_GameManager;
+                if(CStateManager.Instance().currentState.stateId!=GAME||!manager.IsPlayground)throw new InvalidOperationException("Playground did not enter GAME");
+                if(!File.Exists(GetDocumentPath("playground/game6.sav")))throw new InvalidOperationException("missing Playground autosave");
+                if(File.Exists(GetDocumentPath("game6.sav")))throw new InvalidOperationException("Playground overwrote normal autosave");
+                manager.currentTurnNumMinusOne=7;manager.SaveGame("game0.sav");
+                manager.currentTurnNumMinusOne=99;manager.LoadGame("playground/game0.sav");manager.RealLoadGame("playground/game0.sav");
+                if(!manager.IsPlayground||manager.currentTurnNumMinusOne!=7||(g_Scene.DocumentMap==null)!=(c.args.Contains("legacy")))throw new InvalidOperationException("Playground save roundtrip failed");
+                if(c.args.Contains("imported") && c.args.Contains("legacy") && g_Scene.LegacyResources == null)
+                    throw new InvalidOperationException("Playground lost the imported legacy map descriptor");
+                int medal=g_Commander.medal,stars=g_Commander.GetNumBattleStars(0,0);manager.resultWin=true;manager.BattleVictory();
+                if(g_Commander.medal!=medal||g_Commander.GetNumBattleStars(0,0)!=stars)throw new InvalidOperationException("Playground modified profile rewards");
+                ((CGameState)CStateManager.Instance().currentState).afterFailureOrVictory();
+                if(((CGameState)CStateManager.Instance().currentState).guiResult.buttonNext.IsShown)throw new InvalidOperationException("Playground exposes campaign progression");
+                Log("PASS Playground enters battle, autosaves independently, restores manual save, and grants no medals or stars");
+                break;
+            }
+            case "playground-return":
+                var playgroundState=(CGameState)CStateManager.Instance().currentState;
+                playgroundState.OnEvent(Event.Button(playgroundState.guiResult.buttonBack));s_waitUntil=elapsed+6;break;
             case "editor-sidebar-drag":
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;
@@ -245,6 +295,92 @@ public static class SmokeTest
                 editor.NewScenario();Log(editor.Document.Enabled.SequenceEqual(expected)?"PASS blank scenario retains switches":"editor blank scenario switches failed");
                 s_waitUntil=elapsed+.2;break;
             }
+            case "editor-external-map-fixture":
+            {
+                var editor = (CEditState)CStateManager.Instance().currentState;
+                bool legacy = c.args.Contains("legacy");
+                var entry = new WC2.ScenarioEditor.EditorMapCatalog().Entries
+                    .First(e => e.Id.StartsWith("external-") && e.Legacy == legacy);
+                string mask = GetDocumentPath("external-render-mask.bin");
+                AreaEnableFile.Write(mask, Enumerable.Range(0, entry.Regions).Select(id => id > 1).ToArray());
+                editor.OpenMap(entry with { Switches = mask });
+                if (!legacy)
+                {
+                    // The miniature geometry fixture has sea domains only; exercise
+                    // both display materials without changing its polygon topology.
+                    g_Scene.areaList[0].info.sea = false;
+                }
+                if (g_Scene.areaList.Take(2).Any(a => a.info.enable))
+                    throw new InvalidOperationException("External map did not inherit the render mask");
+                Log("PASS external " + (legacy ? "legacy" : "new") + " map loads in the editor with disabled land and sea");
+                s_waitUntil = elapsed + 2;
+                break;
+            }
+            case "editor-import-map-path":
+                ((CEditState)CStateManager.Instance().currentState).UI.ImportMapPath(c.args[0]);
+                s_waitUntil = elapsed + 3;
+                break;
+#if !ANDROID
+            case "editor-map-txt-choices":
+            {
+                var files = MapImportSelfTest.LegacyFixture().Where(f => f.Name != "entrance.json")
+                    .Append(new WC2.ScenarioEditor.ScenarioInputFile("a-unused.txt", Encoding.UTF8.GetBytes("kind=legacy\nid=unused\nname=Unused")))
+                    .Append(new WC2.ScenarioEditor.ScenarioInputFile("b-selected.txt", Encoding.UTF8.GetBytes("""
+                        [map]
+                        kind=legacy
+                        id=chosen
+                        name=Selected TXT map
+                        [legacy]
+                        areaData=area.bin
+                        areaMark=mark.raw
+                        adjacency=adj.bin
+                        areaTax=tax.xml
+                        backgroundTile=tile1.png
+                        zoneAtlas=atlas.xml
+                        """))).ToArray();
+                if (c.args.Contains("zip"))
+                {
+                    using var bytes = new MemoryStream();
+                    using (var zip = new System.IO.Compression.ZipArchive(bytes, System.IO.Compression.ZipArchiveMode.Create, true))
+                        foreach (var file in files)
+                        {
+                            using var output = zip.CreateEntry(file.Name).Open();
+                            output.Write(file.Bytes);
+                        }
+                    files = [new("maps.zip", bytes.ToArray())];
+                }
+                else
+                    files = files.Select(file => new WC2.ScenarioEditor.ScenarioInputFile(file.Name, null)
+                    {
+                        OpenSource = () => new MemoryStream(file.Bytes, false)
+                    }).ToArray();
+                ((CEditState)CStateManager.Instance().currentState).UI.ChooseMapEntrance(files);
+                s_waitUntil = elapsed + 3;
+                break;
+            }
+            case "editor-map-spool-clean":
+                if (Directory.Exists(GetDocumentPath("map-import-temp")) && Directory.EnumerateFiles(GetDocumentPath("map-import-temp")).Any())
+                    throw new InvalidOperationException("Map archive temporary files were not released");
+                Log("PASS map archive temporary files released");
+                break;
+#endif
+            case "editor-start-imported-playground":
+            {
+                var editor = (CEditState)CStateManager.Instance().currentState;
+                var document = editor.Document;
+                for (int id = 0; id < document.Enabled.Length; id++)
+                    document.SetEnabled(id, true);
+                var factions = new WC2.ScenarioEditor.FactionCatalog();
+                document.PutFaction(null, new WC2.ScenarioEditor.FactionSettings("de", "de", "", false, "army", 1, 300, 100, 1, 'a', Microsoft.Xna.Framework.Color.Gray), factions);
+                document.PutFaction(null, new WC2.ScenarioEditor.FactionSettings("am", "am", "", true, "army", 1, 300, 100, 1, 'b', Microsoft.Xna.Framework.Color.Green), factions);
+                string unit = CObjectDef.Instance().armyDefsById.Values.First().name;
+                document.AddArmy(0, "de", unit);
+                document.AddArmy(1, "am", unit);
+                editor.SyncPreview();
+                editor.StartPlayground();
+                s_waitUntil = elapsed + 10;
+                break;
+            }
             case "editor-expect":
             {
                 var editor=(CEditState)CStateManager.Instance().currentState;var doc=editor.Document;int id=editor.SelectedAreaId;
@@ -261,9 +397,21 @@ public static class SmokeTest
                     "faction-options"=>editor.UI.FactionOptions.ToString(),
                     "deployment-mode"=>editor.UI.DeploymentMode,
                     "deployment-options"=>editor.UI.DeploymentOptions.ToString(),
+                    "placement-paused"=>editor.UnitPlacementPaused.ToString().ToLowerInvariant(),
                     "brush"=>editor.BrushEnabled.ToString().ToLowerInvariant(),
+                    "placement-level"=>editor.PlacementLevel.ToString(),
+                    "placement-buffs"=>editor.PlacementBuffs.ToString(),
                     "slot"=>(editor.TargetArmySlot+1).ToString(),
                     "sidebar"=>editor.UI.ArmySidebarVisible.ToString().ToLowerInvariant(),
+                    "unit-dock-full-width"=>editor.UI.UnitDockFullWidth.ToString().ToLowerInvariant(),
+                    "sidebar-vertical"=>editor.UI.ArmySlotsVertical.ToString().ToLowerInvariant(),
+                    "palette-first"=>editor.UI.FirstPaletteUnit,
+                    "status-plate-aligned"=>editor.UI.StatusPlateAligned.ToString().ToLowerInvariant(),
+                    "roster-open"=>editor.UI.RosterOpen.ToString().ToLowerInvariant(),
+                    "roster-selection"=>editor.UI.RosterSelection,
+                    "roster-filter"=>editor.UI.RosterFilter,
+                    "order-visible"=>editor.UI.OrderVisibleCount.ToString(),
+                    "order-list-labelled"=>editor.UI.OrderListLabelled.ToString().ToLowerInvariant(),
                     "tray-folded"=>editor.UI.TrayFolded.ToString().ToLowerInvariant(),
                     "free-move"=>editor.FreeMoveEnabled.ToString().ToLowerInvariant(),
                     "move-pending"=>editor.UnitMovePending.ToString().ToLowerInvariant(),
@@ -279,6 +427,7 @@ public static class SmokeTest
                     "faction-field"=>editor.UI.FactionField(c.args[1]),
                     "faction-value"=>(string)doc.Country(editor.SelectedCountry)?.Attribute(c.args[1]),
                     "workspace"=>editor.UI.Workspace.ToString(),"selected"=>(id>=0).ToString().ToLowerInvariant(),
+                    "configuration-clear"=>editor.UI.ConfigurationClear.ToString().ToLowerInvariant(),
                     "configuration"=>editor.UI.ConfigurationOpen.ToString().ToLowerInvariant(),
                     "confirming"=>editor.UI.Confirming.ToString().ToLowerInvariant(),
                     "saving"=>editor.UI.Saving.ToString().ToLowerInvariant(),
@@ -461,6 +610,15 @@ public static class SmokeTest
                     var entry=new TiXmlElement("army");entry.SetAttribute("type",i==0?"gb-panzer":"cruiser");entry.SetAttribute("cards",7);entry.SetAttribute("level",2);
                     var army=CGameManager.InitArmyFromXml(entry,area.country);if(army==null)throw new InvalidOperationException("Missing naval fixture army");area.AddArmy(army,false);
                 }
+                // Verify the badge cannot move either the ship or its base: actual
+                // submitted sprite quads must equal the original pre-badge placement.
+                var ship=g_GameRes.imageCarrier;var baseImage=g_GameRes.imageUnitbaseGrey[0];
+                ship.RenderEx(100,190,0,-1,1);var expectedX=ship.quad.x.ToArray();var expectedY=ship.quad.y.ToArray();
+                baseImage.Render(100,200);var baseX=baseImage.quad.x.ToArray();var baseY=baseImage.quad.y.ToArray();
+                g_GameRes.RenderArmyWithNavy(1,1,100,200,armydef_internal.ResolveArmyTypeId("de-infantry"),0xffffffff,true,false,-1,true);
+                if(!ship.quad.x.SequenceEqual(expectedX)||!ship.quad.y.SequenceEqual(expectedY)||!baseImage.quad.x.SequenceEqual(baseX)||!baseImage.quad.y.SequenceEqual(baseY))
+                    throw new InvalidOperationException("transport badge displaced the original ship or base");
+                Log("PASS transport badge preserves original ship and base quads");
                 var center=(map.Anchor(ids[0])+map.Anchor(ids[1]))/2;g_Scene.camera.SetPosAndScale(center.X,center.Y,.8f);
                 Log("Map sea presentation fixture: original navy sizes, proportional transport badge and grouped HUD");
                 break;

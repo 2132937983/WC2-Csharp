@@ -130,6 +130,7 @@ public sealed partial class CGameManager
     /// <summary>Current dialogue from currentDialogueIndex.</summary>
     public DialogueDef GetCurDialogue()
     {
+        if(IsPlayground)return null;
         // out of range
         if (currentDialogueIndex < 0 ||
             currentDialogueIndex >= GetNumDialogues())

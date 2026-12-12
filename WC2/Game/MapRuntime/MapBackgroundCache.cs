@@ -16,7 +16,7 @@ public sealed class MapBackgroundCache : IDisposable
     private readonly SKBitmap bitmap;
     private readonly SemaphoreSlim gate = new(1);
     private readonly CancellationTokenSource stop = new();
-    private bool disposed;
+    private int disposed;
     public string CacheKey { get; }
     public MapBackgroundCache(MapDocument map, string cacheRoot)
     {
@@ -35,6 +35,7 @@ public sealed class MapBackgroundCache : IDisposable
     public string TilePath(int level, int x, int y) => Path.Combine(folder, $"{level}_{x}_{y}.png");
     public async Task<string> GetTileAsync(int level, int x, int y)
     {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
         if (level < -3 || level > 8 || x < 0 || y < 0) throw new ArgumentOutOfRangeException(nameof(level));
         string path = TilePath(level, x, y);
         if (File.Exists(path)) return path;
@@ -77,9 +78,17 @@ public sealed class MapBackgroundCache : IDisposable
     }
     public void Dispose()
     {
-        if (disposed) return; disposed = true; stop.Cancel();
-        gate.Wait();
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        stop.Cancel();
+        // Rasterization cannot be interrupted inside Skia. Retire its resources after the
+        // current tile finishes, without making scene changes wait on the caller's thread.
+        _ = ReleaseResourcesAsync();
+    }
+    private async Task ReleaseResourcesAsync()
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
         try { svg?.Dispose(); bitmap?.Dispose(); }
+        catch (Exception ex) { Globals.Log("Background resource cleanup failed: " + ex.Message); }
         finally { gate.Release(); }
     }
 }

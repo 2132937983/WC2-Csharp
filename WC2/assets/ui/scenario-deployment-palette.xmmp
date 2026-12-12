@@ -1,0 +1,71 @@
+<Project>
+  <Panel Id="depQuickIdentity" Left="0" Top="19" Width="250" Height="30" HorizontalAlignment="Left" VerticalAlignment="Top">
+    <RoutedLegacyButton Id="depQuickFaction" Caption="势力" Left="4" Top="0" Width="40" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyFactionPreview Id="depQuickFlag" Left="47" Top="0" Width="24" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="banner" />
+    <LegacyFactionPreview Id="depQuickCommander" Left="76" Top="0" Width="22" Height="24" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="portrait" />
+    <LegacyCaption Id="depQuickCountry" Text="" Left="106" Top="2" Width="135" Height="12" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickGeneral" Text="" Left="47" Top="23" Width="195" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </Panel>
+  <Panel Id="depUnitStrip" Left="104" Top="20" Width="270" Height="38" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False">
+    <RoutedLegacyButton Id="depQuickPrevious" Caption="&lt;" Left="0" Top="0" Width="16" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="depQuickUnit0" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel0" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName0" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit1" Caption="" Left="76" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel1" Left="80" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName1" Text="" Left="78" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit2" Caption="" Left="132" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel2" Left="136" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName2" Text="" Left="134" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit3" Caption="" Left="188" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel3" Left="192" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName3" Text="" Left="190" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickNext" Caption="&gt;" Left="294" Top="0" Width="16" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="depQuickUnit4" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel4" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName4" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit5" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel5" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName5" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit6" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel6" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName6" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit7" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel7" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName7" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit8" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel8" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName8" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit9" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel9" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName9" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit10" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel10" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName10" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickUnit11" Caption="" Left="20" Top="0" Width="52" Height="36" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyUnitPreview Id="depQuickModel11" Left="24" Top="1" Width="44" Height="21" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="depQuickName11" Text="" Left="22" Top="24" Width="48" Height="10" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </Panel>
+  <Panel Id="depQuickUnitControls" Left="104" Top="61" Width="270" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False">
+    <RoutedLegacyButton Id="depQuickCatalog" Caption="分类/搜索" Left="0" Top="0" Width="70" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="depQuickAdvanced" Caption="高级" Left="74" Top="0" Width="44" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyCaption Id="depQuickDefaults" Text="" Left="168" Top="3" Width="96" Height="11" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depPlacementPause" Caption="暂停放置" Left="74" Top="0" Width="44" Height="16" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+  </Panel>
+  <Panel Id="depQuickFactions" Left="4" Top="83" Width="245" Height="90" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False">
+    <LegacyCaption Id="depQuickFactionTitle" Text="选择操作势力" Left="3" Top="0" Width="160" Height="14" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickFaction0" Caption="" Left="0" Top="18" Width="128" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyFactionPreview Id="depQuickFactionFlag0" Left="2" Top="20" Width="23" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="banner" />
+    <RoutedLegacyButton Id="depQuickFaction1" Caption="" Left="134" Top="18" Width="128" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyFactionPreview Id="depQuickFactionFlag1" Left="136" Top="20" Width="23" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="banner" />
+    <RoutedLegacyButton Id="depQuickFaction2" Caption="" Left="0" Top="43" Width="128" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyFactionPreview Id="depQuickFactionFlag2" Left="2" Top="45" Width="23" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="banner" />
+    <RoutedLegacyButton Id="depQuickFaction3" Caption="" Left="134" Top="43" Width="128" Height="23" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyFactionPreview Id="depQuickFactionFlag3" Left="136" Top="45" Width="23" Height="19" HorizontalAlignment="Left" VerticalAlignment="Top" Kind="banner" />
+    <RoutedLegacyButton Id="depQuickFactionPrevious" Caption="&lt;" Left="0" Top="71" Width="30" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyCaption Id="depQuickFactionPage" Text="" Left="38" Top="74" Width="120" Height="14" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="depQuickFactionNext" Caption="&gt;" Left="175" Top="71" Width="30" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="depQuickFactionClose" Caption="收起" Left="212" Top="71" Width="50" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+  </Panel>
+  <LegacyCaption Id="depQuickPage" Text="" Left="124" Top="3" Width="40" Height="11" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+</Project>

@@ -1,0 +1,38 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depDisable
+editor-brush-performance
+editor-target land
+shot playground-sidebar
+editor-document mark
+editor-widget playground
+editor-expect library true
+shot playground-library
+editor-widget loadCurrent
+wait 10
+playground-check
+shot playground-result
+playground-return
+editor-document same
+editor-expect runtime-bound true
+shot playground-editor-restored
+editor-widget playground
+editor-widget loadPlaygroundSaves
+editor-expect library-count 2
+editor-widget loadRow0
+wait 8
+playground-check
+playground-return
+editor-document same
+editor-widget playground
+editor-widget loadAssets
+editor-input loadSearch conquest_1.xml
+editor-expect library-count 1
+editor-widget loadRow0
+wait 8
+playground-check legacy
+playground-return
+editor-document same
+exit

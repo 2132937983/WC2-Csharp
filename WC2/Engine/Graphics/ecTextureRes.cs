@@ -40,6 +40,10 @@ public sealed class ecTextureRes
             texName = WithExt(name, ".png");
         }
         var graphics = ecGraphics.Instance();
+        // External atlases resolve their own texture beside the XML. Built-in
+        // resource names continue to use the shared asset lookup unchanged.
+        if (Path.IsPathRooted(name))
+            texName = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(path), texName));
         ecTexture tex = graphics.LoadTexture(texName);
         if (tex == null)
         {

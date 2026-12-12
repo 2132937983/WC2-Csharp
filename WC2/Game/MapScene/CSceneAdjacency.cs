@@ -22,6 +22,15 @@ public sealed partial class CScene
         documentAdjoin = documentAdjoinRaw.Select((row, id) => Enabled(id)
             ? row.Where(Enabled).ToArray() : Array.Empty<int>()).ToArray();
     }
+    /// <summary>Switch painting only affects the changed vertices and their original neighbors.</summary>
+    internal void RefreshDocumentAdjacency(IEnumerable<int> changed)
+    {
+        if(documentAdjoinRaw==null)return;
+        var affected=new HashSet<int>();
+        foreach(int id in changed){affected.Add(id);foreach(int neighbor in documentAdjoinRaw[id])affected.Add(neighbor);}
+        bool Enabled(int id)=>id>=0&&id<areaList.Count&&areaList[id].info.enable;
+        foreach(int id in affected)documentAdjoin[id]=Enabled(id)?documentAdjoinRaw[id].Where(Enabled).ToArray():Array.Empty<int>();
+    }
 
     /// <summary>Legacy adjacency data check placeholder.</summary>
     public void CheckAdjacentData()
@@ -49,7 +58,7 @@ public sealed partial class CScene
         const uint kBytesPerArea = kAdjoinValuesPerArea * 4;
         const uint kMaxAreaCount = 0x1E00000;
 
-        string fileName = Sprintf("adjion%d.bin", mapId);
+        string fileName = LegacyResources?.Adjacency ?? Sprintf("adjion%d.bin", mapId);
 
         var file = new ecFile();
         if (!file.Open(GetPath(fileName, null), "rb"))
@@ -118,6 +127,9 @@ public sealed partial class CScene
         if (documentAdjoinRaw == null) LoadAreaTax(mapId);
         if (!string.IsNullOrEmpty(areasEnable))
             LoadAreaEnable(areasEnable);
+        if (LegacyResources != null)
+            foreach (int id in LegacyResources.InactiveAreaIds)
+                areaList[id].info.enable = false;
 
         if (documentAdjoinRaw != null) { RefreshDocumentAdjacency(); return; }
 

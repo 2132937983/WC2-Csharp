@@ -1,0 +1,40 @@
+<Project>
+  <Panel Id="orderedRoster" Left="20" Top="52" Width="528" Height="228" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False">
+    <RoutedLegacyButton Id="rosterSearch" Caption="搜索" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" />
+    <RoutedLegacyButton Id="rosterSearchClear" Caption="清" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterSelected" Caption="已选名单" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterClear" Caption="清空选择" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterApply" Caption="应用名单" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterCancel" Caption="取消" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterPrevious" Caption="&lt;" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterNext" Caption="&gt;" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <LegacyCaption Id="rosterTitle" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <LegacyCaption Id="rosterPage" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="rosterRow0" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow1" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow2" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow3" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow4" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow5" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow6" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow7" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow8" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow9" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow10" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow11" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow12" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow13" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow14" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow15" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow16" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow17" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow18" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow19" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow20" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow21" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow22" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterRow23" Caption="" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterUnitType" Caption="已选名单" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+    <RoutedLegacyButton Id="rosterArmyType" Caption="已选名单" Width="150" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
+  </Panel>
+</Project>

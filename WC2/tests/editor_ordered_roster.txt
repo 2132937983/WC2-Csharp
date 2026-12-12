@@ -1,0 +1,87 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depUnitsTab
+editor-widget depPlaceUnit
+editor-widget depOrderCompose
+editor-expect roster-open true
+editor-expect configuration-clear true
+editor-input rosterSearch de-tank
+editor-widget rosterRow0
+editor-expect roster-selection de-tank
+editor-widget rosterUnitType
+editor-input rosterSearch navy
+editor-widget rosterRow0
+editor-expect roster-filter navy/
+editor-expect roster-selection de-tank
+editor-widget rosterArmyType
+editor-input rosterSearch battleship
+editor-widget rosterRow0
+editor-expect roster-filter navy/battleship
+editor-expect roster-selection de-tank
+shot ordered-roster-category-filter
+editor-widget rosterUnitType
+editor-widget rosterRow0
+editor-expect roster-filter /
+editor-input rosterSearch de-infantry
+editor-widget rosterRow0
+editor-expect roster-selection de-tank,de-infantry
+editor-widget rosterSelected
+shot ordered-units-selected
+editor-widget rosterRow0
+editor-expect roster-selection de-infantry
+editor-widget rosterSelected
+editor-input rosterSearch de-tank
+editor-widget rosterRow0
+editor-expect roster-selection de-infantry,de-tank
+editor-widget rosterApply
+editor-expect roster-open false
+editor-expect palette-first de-infantry
+editor-widget depOrderCompose
+editor-expect roster-selection de-infantry,de-tank
+editor-widget rosterClear
+editor-widget rosterCancel
+editor-expect palette-first de-infantry
+editor-widget countryTab
+editor-document mark
+editor-widget factionCompose
+editor-input rosterSearch am
+editor-widget rosterRow0
+editor-expect roster-selection am
+editor-input rosterSearch de
+editor-widget rosterRow0
+editor-expect roster-selection am,de
+editor-widget rosterSelected
+shot ordered-factions-selected
+editor-widget rosterApply
+editor-expect faction-order am,de
+editor-expect selected-faction de
+editor-widget factionCompose
+editor-expect roster-selection am,de
+editor-widget rosterClear
+editor-widget rosterCancel
+editor-expect faction-order am,de
+editor-document mark
+editor-widget factionCompose
+editor-widget rosterClear
+editor-input rosterSearch de
+editor-widget rosterRow0
+editor-expect roster-selection de
+editor-widget unitTab
+editor-expect roster-open false
+editor-expect workspace Units
+editor-document same
+editor-expect faction-order am,de
+editor-widget depOrderCompose
+editor-widget rosterClear
+editor-input rosterSearch aircraftcarrier
+editor-widget rosterRow0
+editor-expect roster-selection aircraftcarrier
+shot ordered-roster-input-slot
+editor-widget mapTab
+editor-expect roster-open false
+editor-expect workspace Map
+editor-expect palette-first de-infantry
+editor-document same
+exit

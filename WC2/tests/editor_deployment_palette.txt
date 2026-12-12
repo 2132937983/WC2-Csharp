@@ -1,0 +1,87 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depAbandon
+editor-target land
+editor-expect unowned true
+editor-widget configurationToggle
+editor-widget depOwner
+shot palette-occupation
+editor-widget depQuickFaction
+shot palette-factions
+editor-widget depQuickFaction1
+editor-expect selected-faction am
+editor-target
+editor-expect owner am
+editor-widget depQuickFaction
+editor-widget depQuickFaction0
+editor-expect selected-faction de
+editor-target
+editor-expect owner de
+editor-widget configurationToggle
+editor-widget depUnitsTab
+editor-widget depChooseUnit
+editor-expect configuration false
+editor-expect tool Unit
+editor-expect unit-dock-full-width true
+editor-expect sidebar-vertical true
+editor-widget depQuickCatalog
+editor-input depSearch de-infantry
+editor-widget depRow0
+editor-widget depQuickAdvanced
+editor-expect configuration true
+editor-expect deployment-mode Advanced
+editor-expect order-list-labelled true
+editor-expect order-visible 12
+editor-expect configuration-clear true
+editor-widget depQuickLevelPlus
+editor-widget depQuickBuff0
+editor-widget depQuickFirst
+editor-expect palette-first de-infantry
+editor-widget depOrderRow1
+editor-widget depQuickFirst
+editor-expect palette-first am-infantry
+editor-widget depOrderRow1
+editor-widget depQuickFirst
+editor-expect palette-first de-infantry
+editor-expect placement-level 1
+editor-expect placement-buffs 8
+shot palette-advanced
+editor-widget depOrderRow11
+editor-widget depOrderNext
+editor-expect order-visible 12
+editor-expect configuration-clear true
+shot palette-order-next
+editor-widget depOrderPrevious
+editor-widget depOrderRow0
+editor-widget depQuickAdvancedClose
+editor-expect configuration false
+editor-target
+editor-expect armies 1
+editor-expect unit-level 1
+editor-expect unit-buffs 8
+editor-widget depTrayUndo
+editor-expect armies 0
+editor-widget depTrayRedo
+editor-expect armies 1
+editor-widget sideHide
+editor-target
+editor-expect sidebar false
+shot palette-sidebar-collapsed
+editor-widget sideShow
+editor-expect sidebar true
+editor-widget depQuickUnit1
+editor-expect placement-level 0
+editor-expect placement-buffs 0
+editor-widget depQuickUnit0
+editor-expect placement-level 1
+editor-expect placement-buffs 8
+shot palette-units
+editor-widget depTrayFold
+editor-expect tray-folded true
+editor-widget depTrayFold
+editor-expect tray-folded false
+editor-widget depTrayCancel
+editor-expect tool Select
+exit

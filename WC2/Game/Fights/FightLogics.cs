@@ -264,7 +264,7 @@ public sealed partial class CFight
             }
 
             // multiplayer is not considered for now, the code is only kept here
-            if (g_GameManager.gameMode != CGameManager.MULTIPLAYER)
+            if (!g_GameManager.IsPlayground && g_GameManager.gameMode != CGameManager.MULTIPLAYER)
             {
                 if (startArea.country != null)
                 {
@@ -375,7 +375,7 @@ public sealed partial class CFight
                         startArmy.movement = Math.Max(0, startArmy.movement - airStrikeAttackCost);
                     }
 
-                    if (g_GameManager.gameMode != CGameManager.MULTIPLAYER &&
+                    if (!g_GameManager.IsPlayground && g_GameManager.gameMode != CGameManager.MULTIPLAYER &&
                         startArea.country != null &&
                         !startArea.country.ai &&
                         CActionAI.Instance().getMedal(targetArmyReceiveDamage, targetArea))

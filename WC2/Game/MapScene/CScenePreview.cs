@@ -4,6 +4,15 @@ namespace WC2;
 
 public sealed partial class CScene
 {
+    /// <summary>Match the normal game's zone layer: disabled zones retain their
+    /// opaque grayscale artwork; enabled sea and unowned land expose the base map.</summary>
+    internal static uint? PreviewZoneColor(CArea area)
+    {
+        if (!area.info.enable)
+            return 0xFFFFFFFFu;
+        return !area.info.sea && area.country != null ? area.country.ColorRGBA : null;
+    }
+
     /// <summary>Shared scenario/conquest preview: map, geography, ownership and
     /// selection, without battle HUD or turn effects. Supports both map engines.</summary>
     public void RenderPreview(string highlightCountryId = null, bool showUnits = false, bool showAreaSelection = false,bool showOwnerFlags=false)
@@ -42,22 +51,12 @@ public sealed partial class CScene
         int previewAreaCount = Math.Min(areaCount, areaList.Count);
         if (mapRenderMode == MAP_RENDER_MODE.LAYERED)
             previewAreaCount = 0;
-        // every enabled area: country color for owned areas, a common translucent color for the sea
+        // Keep the switch appearance identical to gameplay, including disabled zones.
         for (int areaId = 0; areaId < previewAreaCount; ++areaId)
         {
             CArea area = areaList[areaId];
             ecImage zone = zoneImage[areaId];
-            if (area == null || zone == null || !area.info.enable) continue;
-            uint color = 0x50708080u;
-            if (area.country != null)
-            {
-                // like CSceneRender::RenderAreasType: r, g, b, a are consecutive bytes used as the color
-                color = area.country.ColorRGBA;
-            }
-            else if (area.info.sea)
-            {
-                color = 0x507090A0u;
-            }
+            if (area == null || zone == null || PreviewZoneColor(area) is not { } color) continue;
             zone.SetColor(color, -1);
             zone.RenderEx(areaData[areaId].AreaPos[0],
                           areaData[areaId].AreaPos[1],
@@ -82,12 +81,11 @@ public sealed partial class CScene
                               0f, g_contenscalefactor == 1.0f ? 2f : 1f, 0f);
             }
         }
-        if (showAreaSelection && DocumentMap == null && areaSelected != null && zoneImage[areaSelected.id] is {} selectedZone)
+        if (showAreaSelection && DocumentMap == null && areaSelected?.info.enable == true && zoneImage[areaSelected.id] is {} selectedZone)
         {
             float factor = g_contenscalefactor == 1.0f ? 2f : 1f;
             selectedZone.SetColor(SelectedAreaColor(areaSelected, flashTimer), -1);
             selectedZone.RenderEx(areaData[areaSelected.id].AreaPos[0], areaData[areaSelected.id].AreaPos[1], 0, factor, 0);
-            RenderSelectedZoneOutline(factor);
         }
         if(showAreaSelection)RenderAdjacentLinks();
         if (showUnits)

@@ -108,7 +108,7 @@ public sealed partial class CBackground
     }
 
     public void Init(int MapID, int TotalX, int TotalY, int TotalW, int TotalH, float EnableX,
-                     float EnableY, float EnableW, float EnableH)
+                     float EnableY, float EnableW, float EnableH, LegacyMapResources resources = null)
     {
         layered = false;
         // Init may run again on a map switch: release the previous set before allocating new arrays.
@@ -136,7 +136,7 @@ public sealed partial class CBackground
                 && (CurrentPos[1] + 500.0f) >= EnableY)
             {
                 // map%d_%d.pkm resolves map%d_%d@2x.pkm (1024px, logical 512) automatically.
-                FileName = Sprintf("map%d_%d.pkm", MapID, i + 1);
+                FileName = resources?.BackgroundTiles[i] ?? Sprintf("map%d_%d.pkm", MapID, i + 1);
                 backgroundTexture[i] = ecGraphics.Instance().LoadETCTexture(FileName);
                 backgroundImage[i] = backgroundTexture[i] != null
                     ? new ecImage(backgroundTexture[i], 6.0f, 6.0f, 500.0f, 500.0f)
@@ -201,6 +201,18 @@ public sealed partial class CScene
     // Check zone image
     public void InitAreaImage(int MapID)
     {
+        if (LegacyResources != null)
+        {
+            foreach (string atlas in LegacyResources.ZoneAtlases)
+                if (!areaTextureRes.LoadRes(atlas, false))
+                    throw new InvalidDataException("无法读取区域图集：" + atlas);
+            zoneImage = Enumerable.Range(0, areaList.Count)
+                .Select(id => areaTextureRes.GetImage(Sprintf("%04d.png", id)) is { } image
+                    ? new ecImage(image) : LegacyResources.InactiveAreaIds.Contains(id) ? null
+                        : throw new InvalidDataException("区域图集缺少地块：" + id))
+                .ToArray();
+            return;
+        }
         string FileName;
         float[] CurPos = { 0.0f, 0.0f };
         float xDir = 1000.0f;
@@ -323,7 +335,7 @@ public sealed partial class CScene
     public void LoadAreaTax(int MapID)
     {
         ClearAreas();
-        string TaxFileName = Sprintf("areatax%d.xml", MapID);
+        string TaxFileName = LegacyResources?.AreaTax ?? Sprintf("areatax%d.xml", MapID);
         var Xml = new TiXmlDocument(GetPath(TaxFileName, null));
         if (Xml.LoadFile(TIXML_ENCODING_UNKNOWN))
         {

@@ -1,0 +1,14 @@
+#! Use a --test-map-runtime fixture's map-import-user directory as --documents.
+wait 9
+mark
+editor-external-map-fixture new
+editor-start-imported-playground
+playground-check imported
+shot imported-new-playground-save-reload
+playground-return
+editor-external-map-fixture legacy
+editor-start-imported-playground
+playground-check legacy imported
+shot imported-legacy-playground-save-reload
+playground-return
+exit

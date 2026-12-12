@@ -100,6 +100,20 @@ public sealed class MapGeometry
         }
     }
     private int Bucket(float position) => (int)MathF.Floor(position / bucketSize);
+    /// <summary>Broad-phase candidates for a display-space brush; exact polygon checks remain with the caller.</summary>
+    public IEnumerable<MapRegion> Query(MapBounds bounds)
+    {
+        int minX=Bucket(bounds.X),maxX=Bucket(bounds.X+bounds.Width),minY=Bucket(bounds.Y),maxY=Bucket(bounds.Y+bounds.Height);
+        if((long)(maxX-minX+1)*(maxY-minY+1)>Math.Max(4096,buckets.Count*4L)){
+            foreach(var region in Regions)if(region.Bounds.Intersects(bounds))yield return region;
+            yield break;
+        }
+        var seen=new HashSet<int>();
+        for(int y=minY;y<=maxY;y++)for(int x=minX;x<=maxX;x++)
+            if(buckets.TryGetValue((x,y),out var candidates))foreach(int id in candidates)
+                if(seen.Add(id)&&Regions[id].Bounds.Intersects(bounds))yield return Regions[id];
+        foreach(int id in largeRegions)if(seen.Add(id)&&Regions[id].Bounds.Intersects(bounds))yield return Regions[id];
+    }
     public int? HitTest(float x, float y)
     {
         float width = (float)Document.Crop.Width;

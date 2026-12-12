@@ -66,6 +66,11 @@ internal static class MapLinksSelfTest
         scene.areaSelected = null;
         check(map.AreaOverlays(scene, false, null).Count == 0&&!scene.AdjacentLinkSegments(false).Any(), "clearing selection removes every neighbor line");
         check(scene.CheckAdjacent(0, target), "reenabling switches restores links");
+        scene.GetArea(target).info.enable=false;scene.RefreshDocumentAdjacency(new[]{target});
+        var incremental=Enumerable.Range(0,scene.areaCount).Select(a=>Enumerable.Range(0,scene.GetNumAdjacentAreas(a)).Select(i=>scene.GetAdjacentAreaID(a,i)).ToArray()).ToArray();
+        scene.RefreshDocumentAdjacency();
+        check(Enumerable.Range(0,scene.areaCount).All(a=>incremental[a].SequenceEqual(Enumerable.Range(0,scene.GetNumAdjacentAreas(a)).Select(i=>scene.GetAdjacentAreaID(a,i)))),"incremental switch painting matches a full topology refresh");
+        scene.GetArea(target).info.enable=true;scene.RefreshDocumentAdjacency(new[]{target});
         scene.DelAdjoin(0, target);
         check(!scene.IsAdjoin(0, target) && !scene.CheckAdjacent(target, 0), "link deletion updates both directions");
         scene.MakeAdjoin(0, target);

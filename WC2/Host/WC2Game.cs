@@ -23,6 +23,16 @@ public readonly record struct HostTouch(int Id, HostTouchKind Kind, float X, flo
 /// </summary>
 public sealed class WC2Game : Game
 {
+    // Read by the Android watchdog without touching game objects from the UI/timer threads.
+    public static volatile string HostWorkStage = "startup";
+    public static volatile string HostStateName = "startup";
+    public static long HostWorkStartedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+    private static void MarkHostWork(string stage)
+    {
+        if (!HostDeliversTouches) return;
+        Volatile.Write(ref HostWorkStartedAt, System.Diagnostics.Stopwatch.GetTimestamp());
+        HostWorkStage = stage;
+    }
     /// <summary>
     /// Set by a host that feeds its own touches into <see cref="HostTouches"/> (Android, from the UI
     /// thread); TouchPanel, the mouse and the keyboard are not polled then.
@@ -150,6 +160,7 @@ public sealed class WC2Game : Game
 
     protected override void Initialize()
     {
+        MarkHostWork("initialize");
         base.Initialize();
         var gfx = ecGraphics.Instance();
         gfx.Attach(GraphicsDevice);
@@ -210,23 +221,29 @@ public sealed class WC2Game : Game
         elapsed += dt;
         try
         {
+            HostStateName = CStateManager.Instance().currentState?.GetType().Name ?? "none";
+            MarkHostWork("update/display");
             SyncDisplay();
             var router = TouchRouter.Instance();
             router.Update(elapsed);
             // back from the Android UI thread (key, system gesture): run it here, never concurrently with the game
             for (int pending = Interlocked.Exchange(ref s_pendingBack, 0); pending > 0; pending--)
                 ecGame.CallNativeExit();
+            MarkHostWork("update/input");
             if (HostDeliversTouches) DrainHostTouches(router);
             else if (IsActive && !SmokeTest.IsRunning) PollInput();
             else if (!IsActive && router.ActiveCount > 0) router.CancelAll(); // focus lost with a finger down
             SmokeTest.Step(elapsed, dt);
+            MarkHostWork("update/state");
             ecGame.ecGameUpdate(dt);
         }
         catch (Exception ex)
         {
             Log("Update failed: " + ex);
         }
+        MarkHostWork("update/components");
         base.Update(gameTime);
+        MarkHostWork("between frames");
     }
 
     /// <summary>Android: touches queued by the activity, in order, through the router.</summary>
@@ -344,7 +361,9 @@ public sealed class WC2Game : Game
     {
         try
         {
+            MarkHostWork("draw/display");
             SyncDisplay();
+            MarkHostWork("draw/state");
             ecGame.ecGameRender();
             LayoutProbe.AfterRender(GraphicsDevice);
         }
@@ -353,6 +372,7 @@ public sealed class WC2Game : Game
             Log("Render failed: " + ex);
             GraphicsDevice.Clear(Color.Black);
         }
+        MarkHostWork("draw/components");
         base.Draw(gameTime);
 
         if (pendingShot != null) { SaveScreenshot(pendingShot); pendingShot = null; }
@@ -370,6 +390,7 @@ public sealed class WC2Game : Game
             Log("Smoke test: exiting after " + elapsed.ToString("F1") + "s");
             Exit();
         }
+        MarkHostWork("present/wait");
     }
 
     private void SaveScreenshot(string path)

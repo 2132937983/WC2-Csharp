@@ -158,7 +158,7 @@ public sealed class GUIBegin : GUIElement
         if (g_GameManager.gameMode == CGameManager.MULTIPLAYER)
             xE4 = null;
 
-        if (currentCountry.borrowedLoan)
+        if (currentCountry.borrowedLoan || g_GameManager.IsPlayground)
             buttonBank.Hide();
         else
             buttonBank.Show();

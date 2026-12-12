@@ -5,6 +5,7 @@ namespace WC2;
 /// <summary>Area data files and area containers (CSceneData.cpp).</summary>
 public sealed partial class CScene
 {
+    public LegacyMapResources LegacyResources { get; private set; }
     /// <summary>Sets the owner country of an area (null clears the ownership).</summary>
     public void SetAreaCountry(int areaId, CCountry countryIn)
     {
@@ -23,7 +24,7 @@ public sealed partial class CScene
         areaData = null;
         areaCount = 0;
 
-        string fileName = Sprintf("area%d.bin", mapId);
+        string fileName = LegacyResources?.AreaData ?? Sprintf("area%d.bin", mapId);
 
         var file = new ecFile();
         if (!file.Open(GetPath(fileName, null), "rb"))
@@ -228,7 +229,7 @@ public sealed partial class CScene
         {
             CArea area = areaList[areaId];
             if (area != null)
-                area.info.enable = enabledStates[areaId] != 0;
+                area.info.enable = enabledStates[areaId] != 0 && LegacyResources?.InactiveAreaIds.Contains(areaId) != true;
         }
         RefreshDocumentAdjacency();
     }

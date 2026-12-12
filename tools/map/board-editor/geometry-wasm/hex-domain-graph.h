@@ -1,6 +1,13 @@
 // Included inside geometry.cpp's private namespace. Boundary connectivity is
 // defined by explicit Hex side IDs and their clipped intervals, never by a
 // nearest polygon, a bounding-box overlap, or a center outside a clipped piece.
+/** 把 hexJob 的规则格/源域采样转为持久原子图及最终逻辑地块多边形。
+ * 前提：begin 和全部 run_batch 已完成，可选 partition_domains 已更新归属。
+ * 成功返回1，按序写 result：owner多边形 → owner邻接 → 内缩候选 →
+ * 版本4格参数/原子记录/原子边；具体变长字段由 geometry-worker.js 对称解码。
+ * 失败返回0，可能已有局部输出，调用方必须检查状态。成功后清空 hexJob。
+ * 注意：裁剪可能把一个格切为多个原子，最终原子数不等于格心命中数。
+ */
 int finishClippedHexGraph() {
     using Paths = Clipper2Lib::PathsD;
     using Path = Clipper2Lib::PathD;
@@ -38,7 +45,11 @@ int finishClippedHexGraph() {
         return x * static_cast<std::int32_t>(hexJob.rows) + y;
     };
     struct Span { double first, second; };
+    // Piece 保存被裁碎的实际几何及其落在原六条格边上的参数区间。
+    // Atom.piece=-1 表示完整Hex，可用格参数重建，不额外存一份多边形。
     struct Piece { Paths paths; std::array<std::vector<Span>, 6> sides; };
+    // initial 是格心给出的初始owner；owner 是经过主组件筛选/传播后的最终owner。
+    // slot 与原规则格对应；多个原子可共享slot，但不因此自动视为连通。
     struct Atom {
         std::uint32_t slot, domain;
         std::int32_t initial, owner, piece;
@@ -99,6 +110,8 @@ int finishClippedHexGraph() {
             }
         }
     }
+    // ① 内部完整Hex直接登记；仅对源边界附近的窄带做精确布尔裁剪，
+    // 避免对数百万内部格重复执行 Clipper。
     const double fullArea = 2.598076211353316 * hexJob.radius * hexJob.radius;
     for (std::uint32_t slot = 0; slot < hexJob.owners.size(); ++slot) {
         const auto owner = hexJob.owners[slot];
@@ -112,6 +125,8 @@ int finishClippedHexGraph() {
         addAtom({slot, domain, owner, -1, -1, fullArea});
     }
 
+    // ② 裁剪边界格：每个连通polygon（含孔）登记为独立原子。
+    // 六条格边记录参数区间，新增的域切边另存，供后续精确建立接触。
     using SegmentKey = std::pair<GraphNodeKey, GraphNodeKey>;
     std::map<std::pair<std::uint32_t, SegmentKey>, std::vector<std::uint32_t>> cutSides;
     for (std::uint32_t domain = 0; domain < boundarySlots.size(); ++domain) {
@@ -186,6 +201,8 @@ int finishClippedHexGraph() {
         if (split != splitSlots.end()) for (const auto id : split->second) visit(id);
         else if (slotFirst[slot] >= 0) visit(static_cast<std::uint32_t>(slotFirst[slot]));
     };
+    // ③ 只遍历规则格的六邻居，交叠双方保留下来的格边区间；正长度接触才建边。
+    // 反向边参数使用1-t对齐，避免把两侧裁片的不同区间误认为相连。
     for (std::uint32_t id = 0; id < atoms.size(); ++id) {
         const auto& atom = atoms[id];
         for (int side = 0; side < 6; ++side) {
@@ -240,6 +257,8 @@ int finishClippedHexGraph() {
             if (atoms[id].domain == domain && (best < 0 || atoms[id].area > atoms[best].area)) best = id;
         if (best >= 0) atoms[best].initial = static_cast<std::int32_t>(owner);
     }
+    // ④ 每个初始owner只保留面积最大的同owner连通分量作为传播根，
+    // 其余分离碎片不因同名owner而获得虚拟连接；传播只能走rank=0的真实图边。
     struct Core { std::int32_t owner; double area; };
     std::vector<Core> cores;
     std::vector<std::int32_t> component(atoms.size(), -1), bestCore(hexJob.ownerCount, -1);
@@ -277,6 +296,7 @@ int finishClippedHexGraph() {
         }
     };
     flood();
+    // 没有任何根能够到达的组件独立分配owner，不能跨域硬边或跳到最近地块。
     for (std::uint32_t id = 0; id < atoms.size(); ++id) if (atoms[id].owner < 0) {
         atoms[id].owner = static_cast<std::int32_t>(hexJob.ownerCount++);
         hexJob.ownerDomains.push_back(atoms[id].domain);
@@ -335,6 +355,7 @@ int finishClippedHexGraph() {
         if (!merger.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, tree)) return 0;
         collectPolygons(tree, ownerPolygons[owner]);
     }
+    // ⑤ 先编码显示多边形，再按原子边聚合逻辑邻接；同owner内部边不输出为逻辑链接。
     result.clear(); result.push_back(hexJob.ownerCount);
     for (const auto& polygons : ownerPolygons) appendPolygons(polygons);
     std::map<std::pair<std::uint32_t, std::uint32_t>, std::pair<double, std::uint32_t>> adjacency;
@@ -350,6 +371,8 @@ int finishClippedHexGraph() {
         result.push_back(owners.first); result.push_back(owners.second);
         result.push_back(item.first); result.push_back(item.second);
     }
+    // ⑥ 内缩候选只来自完整Hex，且周围六格也完整、同域；外点的两侧owner均不同于自身。
+    // 输出顶点、中心及两侧owner供前端筛选处理，不在这里移动任何点。
     struct Inset { std::uint32_t owner, first, second; double x, y, cx, cy; };
     std::vector<Inset> inset;
     for (const auto& atom : atoms) {
@@ -376,6 +399,8 @@ int finishClippedHexGraph() {
         result.push_back(item.owner); result.push_back(item.first); result.push_back(item.second);
         result.push_back(item.x); result.push_back(item.y); result.push_back(item.cx); result.push_back(item.cy);
     }
+    // ⑦ 原子协议版本4：携带规则格参数、裁片几何及显式原子边。
+    // componentIndex 只定位输出polygon组件，不以其几何重建拓扑。
     result.push_back(4.0);
     result.push_back(hexJob.x); result.push_back(hexJob.y);
     result.push_back(hexJob.width); result.push_back(hexJob.height);

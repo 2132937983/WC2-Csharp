@@ -18,6 +18,9 @@ public static class DebugTools
             case "--test-map-runtime":
                 MapRuntimeSelfTest.Run(args.Length > 1 ? args[1] : null);
                 return true;
+            case "--test-legacy-map-import" when args.Length >= 3:
+                MapImportSelfTest.RunLegacyDirectory(args[1], args[2]);
+                return true;
             case "--decode-pkm" when args.Length >= 3:
                 DecodePkm(args[1], args[2]);
                 return true;

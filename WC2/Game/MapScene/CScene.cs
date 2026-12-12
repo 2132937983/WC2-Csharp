@@ -68,6 +68,7 @@ public sealed partial class CScene
     /// <summary>Releases the dynamic resources held by the scene.</summary>
     public void Release()
     {
+        LegacyResources = null;
         selectedOutlineZone = null; selectedOutlineSegments = Array.Empty<Microsoft.Xna.Framework.Vector4>();
         documentAdjoinRaw = documentAdjoin = null;
         medalList.Clear();
@@ -187,6 +188,9 @@ public sealed partial class CScene
         mapRenderMode = renderMode;
         documentAdjoinRaw = documentAdjoin = null;
         mapDefinition = definition ?? "";
+        LegacyResources = renderMode == MAP_RENDER_MODE.LEGACY && !string.IsNullOrWhiteSpace(definition)
+            ? LegacyMapResources.Load(definition) : null;
+        LegacyResources?.Validate();
         mapWrapX = wrapX;
         if (renderMode == MAP_RENDER_MODE.LAYERED && string.IsNullOrWhiteSpace(mapDefinition))
             throw new InvalidDataException("layered map requires map-definition");
@@ -197,7 +201,7 @@ public sealed partial class CScene
             return;
         }
 
-        areaMark.Init(mapId);
+        areaMark.Init(mapId, LegacyResources?.AreaMark);
         LoadAreaData(mapId);
         LoadAdjoin(mapId);
         InitAreas(mapId, areasEnable);
@@ -217,7 +221,7 @@ public sealed partial class CScene
             background.InitLayered(mapDefinition);
         else
             background.Init(mapId, 0, 0, alignedMapWidth, alignedMapHeight,
-                            topLeftPos[0], topLeftPos[1], size[0], size[1]);
+                            topLeftPos[0], topLeftPos[1], size[0], size[1], LegacyResources);
 
         InitAreaImage(mapId);
         if (renderMode == MAP_RENDER_MODE.LAYERED)
@@ -228,6 +232,11 @@ public sealed partial class CScene
             size[1] = background.mapSize[1];
         }
         camera.Init(topLeftPos[0], topLeftPos[1], size[0], size[1], mapWrapX);
+        if (LegacyResources != null)
+        {
+            camera.centerAtMinimumScale = true;
+            camera.MaximumScale = Math.Max(1, camera.MinimumScale * 4);
+        }
 
         bomber = new CBomber();
         bomber.Init();

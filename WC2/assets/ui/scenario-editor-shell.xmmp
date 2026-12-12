@@ -1,33 +1,36 @@
-<?xml version='1.0' encoding='utf-8'?>
 <Project>
   <Panel>
-    <Panel Id="contextFrame" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="42,5,8,0" Padding="7,4">
-      <LegacyCaption Id="context" PlateTexture="ui/scenario-editor/hint-plate.png" />
+    <Panel Id="contextFrame" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="42,5,8,0" Padding="0">
+      <Panel Id="contextPlate" Padding="7,4" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <LegacyCaption Id="context" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </Panel>
     </Panel>
-    <Panel Id="statusFrame" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="42,0,8,5" Padding="7,4">
-      <LegacyCaption Id="status" PlateTexture="ui/scenario-editor/hint-plate.png" />
+    <Panel Id="statusFrame" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="42,0,8,5" Padding="0">
+      <Panel Id="statusPlate" Padding="7,4" HorizontalAlignment="Center" VerticalAlignment="Top">
+        <LegacyCaption Id="status" HorizontalAlignment="Left" VerticalAlignment="Top" />
+      </Panel>
     </Panel>
-    <RoutedLegacyButton Id="exit" Width="32" Height="30" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+    <RoutedLegacyButton Id="exit" Width="32" Height="30" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Right" VerticalAlignment="Top" />
     <Panel Id="configuration" Visible="False">
       <Panel Id="shade" />
       <LegacyOptionsPanel Id="configurationBoard" Width="460" Height="280" HorizontalAlignment="Center" VerticalAlignment="Center">
         <HorizontalStackPanel Id="tabs" Left="40" Top="0" Height="62" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="6">
           <Button Id="mapTab" Width="42" Height="58">
-            <VerticalStackPanel Spacing="5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12">
-              <LegacyCaption Text="选图" HorizontalAlignment="Center" />
-              <Image Id="mapIcon" Width="22" Height="22" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
+            <VerticalStackPanel Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6">
+              <LegacyCaption Text="选图" HorizontalAlignment="Center" FontSize="12" />
+              <Image Id="mapIcon" Width="18" Height="18" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
             </VerticalStackPanel>
           </Button>
           <Button Id="countryTab" Width="42" Height="58">
-            <VerticalStackPanel Spacing="5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12">
-              <LegacyCaption Text="势力" HorizontalAlignment="Center" />
-              <Image Id="countryIcon" Width="24" Height="22" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
+            <VerticalStackPanel Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6">
+              <LegacyCaption Text="势力" HorizontalAlignment="Center" FontSize="12" />
+              <Image Id="countryIcon" Width="18" Height="18" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
             </VerticalStackPanel>
           </Button>
           <Button Id="unitTab" Width="42" Height="58">
-            <VerticalStackPanel Spacing="5" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,12">
-              <LegacyCaption Text="布置" HorizontalAlignment="Center" />
-              <Image Id="unitIcon" Width="22" Height="22" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
+            <VerticalStackPanel Spacing="2" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,6">
+              <LegacyCaption Text="布置" HorizontalAlignment="Center" FontSize="12" />
+              <Image Id="unitIcon" Width="18" Height="18" ResizeMode="KeepAspectRatio" HorizontalAlignment="Center" />
             </VerticalStackPanel>
           </Button>
         </HorizontalStackPanel>
@@ -36,17 +39,38 @@
         <LegacyCaption Id="compositionHint" Text="右下勾应用组合" Left="232" Top="34" HorizontalAlignment="Left" VerticalAlignment="Top" />
         <RoutedLegacyButton Id="resourceBack" Left="352" Top="38" Width="100" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="返回分项" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
         <Panel Id="mapSettings" Left="34" Top="68" Width="392" Height="202" HorizontalAlignment="Left" VerticalAlignment="Top">
+          <RoutedLegacyButton Id="importMap" Width="90" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="导入地图" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <RoutedLegacyButton Id="mapTemplates" Width="90" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="导出模板" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <RoutedLegacyButton Id="legacyMaps" Left="42" Top="0" Width="140" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="原版地图" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <RoutedLegacyButton Id="layeredMaps" Left="210" Top="0" Width="140" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="新版地图" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <RoutedLegacyButton Id="mapSearch" Left="42" Top="26" Width="270" Height="22" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <RoutedLegacyButton Id="clearSearch" Left="320" Top="26" Width="30" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="清" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <VerticalStackPanel Id="mapRows" Left="42" Top="54" Width="308" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="2">
-            <RoutedLegacyButton Id="mapRow0" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-            <RoutedLegacyButton Id="mapRow1" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-            <RoutedLegacyButton Id="mapRow2" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-            <RoutedLegacyButton Id="mapRow3" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-            <RoutedLegacyButton Id="mapRow4" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
-          </VerticalStackPanel>
+          <Panel Id="mapRows" Left="42" Top="54" Width="308" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="2">
+            <RoutedLegacyButton Id="mapRow0" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <RoutedLegacyButton Id="mapRow1" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <RoutedLegacyButton Id="mapRow2" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <RoutedLegacyButton Id="mapRow3" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <RoutedLegacyButton Id="mapRow4" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" />
+            <RoutedLegacyButton Id="mapRow5" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow6" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow7" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow8" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow9" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow10" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow11" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow12" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow13" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow14" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow15" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow16" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow17" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow18" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow19" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow20" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow21" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow22" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+            <RoutedLegacyButton Id="mapRow23" Width="308" Height="22" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+          </Panel>
           <LegacyCaption Id="mapEmpty" Text="没有匹配的资源" Left="42" Top="65" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
           <RoutedLegacyButton Id="mapPrevious" Left="42" Top="176" Width="32" Height="24" NormalImage="buttontext_prev.png" PressedImage="buttontext_prev_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCaption Id="mapPage" Left="150" Top="179" Width="140" HorizontalAlignment="Left" VerticalAlignment="Top" />
@@ -57,7 +81,8 @@
     </Panel>
     <RoutedLegacyButton Id="configurationToggle" Width="32" Height="30" NormalImage="gamebutton_card_normal.png" PressedImage="gamebutton_card_press.png" BackgroundImage="buttonboard_blue.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <RoutedLegacyButton Id="saveScenario" Left="38" Top="4" Width="58" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="保存" HorizontalAlignment="Left" VerticalAlignment="Top" />
-    <RoutedLegacyButton Id="loadScenario" Left="100" Top="4" Width="58" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="加载" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="loadScenario" Left="100" Top="4" Width="84" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="导入关卡" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="playground" Left="190" Top="4" Width="74" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="试运行" HorizontalAlignment="Left" VerticalAlignment="Top" />
     <Panel Id="saveDialog" Visible="False">
       <Panel Id="saveShade" />
       <LegacyOptionsPanel Id="saveBoard" Width="370" Height="280" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -74,24 +99,26 @@
     </Panel>
     <Panel Id="loadDialog" Visible="False">
       <Panel Id="loadShade" />
-      <LegacyOptionsPanel Id="loadBoard" Width="400" Height="280" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <LegacyCaption Text="加载关卡" Top="10" HorizontalAlignment="Center" VerticalAlignment="Top" FontSize="16" />
-        <RoutedLegacyButton Id="loadLocal" Left="22" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="本地保存" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadAssets" Left="144" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="内置关卡" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadExternal" Left="266" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="选择文件" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadSearch" Left="22" Top="66" Width="354" Height="24" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" Caption="搜索文件名…" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <VerticalStackPanel Left="22" Top="98" Width="354" Spacing="3" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <LegacyOptionsPanel Id="loadBoard" Width="400" Height="314" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <LegacyCaption Text="加载关卡" Top="10" HorizontalAlignment="Center" VerticalAlignment="Top" FontSize="16" Id="loadTitle" />
+        <RoutedLegacyButton Id="loadLocal" Left="22" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="本地已保存" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadAssets" Left="144" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="内置 assets" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadExternal" Left="266" Top="36" Width="110" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="外部 XML/BIN" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadSearch" Left="22" Top="98" Width="354" Height="24" StretchImage="True" NormalImage="options_slider_track.png" PressedImage="options_slider_track.png" Caption="搜索文件名…" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <VerticalStackPanel Left="22" Top="130" Width="354" Spacing="3" HorizontalAlignment="Left" VerticalAlignment="Top">
           <RoutedLegacyButton Id="loadRow0" Width="354" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
           <RoutedLegacyButton Id="loadRow1" Width="354" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
           <RoutedLegacyButton Id="loadRow2" Width="354" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
           <RoutedLegacyButton Id="loadRow3" Width="354" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
           <RoutedLegacyButton Id="loadRow4" Width="354" Height="23" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" />
         </VerticalStackPanel>
-        <LegacyCaption Id="loadPage" Left="66" Top="232" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadPrevious" Left="22" Top="230" Width="32" Height="24" NormalImage="buttontext_prev.png" PressedImage="buttontext_prev_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadNext" Left="244" Top="230" Width="32" Height="24" NormalImage="buttontext_next.png" PressedImage="buttontext_next_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <RoutedLegacyButton Id="loadCancel" Left="288" Top="230" Width="88" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="返回" HorizontalAlignment="Left" VerticalAlignment="Top" />
-        <LegacyCaption Text="外部文件：选择 ZIP，或同时选择 XML 和配套 BIN。" Left="22" Top="259" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Id="loadPage" Left="66" Top="264" FontSize="11" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadPrevious" Left="22" Top="262" Width="32" Height="24" NormalImage="buttontext_prev.png" PressedImage="buttontext_prev_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadNext" Left="244" Top="262" Width="32" Height="24" NormalImage="buttontext_next.png" PressedImage="buttontext_next_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <RoutedLegacyButton Id="loadCancel" Left="288" Top="262" Width="88" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="返回" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        <LegacyCaption Text="外部文件：选择 ZIP，或同时选择 XML 和配套 BIN。" Left="22" Top="291" FontSize="10" HorizontalAlignment="Left" VerticalAlignment="Top" Width="354" Height="22" Wrap="True" Id="loadHint" />
+        <RoutedLegacyButton Id="loadCurrent" Left="22" Top="66" Width="172" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="从当前编辑内容创建" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
+        <RoutedLegacyButton Id="loadPlaygroundSaves" Left="204" Top="66" Width="172" Height="24" StretchImage="True" NormalImage="longgreen_normal.png" PressedImage="longgreen_normal.png" Caption="Playground 存档" HorizontalAlignment="Left" VerticalAlignment="Top" Visible="False" />
       </LegacyOptionsPanel>
     </Panel>
     <Panel Id="confirm" Visible="False">

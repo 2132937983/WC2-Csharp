@@ -1,0 +1,35 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget unitTab
+editor-widget depUnitsTab
+editor-widget depChooseUnit
+editor-target land
+editor-expect armies 1
+editor-widget depPlacementPause
+editor-expect placement-paused true
+editor-document mark
+editor-target
+editor-document same
+editor-expect armies 1
+editor-widget depQuickUnit1
+editor-expect placement-paused true
+editor-target
+editor-document same
+editor-widget depTrayMode
+editor-expect brush true
+editor-target down
+editor-target move
+editor-target up
+editor-document same
+editor-widget depPlacementPause
+editor-expect placement-paused false
+editor-target
+editor-expect armies 2
+editor-widget depTrayUndo
+editor-expect armies 1
+editor-widget depTrayRedo
+editor-expect armies 2
+editor-widget depPlacementPause
+shot unit-placement-paused
+exit

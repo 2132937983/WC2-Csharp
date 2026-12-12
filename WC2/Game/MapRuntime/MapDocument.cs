@@ -44,10 +44,22 @@ public sealed class MapDocument
     { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true };
 
     public static MapDocument Load(string path)
+        => Load(path, 0);
+
+    private static MapDocument Load(string path, int depth)
     {
+        if (depth > 4)
+            throw new InvalidDataException("Map descriptor nesting is too deep");
         path = Path.GetFullPath(path);
         MapDocument map;
-        if (Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase)) map = ImportManifest(path);
+        if (Path.GetExtension(path).Equals(".xml", StringComparison.OrdinalIgnoreCase))
+        {
+            using var reader = System.Xml.XmlReader.Create(path, new() { DtdProcessing = System.Xml.DtdProcessing.Prohibit });
+            var root = XDocument.Load(reader).Root;
+            if (root?.Name == "map" && root.Attribute("document") is { } document)
+                return Load(Path.Combine(Path.GetDirectoryName(path), document.Value), depth + 1);
+            map = ImportManifest(path);
+        }
         else map = JsonSerializer.Deserialize<MapDocument>(File.ReadAllText(path), JsonOptions)
             ?? throw new InvalidDataException("Empty map document");
         map.Directory = Path.GetDirectoryName(path)!;

@@ -11,11 +11,13 @@ editor-target
 editor-widget configurationToggle
 editor-widget depUnitsTab
 editor-widget depChooseUnit
+editor-widget depQuickCatalog
 editor-input depSearch de-infantry
 editor-widget depRow0
 editor-target
 editor-widget configurationToggle
 editor-widget depChooseUnit
+editor-widget depQuickCatalog
 editor-input depSearch de-tank
 editor-widget depRow0
 editor-target
@@ -36,7 +38,7 @@ shot units-in-map
 editor-widget configurationToggle
 editor-widget unitTab
 editor-widget depUnitsTab
-editor-widget depPlaceUnit
+editor-widget depChooseUnit
 editor-widget sideUnit0
 editor-widget sideLevelUp
 editor-expect unit-level 1
@@ -85,8 +87,8 @@ editor-expect sidebar true
 editor-widget depTrayFold
 editor-expect tray-folded true
 editor-expect tool Unit
-editor-tray-drag 20 -80
-shot folded-moved-tray
+editor-expect unit-dock-full-width true
+shot folded-docked-tray
 editor-widget depTrayFold
 editor-expect tray-folded false
 editor-widget sideFreeMove

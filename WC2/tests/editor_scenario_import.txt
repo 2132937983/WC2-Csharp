@@ -1,0 +1,18 @@
+#! --scenario-editor conquest_11.xml --documents <fresh-profile>
+wait 9
+mark
+editor-widget loadScenario
+editor-expect library true
+editor-widget loadAssets
+editor-input loadSearch conquest_11.xml
+editor-expect library-count 1
+shot scenario-import-sources
+editor-widget loadRow0
+wait 4
+editor-expect regions 1195
+editor-expect countries 2
+editor-widget loadScenario
+editor-widget loadLocal
+shot scenario-import-local
+editor-widget loadCancel
+exit

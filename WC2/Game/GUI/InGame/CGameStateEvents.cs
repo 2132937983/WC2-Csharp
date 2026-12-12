@@ -248,6 +248,7 @@ public sealed partial class CGameState
     /// <summary>Builds the dialogue key from the result, the stars and the new medals and shows the guide dialogue before the result.</summary>
     public void spawnGUIVictory()
     {
+        if(g_GameManager.IsPlayground){setDialogueAndVictoryAnimation();return;}
         string key;
         if (g_GameManager.resultWin)
         {
@@ -274,9 +275,9 @@ public sealed partial class CGameState
             GUIManager.Instance().FadeOut(9, null);
             return true;
         }
-        if (ReferenceEquals(guiResult.buttonNext, evt.info.gui.ptr))
+        if (!g_GameManager.IsPlayground && ReferenceEquals(guiResult.buttonNext, evt.info.gui.ptr))
         {
-            if (g_GameManager.gameMode == CGameManager.CAMPAIGN)
+            if (!g_GameManager.IsPlayground && g_GameManager.gameMode == CGameManager.CAMPAIGN)
             {
                 if (g_GameManager.IsLastBattle())
                 {
@@ -370,7 +371,7 @@ public sealed partial class CGameState
     {
         if (evt.info.gui.info == 9)
         {
-            CStateManager.Instance().SetCurState(MENU);
+            CStateManager.Instance().SetCurState(g_GameManager.IsPlayground?EDIT:MENU);
         }
         else if (evt.info.gui.info == 14)
         {
@@ -397,7 +398,7 @@ public sealed partial class CGameState
         if (evt.info.gui.info == 1)
         {
             GUIRect rect_this;
-            if (g_GameManager.gameMode == CGameManager.CAMPAIGN)
+            if (!g_GameManager.IsPlayground && g_GameManager.gameMode == CGameManager.CAMPAIGN)
             {
                 if (ecGraphics.Instance().widthMode == 3)
                     rect_this = new GUIRect(32.0f, 32.0f, 960.0f, 640.0f);
@@ -443,7 +444,7 @@ public sealed partial class CGameState
         bool result_other_3;
         if (g_GameManager.resultWin)
         {
-            if (g_GameManager.gameMode == CGameManager.CAMPAIGN)
+            if (!g_GameManager.IsPlayground && g_GameManager.gameMode == CGameManager.CAMPAIGN)
                 ecShowReview();
             result_other_3 = false;
         }
@@ -477,7 +478,7 @@ public sealed partial class CGameState
     public void closeBattleIntro()
     {
         if (guiBattleIntro == null) return;
-        if (g_GameManager.gameMode == CGameManager.CAMPAIGN)
+        if (!g_GameManager.IsPlayground && g_GameManager.gameMode == CGameManager.CAMPAIGN)
         {
             GUIMotionManager.Instance().ActiveMotion(motionGameButtonRound, 0);
             GUIMotionManager.Instance().ActiveMotion(motionGameButtonCard, 0);

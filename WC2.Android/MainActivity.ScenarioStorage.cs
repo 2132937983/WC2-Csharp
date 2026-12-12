@@ -19,6 +19,8 @@ public partial class MainActivity
         ScenarioStorage.ChooseFolder=ChooseScenarioFolder;
         ScenarioStorage.WriteFolder=WriteScenarioFolder;
         ScenarioStorage.ChooseFiles=ChooseScenarioFiles;
+        ScenarioStorage.ChooseMapFolder=ReadMapDirectory;
+        ScenarioStorage.WriteMapTemplates=WriteMapTemplateDirectory;
     }
     private Task<string> ChooseScenarioFolder()
     {

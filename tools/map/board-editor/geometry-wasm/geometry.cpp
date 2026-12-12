@@ -1,3 +1,13 @@
+/**
+ * 地图编辑器的 C++/WASM 几何入口，调用方为 geometry-worker.js。
+ * 数据约定：坐标为编辑器地图坐标；length 是 double 元素数，不是字节数。
+ * 输入指针在调用期间有效，需由调用方配对 alloc_f64/free_f64 管理。
+ * 输出统一放在 result 中，通过 result_pointer/result_length 读取，下一次写结果即失效。
+ * job/hexJob/fragmentJob 为模块内单例：同一 WASM 实例不能交错执行两个同类任务；
+ * 并行来自多个 Worker 各自的实例，begin/run_batch/finish 负责单个任务的分批推进。
+ * 阅读主流程：hex_resample_begin → run_batch → 可选 hex_partition_domains → finish。
+ * Voronoi 与河流接口仍供相应的兼容／辅助流程使用，不是 Hex 主路径的必经步骤。
+ */
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -52,6 +62,7 @@ struct FragmentFilterJob {
 };
 
 struct HexResampleSource {
+    // owner 是逻辑归属，hardDomain 是不可自由跨越的约束域，两者不能混用。
     std::uint32_t owner = 0;
     std::uint32_t hardDomain = 0;
     Clipper2Lib::PathsD rings;
@@ -59,6 +70,8 @@ struct HexResampleSource {
 };
 
 struct HexResampleJob {
+    // owners 按 column * rows + row 编号，-1 表示该格心未命中源域；
+    // 它只是裁剪前的采样状态，最终碎片与邻接由 finishClippedHexGraph 构建。
     std::vector<HexResampleSource> sources;
     std::vector<Clipper2Lib::PathsD> hardDomains;
     std::vector<std::vector<std::uint32_t>> buckets;
@@ -93,6 +106,10 @@ FragmentFilterJob fragmentJob;
 HexResampleJob hexJob;
 std::vector<double> result;
 
+/** 解码 [源数, (owner, hardDomain, 环数, (点数, x,y...))...]。
+ * 输出源多边形及包围盒，ownerCount 为最大 owner + 1；false 表示无可用源或数据不足。
+ * 环保持输入顺序，孔洞语义由后续偶奇填充判断，不在此处推断邻接。
+ */
 bool decodeOwnedPolygons(const double* values, std::size_t length,
     std::vector<HexResampleSource>& sources, std::uint32_t& ownerCount) {
     sources.clear(); ownerCount = 0;
@@ -127,6 +144,7 @@ bool decodeOwnedPolygons(const double* values, std::size_t length,
     return !sources.empty() && ownerCount > 0;
 }
 
+// 闭合环输入：[路径数, (点数, x,y...)...]；不足三点的路径不进入结果。
 Clipper2Lib::PathsD decodePaths(const double* values, std::size_t length) {
     Clipper2Lib::PathsD paths;
     if (!values || length == 0) return paths;
@@ -146,6 +164,7 @@ Clipper2Lib::PathsD decodePaths(const double* values, std::size_t length) {
     return paths;
 }
 
+// 同一打包格式用于开放折线，最低两点；不要把河流折线当作闭合填充环。
 Clipper2Lib::PathsD decodeOpenPaths(const double* values, std::size_t length) {
     Clipper2Lib::PathsD paths;
     if (!values || length == 0) return paths;
@@ -165,6 +184,7 @@ Clipper2Lib::PathsD decodeOpenPaths(const double* values, std::size_t length) {
     return paths;
 }
 
+// 将开放线裁到偶奇填充域内，保留开放输出；失败或空输入返回空路径集。
 Clipper2Lib::PathsD clipOpenPathsToDomain(
     const Clipper2Lib::PathsD& paths, const Clipper2Lib::PathsD& domains) {
     if (paths.empty() || domains.empty()) return {};
@@ -187,6 +207,7 @@ double cross(const Clipper2Lib::PointD& a, const Clipper2Lib::PointD& b,
     return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
+// 求非平行线段交点的参数 firstT/secondT；含端点容差，不处理共线重叠。
 bool segmentIntersection(const GraphSegment& first, const GraphSegment& second,
     double& firstT, double& secondT) {
     constexpr double boundsEpsilon = 1e-9;
@@ -207,6 +228,7 @@ bool segmentIntersection(const GraphSegment& first, const GraphSegment& second,
         secondT >= -epsilon && secondT <= 1 + epsilon;
 }
 
+// 对各环做奇偶翻转，统一处理外环与孔洞；仅做归属采样，不生成图边。
 bool pointInEvenOddDomain(const Clipper2Lib::PointD& point,
     const Clipper2Lib::PathsD& rings) {
     bool inside = false;
@@ -223,6 +245,7 @@ bool pointInEvenOddDomain(const Clipper2Lib::PointD& point,
     return inside;
 }
 
+// result 格式：[面数, (环数=1, 点数, x,y...)...]，供河流闭合面流程消费。
 void encodeClosedFaces(const Clipper2Lib::PathsD& faces) {
     result.clear();
     result.push_back(static_cast<double>(faces.size()));
@@ -245,6 +268,7 @@ Clipper2Lib::PointD nearestPointOnSegment(const Clipper2Lib::PointD& point,
 
 struct EndpointRef { std::size_t path; bool first; };
 
+// result 格式：[路径数, 原始路径数, (点数, x,y...)...]；后者用来区分新增连接线。
 void encodeOpenPaths(const Clipper2Lib::PathsD& paths, std::size_t originalCount) {
     result.clear();
     result.push_back(static_cast<double>(paths.size()));
@@ -255,6 +279,8 @@ void encodeOpenPaths(const Clipper2Lib::PathsD& paths, std::size_t originalCount
     }
 }
 
+// 展开 PolyTree：每个非孔节点成为一个 polygon，其直接孔子节点作为内环；
+// 递归继续收集孔中的岛，避免把多个分离组件误写成一个 polygon。
 void collectPolygons(const Clipper2Lib::PolyPathD& parent,
     std::vector<std::vector<Clipper2Lib::PathD>>& polygons) {
     for (std::size_t index = 0; index < parent.Count(); ++index) {
@@ -288,6 +314,7 @@ void encodePolyTree(const Clipper2Lib::PolyTreeD& tree) {
     }
 }
 
+// 向 result 追加 [多边形数, (环数, (点数, x,y...))...]，不清空之前记录。
 void appendPolygons(const std::vector<std::vector<Clipper2Lib::PathD>>& polygons) {
     result.push_back(static_cast<double>(polygons.size()));
     for (const auto& polygon : polygons) {
@@ -299,6 +326,7 @@ void appendPolygons(const std::vector<std::vector<Clipper2Lib::PathD>>& polygons
     }
 }
 
+// 半平面裁剪：保留 normalX*x + normalY*y <= constant，用于 Voronoi 垂直平分线。
 std::vector<Point> clipPolygon(
     const std::vector<Point>& polygon, double normalX, double normalY, double constant) {
     std::vector<Point> output;
@@ -328,6 +356,7 @@ struct VoronoiCellResult {
     std::vector<NeighborEdge> neighbors;
 };
 
+// 用全部 seed 定义计算单个 cell；空间桶只做搜索剪枝，输出原 seed 索引的邻居。
 VoronoiCellResult buildCell(std::size_t seedIndex) {
     const Point seed = job.seeds[seedIndex];
     std::vector<Point> polygon = {
@@ -427,11 +456,15 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int hex_partition_graph(const double* values, std::size_t length) {
     return partitionHexGraph(values,length);
 }
+// 分配 length 个 double，返回 WASM 线性内存地址；释放时传原指针，不传 result_pointer。
 EMSCRIPTEN_KEEPALIVE double* alloc_f64(std::size_t length) {
     return static_cast<double*>(std::malloc(length * sizeof(double)));
 }
 EMSCRIPTEN_KEEPALIVE void free_f64(double* pointer) { std::free(pointer); }
 
+/** 初始化全部 Voronoi seed 和搜索桶。packedSeeds 为 seedCount 对 x/y。
+ * 矩形限定输出域，bucketSize 只影响搜索；返回 1 成功，0 输入无效。
+ */
 EMSCRIPTEN_KEEPALIVE int voronoi_begin(
     const double* packedSeeds, std::size_t seedCount, double areaX, double areaY,
     double width, double height, double bucketSize) {
@@ -455,6 +488,7 @@ EMSCRIPTEN_KEEPALIVE int voronoi_begin(
     return 1;
 }
 
+// 分段输出 [startIndex,endIndex)，仍使用完整 seed 集求 cell，保证跨 Worker 分段一致。
 EMSCRIPTEN_KEEPALIVE int voronoi_begin_range(
     const double* packedSeeds, std::size_t seedCount, double areaX, double areaY,
     double width, double height, double bucketSize,
@@ -466,6 +500,8 @@ EMSCRIPTEN_KEEPALIVE int voronoi_begin_range(
     return 1;
 }
 
+// 最多生成 maxCells 个 cell（至少一个），返回累计游标，不是本批数量。
+// result：[本批数, (点数, x/y..., 邻居数, (seed索引, 边起点x/y, 终点x/y)...)...]。
 EMSCRIPTEN_KEEPALIVE std::size_t voronoi_run_batch(std::size_t maxCells) {
     const std::size_t end = std::min(job.next + std::max<std::size_t>(maxCells, 1), job.end);
     result.clear();
@@ -484,11 +520,17 @@ EMSCRIPTEN_KEEPALIVE std::size_t voronoi_run_batch(std::size_t maxCells) {
     job.next = end;
     return end;
 }
+// range 模式下是结束索引，不是 end-start；调用方与 run_batch 返回游标比较。
 EMSCRIPTEN_KEEPALIVE std::size_t voronoi_total() { return job.end; }
+// 共享结果缓冲区视图；JS 需在下一次调用或内存增长前复制／重新取得视图。
 EMSCRIPTEN_KEEPALIVE const double* result_pointer() { return result.data(); }
 EMSCRIPTEN_KEEPALIVE std::size_t result_length() { return result.size(); }
 EMSCRIPTEN_KEEPALIVE void voronoi_finish() { job = {}; result.clear(); }
 
+/** 多边形布尔运算，输入为 decodePaths 格式，成功后 result 为 PolyTree 多多边形编码。
+ * operation：0交/1并/2差使用4位精度；3并/4交/5差使用6位精度。
+ * 仅 operation=3 使用 NonZero，其余使用 EvenOdd。返回 1 成功，0 失败。
+ */
 EMSCRIPTEN_KEEPALIVE int polygon_boolean(
     const double* subjectValues, std::size_t subjectLength,
     const double* clipValues, std::size_t clipLength, int operation) {
@@ -511,6 +553,10 @@ EMSCRIPTEN_KEEPALIVE int polygon_boolean(
     return 1;
 }
 
+/** 渲染网格生成：输入 [地块数, (环数, (点数,x/y...))...]。
+ * 输出 [地块数, (三角形数, 每个三角形6个坐标)...]；不改归属与拓扑。
+ * 返回 1 成功；0 失败，其中三角化失败另写 [-1, 地块索引, Clipper状态]。
+ */
 EMSCRIPTEN_KEEPALIVE int triangulate_areas(
     const double* values, std::size_t length) {
     if (!values || length == 0) return 0;
@@ -567,6 +613,10 @@ EMSCRIPTEN_KEEPALIVE int triangulate_areas(
     return cursor == length;
 }
 
+/** 在域内为河流开放端点生成连接候选，目标可来自其他河流或辅助线。
+ * 三组路径分别使用闭合域／开放线编码；容差和最大连接长度均为地图坐标单位。
+ * 返回 1 成功、0 输入无效；输出使用 encodeOpenPaths，候选仍需后续筛选。
+ */
 EMSCRIPTEN_KEEPALIVE int river_connection_candidates(
     const double* domainValues, std::size_t domainLength,
     const double* riverValues, std::size_t riverLength,
@@ -767,6 +817,8 @@ EMSCRIPTEN_KEEPALIVE int river_connection_candidates(
     return 1;
 }
 
+// 将域边与河流折线交点打断，再遍历平面图闭合面；用于辅助约束，不是 Hex 邻接判定。
+// 输入闭合域/开放线，返回 1 并输出闭合面编码，空域返回 0。
 EMSCRIPTEN_KEEPALIVE int river_constraint_faces(
     const double* domainValues, std::size_t domainLength,
     const double* riverValues, std::size_t riverLength) {
@@ -884,6 +936,7 @@ bool segmentsShareLength(const Clipper2Lib::PointD& first,
     return (end - start) * aLength > tolerance;
 }
 
+// 统计 result 闭合面编码中面积低于阈值的环数，作为候选连接的比较指标。
 std::size_t countEncodedProblemFaces(double averageCellArea) {
     if (result.empty()) return 0;
     std::size_t problems = 0;
@@ -921,6 +974,7 @@ std::vector<double> encodePathInput(const Clipper2Lib::PathsD& paths) {
     return values;
 }
 
+// 先将河流端点吸附到容差内最近的域边/其他河流，再复用闭合面构建；不改调用方输入。
 extern "C" EMSCRIPTEN_KEEPALIVE int river_constraint_faces_snapped(
     const double* domainValues, std::size_t domainLength,
     const double* riverValues, std::size_t riverLength, double snapTolerance) {
@@ -960,6 +1014,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int river_constraint_faces_snapped(
 
 extern "C" {
 
+// 初始化连接线筛选任务，计算已有河流造成的小面基线；averageCellArea 为面积阈值。
+// 返回 1 成功、0 无效；begin 会覆盖上一个 fragmentJob。
 EMSCRIPTEN_KEEPALIVE int fragment_filter_begin(
     const double* domainValues, std::size_t domainLength,
     const double* riverValues, std::size_t riverLength,
@@ -980,6 +1036,8 @@ EMSCRIPTEN_KEEPALIVE int fragment_filter_begin(
     return 1;
 }
 
+// 最多试 limit 条候选：不增加问题环数才接受，同一起点接受后跳过其他候选。
+// 闭合面构建失败时当前实现也接受候选；返回累计处理游标，结果在 finish 时统一编码。
 EMSCRIPTEN_KEEPALIVE std::size_t fragment_filter_run_batch(std::size_t limit) {
     const std::size_t end = std::min(fragmentJob.candidates.size(), fragmentJob.next + limit);
     while (fragmentJob.next < end) {
@@ -1016,11 +1074,14 @@ EMSCRIPTEN_KEEPALIVE std::size_t fragment_filter_total() {
     return fragmentJob.candidates.size();
 }
 
+// 输出已接受开放线并清理任务；输出保留在 result 中，originalCount 为 0。
 EMSCRIPTEN_KEEPALIVE void fragment_filter_finish() {
     encodeOpenPaths(fragmentJob.accepted, 0);
     fragmentJob = {};
 }
 
+// 批量裁剪 cell 到同一域；cell 输入 [cell数,(点数,x/y...)...]，
+// 输出按 cell 顺序追加多多边形编码，保留孔洞和分离组件。返回 1/0 表示成功/失败。
 EMSCRIPTEN_KEEPALIVE int clip_cells(
     const double* domainValues, std::size_t domainLength,
     const double* cellValues, std::size_t cellLength) {
@@ -1053,6 +1114,11 @@ EMSCRIPTEN_KEEPALIVE int clip_cells(
     return 1;
 }
 
+/** 建立规则 Hex 格与源域空间索引，sourceValues 见 decodeOwnedPolygons。
+ * targetCellCount 是估算采样密度：以源面积反推半径，不保证最终原子数恰好相等。
+ * 实际格点覆盖矩形外的一圈用于边缘裁剪，格点总数最多 12000000。
+ * 返回 1 成功、0 无效；尚不输出最终多边形。
+ */
 EMSCRIPTEN_KEEPALIVE int hex_resample_begin(
     const double* sourceValues, std::size_t sourceLength,
     double areaX, double areaY, double areaWidth, double areaHeight,
@@ -1122,6 +1188,8 @@ EMSCRIPTEN_KEEPALIVE int hex_resample_begin(
     return 1;
 }
 
+// 最多检查 limit 个格心，空间桶过滤后用偶奇填充找源 owner；不在这里执行边缘裁剪。
+// 返回累计游标；sampledCount 只统计命中源域的格心，不能当作最终碎片数。
 EMSCRIPTEN_KEEPALIVE std::size_t hex_resample_run_batch(std::size_t limit) {
     const std::size_t total = hexJob.owners.size();
     const std::size_t end = std::min(total, hexJob.next + std::max<std::size_t>(1, limit));
@@ -1166,16 +1234,22 @@ EMSCRIPTEN_KEEPALIVE std::size_t hex_resample_total() { return hexJob.owners.siz
 
 EMSCRIPTEN_KEEPALIVE std::size_t hex_resample_sampled() { return hexJob.sampledCount; }
 
+// 每个 hardDomain 一个非零/零标记，允许/禁止丢弃未命中格心的微小域；长度必须匹配。
 EMSCRIPTEN_KEEPALIVE int hex_resample_set_domain_policy(const double* values, std::size_t length) {
     if (!values || length != hexJob.hardDomains.size()) return 0;
     for (std::size_t i = 0; i < length; ++i) hexJob.discardableDomains[i] = values[i] != 0;
     return 1;
 }
 
+// 设置后续分区的低频形状变化（夹到0..1）和随机种子，不扭曲规则 Hex 顶点。
 EMSCRIPTEN_KEEPALIVE int hex_resample_set_shape_options(double variation,std::uint32_t seed) {
     hexJob.shapeRandomness=std::clamp(variation,0.0,1.0);hexJob.shapeSeed=seed?seed:1;return 1;
 }
 
+/** 采样完成后按原 owner 分配逻辑分区，requestedCounts 按 owner 索引提供数量。
+ * 只能沿原格邻接生长，各组件至少一组；请求数会受可用格点数限制。
+ * 更新 hexJob 的 owner/domain 映射，最终裁剪和图输出仍由 finish 完成。返回 1/0。
+ */
 EMSCRIPTEN_KEEPALIVE int hex_partition_domains(
     const double* requestedCounts, std::size_t requestedLength) {
     if (!requestedCounts || requestedLength < hexJob.ownerCount || hexJob.owners.empty() ||
@@ -1258,6 +1332,10 @@ EMSCRIPTEN_KEEPALIVE int hex_partition_domains(
     return nextOwner > 0 ? 1 : 0;
 }
 
+/** 采样收尾：处理未命中格心的小域策略，再调用 finishClippedHexGraph。
+ * 只允许显式 discardable 的域走丢弃/并入分支，受保护域保留边界根。
+ * 成功输出几何、邻接、内缩候选和原子记录并清空 hexJob；失败返回 0。
+ */
 EMSCRIPTEN_KEEPALIVE int hex_resample_finish() {
     if (hexJob.owners.empty() || hexJob.next < hexJob.owners.size()) return 0;
     // Only explicitly discardable tiny islands may disappear when no lattice

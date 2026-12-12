@@ -31,6 +31,16 @@ public sealed partial class CScene
         float mapWidth = rawMapWidth - rawMapWidth % 100;
         float mapHeight = rawMapHeight - rawMapHeight % 100;
 
+        // An imported map is an independent board. Switches must not remove its
+        // disabled outer regions from the editable camera range (including all-off maps).
+        if (LegacyResources != null)
+        {
+            x = y = 0;
+            w = mapWidth;
+            h = mapHeight;
+            return;
+        }
+
         x = mapWidth;
         y = mapHeight;
         float right = 0.0f;

@@ -12,6 +12,7 @@ public sealed partial class CGameManager
     /// <param name="FileName">save file name</param>
     public void SaveGame(string FileName)
     {
+        FileName=SaveSlotPath(FileName);
         var pEcFile = new ecFile();
         // only conquest and campaign are saved
         if ((gameMode == CAMPAIGN || gameMode == CONQUEST) &&
@@ -104,6 +105,7 @@ public sealed partial class CGameManager
     {
         ClearBattle();
         g_Scene.Init(areasEnable, mapId, mapRenderMode, mapDefinition, mapWrapX);
+        FileName=SaveSlotPath(FileName);
         var pEcFile = new ecFile();
         string Path = GetDocumentPath(FileName);
         if (pEcFile.Open(Path, "rb"))
@@ -172,7 +174,7 @@ public sealed partial class CGameManager
     public bool GetSaveHeader(string fileName, SaveHeader saveHeader)
     {
         var tmp_file = new ecFile();
-        bool ifOk = tmp_file.Open(GetDocumentPath(fileName), "rb");
+        bool ifOk = tmp_file.Open(GetDocumentPath(SaveSlotPath(fileName)), "rb");
         if (!ifOk)
         {
             return false;

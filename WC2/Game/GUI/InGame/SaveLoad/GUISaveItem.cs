@@ -87,6 +87,7 @@ public sealed class GUISaveItem : GUIRadioButton
             string allianceName = g_StringTable.GetString(stringKey);
             nameText = Sprintf("%s %d", allianceName, level + 1);
         }
+        if(g_GameManager.IsPlayground)nameText="Playground";
         isAutoSave = isAutoSaveIn;
         FullName = nameText;
         LayoutName();
