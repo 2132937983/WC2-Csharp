@@ -3,116 +3,12 @@ namespace WC2;
 /// <summary>Counter attack rules, buff parameters and dice helpers (CFight part of FightAssist.cpp).</summary>
 public sealed partial class CFight
 {
-    /// <summary>
-    /// Whether a distance falls into the configured counter range.
-    /// graph uses the theoretical 1000 = one step unit; circle uses map coordinates, so the
-    /// XML 1000 = 100.0 configuration is converted to map units before comparing.
-    /// </summary>
-    private static bool IsWithinCounterRange(ArmyCombatRange range, float distance, CCountry defenderCountry)
-    {
-        float minRange = (float)range.minRange;
-        float maxRange = (float)range.maxRange;
-        if (range.shape == COMBAT_RANGE_CIRCLE)
-        {
-            minRange /= 10.0f;
-            if (range.radiusFromCountry && defenderCountry != null)
-            {
-                maxRange = defenderCountry.AirstrikeRadius();
-            }
-            else
-            {
-                maxRange /= 10.0f;
-            }
-        }
-
-        if (maxRange < minRange || distance < minRange)
-        {
-            return false;
-        }
-        return range.maxInclusive ? distance <= maxRange : distance < maxRange;
-    }
-
-    /// <summary>
-    /// Decides whether the defender can counter from the engagement mode and its counter range.
-    /// Close engagement uses distance 0; projectile fire uses the topological distance or the map
-    /// distance depending on the defender's range shape. Active air strikes never trigger a counter.
-    /// </summary>
-    /// <param name="startArmy">attacking unit</param>
-    /// <param name="targetArmy">target unit</param>
-    /// <param name="targetArea">defender area</param>
+    /// <summary>Compatibility adapter for callers reading CFight's counter fields.
+    /// The shared query performs no rolls or combat state changes.</summary>
     public void CheckCounter(CArmy startArmy, CArmy targetArmy, CArea targetArea)
     {
-        canCounter = false;
-        counterOccurred = false;
-        if (startArmy == null || targetArmy == null || targetArea == null ||
-            startArmy.basicAbilities == null ||
-            targetArmy.basicAbilities == null)
-        {
-            return;
-        }
-
-        ArmyCombatProfile attack = startArmy.basicAbilities.combat.attack;
-        ArmyCombatProfile counter = targetArmy.basicAbilities.combat.counter;
-        ArmyCombatRange counterRange = counter.range.Clone();
-
-        // A fort raises the defender's maximum counter range to one step. Only the copy used by this
-        // fight changes, not the unit definition and not the minimum range. Circle ranges keep their
-        // own unit conversion; the correction value is always 1000.
-        if (targetArea.installationType == FORT && counterRange.maxRange < 1000)
-        {
-            counterRange.maxRange = 1000;
-        }
-
-        // air strikes do not counter; normal fights only use the defender's range configuration
-        if (attack.mode == COMBAT_ATTACK_AIRSTRIKE)
-        {
-            return;
-        }
-
-        float engagementDistance = 0.0f;
-        if (attack.engagementMode == COMBAT_ENGAGEMENT_PROJECTILE)
-        {
-            if (counterRange.shape == COMBAT_RANGE_GRAPH)
-            {
-                int topologicalDistance = this.topologicalDistance;
-                if (topologicalDistance < 0)
-                {
-                    topologicalDistance = g_Scene.GetTopologicalDistance(startAreaId, targetAreaId);
-                }
-                if (topologicalDistance < 0)
-                {
-                    return;
-                }
-
-                float attackMaxRange = (float)attack.range.maxRange;
-                if (attack.range.radiusFromCountry && startArmy.country != null)
-                {
-                    // the airport radius is in map units; convert to the 1000 = one step scale
-                    attackMaxRange = startArmy.country.AirstrikeRadius() * 10.0f;
-                }
-                if (attack.range.shape == COMBAT_RANGE_CIRCLE)
-                {
-                    // The attacker's circle range was already validated when the target was selected.
-                    // A graph counter must use the real topology distance rather than being capped by
-                    // the attacker's map-coordinate radius, otherwise distant targets counter by mistake.
-                    engagementDistance = (float)topologicalDistance * 1000.0f;
-                }
-                else
-                {
-                    // When both sides use graph ranges, keep the engagement inside the attacker's
-                    // configured maximum range, matching the C++ remake.
-                    engagementDistance = Math.Min(attackMaxRange, (float)topologicalDistance * 1000.0f);
-                }
-            }
-            else
-            {
-                // circle counter range: the engagement distance is the plain map distance
-                engagementDistance = g_Scene.GetTwoAreasDistance(startAreaId, targetAreaId);
-            }
-        }
-
-        canCounter = IsWithinCounterRange(counterRange, engagementDistance, targetArea.country);
-        // a second attack is an independent attack flow, not a counter of this normal attack
+        canCounter = CombatCounterRules.CanCounter(startArmy, targetArmy,
+            g_Scene.GetArea(startAreaId), targetArea, topologicalDistance);
         counterOccurred = canCounter && !startArmySecondAttack && !targetArmySecondAttack;
     }
 

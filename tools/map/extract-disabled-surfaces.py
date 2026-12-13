@@ -2,7 +2,8 @@
 from pathlib import Path
 import struct
 import xml.etree.ElementTree as ET
-from PIL import Image, ImageStat, ImageOps
+from PIL import Image, ImageStat, ImageOps, ImageEnhance
+import math
 
 assets = Path(__file__).resolve().parents[2] / "WC2" / "assets"
 records = (assets / "area1.bin").read_bytes()
@@ -39,6 +40,14 @@ for terrain, name in [(0, "land"), (1, "sea")]:
         # The small-mesh map's uninterrupted dark fill reads heavier than the
         # legacy sea artwork. Lift toward paper white while retaining its grain.
         tile = Image.blend(tile, Image.new("RGB", tile.size, (255, 255, 255)), 0.33)
+        # Preserve the original grain, but make it visible at gameplay zoom levels.
+        # Periodic ripples tile seamlessly and keep disabled water distinct from land.
+        tile = ImageEnhance.Contrast(tile).enhance(3.0)
+        for y in range(64):
+            for x in range(64):
+                wave = 2.4 * math.sin(2 * math.pi * (y / 16 + .08 * math.sin(x * math.pi / 32)))
+                rgb = tile.getpixel((x, y))
+                tile.putpixel((x, y), tuple(max(0, min(255, round(c + wave))) for c in rgb))
     destination = assets / "maps" / "surfaces" / f"disabled-{name}.png"
     destination.parent.mkdir(parents=True, exist_ok=True)
     tile.save(destination)

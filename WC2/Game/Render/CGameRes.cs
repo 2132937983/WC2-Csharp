@@ -32,6 +32,8 @@ public sealed class CGameRes
     public ecImage imageArrowRed;
     public ecImage imageArrowBlue;
     public ecImage imageArrowshadow;
+    public ecImage imageMovementPyramid;
+    private ecTexture movementPyramidTexture;
     public Dictionary<string, ecImage> imageFlag = new();
     public ecImage[] imageBuildmarkInstalltion = new ecImage[4];
     public ecImage[] imageBuildmarkCity = new ecImage[4];
@@ -371,6 +373,13 @@ public sealed class CGameRes
         imageArrowshadow = textureResArmy.GetImageByFormat("arrowshadow.png");
         imageArrowRed = textureResArmy.GetImageByFormat("arrow_red.png");
         imageArrowBlue = textureResArmy.GetImageByFormat("arrow_blue.png");
+        movementPyramidTexture = ecGraphics.Instance().LoadTexture(GetPath("ui/movement-pyramid.png"));
+        if (movementPyramidTexture != null)
+        {
+            imageMovementPyramid = new ecImage(movementPyramidTexture, 0, 0,
+                movementPyramidTexture.w, movementPyramidTexture.h);
+            imageMovementPyramid.SetHotSpot(MovementTargetMarker.ArtworkTipX, MovementTargetMarker.ArtworkTipY);
+        }
         imageBuildmarkAirport = textureResArmy.GetImageByFormat("buildmark_airport.png");
         imageBuildmarkPort = textureResArmy.GetImageByFormat("buildmark_port.png");
         imageCardShadow = textureResCardtex.GetImageByFormat("card_shadow.png");
@@ -748,6 +757,9 @@ public sealed class CGameRes
         imageArrowRed = null;
         imageArrowBlue = null;
         imageArrowshadow = null;
+        imageMovementPyramid = null;
+        ecGraphics.Instance().FreeTexture(movementPyramidTexture);
+        movementPyramidTexture = null;
 
         // Area building and installation icons.
         for (int i = 0; i < imageBuildmarkInstalltion.Length; ++i) imageBuildmarkInstalltion[i] = null;

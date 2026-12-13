@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <LegacyOrderPanel>
+    <!-- Flag hotspots match the original atlas; versus is the baked VS artwork bounds. -->
+    <Panel Id="startFlag" Left="37" Top="50" Width="50" Height="34" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Panel Id="targetFlag" Left="175" Top="50" Width="50" Height="34" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Panel Id="versus" Left="111" Top="78" Width="36" Height="30" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Panel Id="startArmy" Left="60" Top="120" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <Panel Id="targetArmy" Left="208" Top="120" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="cancel" Left="13" Top="143" Width="64" Height="32" HorizontalAlignment="Left" VerticalAlignment="Top" />
+    <RoutedLegacyButton Id="ok" Left="179" Top="143" Width="64" Height="32" HorizontalAlignment="Left" VerticalAlignment="Top" />
+  </LegacyOrderPanel>
+</Project>

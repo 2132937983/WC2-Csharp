@@ -552,6 +552,7 @@ public static partial class ArmyDefFunctions
 
 public sealed class BattleScenarioCountryData
 {
+    public bool spectator;
     public TiXmlElement node;
     public string id = "";
     public string name = "";

@@ -41,7 +41,12 @@ internal sealed class MapDisabledSurface : IDisposable
         {
             if (enabled(id) || !geometry.Regions[id].Bounds.Intersects(view))
                 continue;
-            effect.Texture = isSea(id) ? sea : land;
+            bool water = isSea(id);
+            effect.Texture = water ? sea : land;
+            // Let the base map show through water while retaining the muted legacy grain.
+            // BasicEffect premultiplies the material; compensate for straight-alpha blending.
+            effect.Alpha = water ? .76f : 1f;
+            effect.DiffuseColor = Vector3.One / effect.Alpha;
             var range = mesh.Areas[id];
             foreach (var pass in effect.CurrentTechnique.Passes)
             {
@@ -49,6 +54,8 @@ internal sealed class MapDisabledSurface : IDisposable
                 device.DrawIndexedPrimitives(PrimitiveType.TriangleList, 0, range.FirstIndex, range.IndexCount / 3);
             }
         }
+        effect.Alpha = 1;
+        effect.DiffuseColor = Vector3.One;
         effect.TextureEnabled = false;
         effect.Texture = null;
     }

@@ -1,8 +1,18 @@
+using WC2.MyraXml;
+
 namespace WC2;
 
 /// <summary>Confirmation box shown before an attack is launched (GUIAttackBox.cpp).</summary>
 public sealed class GUIAttackBox : GUIElement
 {
+    internal NativeBoundView NativeView { get; private set; }
+    private readonly GUIElement startFlagSlot = new();
+    private readonly GUIElement targetFlagSlot = new();
+    private readonly GUIElement versusSlot = new();
+    private readonly GUIElement startArmySlot = new();
+    private readonly GUIElement targetArmySlot = new();
+    private int previewDistance = -1;
+    private ecImage attackArrow, projectileArrow;
     public GUIButtonEx buttonOk;
     public GUIButton buttonCancel;
     public ecImage imageAttackBoard;
@@ -13,14 +23,18 @@ public sealed class GUIAttackBox : GUIElement
 
     public GUIAttackBox() { }
 
-    /// <summary>Releases the images held directly; the two buttons belong to the child tree.</summary>
+    /// <summary>Releases the images; the native view owns both detached button visuals.</summary>
     public override void Dispose()
     {
         if (IsDisposed) return;
         imageAttackBoard = null;
         imageStartCountry = null;
         imageTargetCountry = null;
+        attackArrow = projectileArrow = null;
         base.Dispose();
+        NativeView = null;
+        buttonOk = null;
+        buttonCancel = null;
     }
 
     /// <summary>Initializes the board, the two flag placeholders and the OK / cancel buttons.</summary>
@@ -31,6 +45,10 @@ public sealed class GUIAttackBox : GUIElement
         imageAttackBoard = new ecImage(s_TextureRes.GetImage("attack_board.png"));
         imageStartCountry = new ecImage(g_GameRes.GetFlagImage("flag_de.png"));
         imageTargetCountry = new ecImage(g_GameRes.GetFlagImage("flag_de.png"));
+        // Private sprite state, borrowed atlas textures: map rendering may tint its
+        // own arrow vertices, so the dialog must not reuse those mutable instances.
+        attackArrow = CopyArrow(g_GameRes.imageArrowRed);
+        projectileArrow = CopyArrow(g_GameRes.imageArrowYellow);
 
         var okButton = new GUIButtonEx();
         buttonOk = okButton;
@@ -52,6 +70,17 @@ public sealed class GUIAttackBox : GUIElement
         buttonRect = new GUIRect(13.0f, 143.0f, 64.0f, 32.0f);
         buttonCancel = GUIManager.Instance().AddButton("buttontext_cancel.png", "buttontext_cancel_press.png", buttonRect, this, null);
         buttonCancel.SetBackground("gray_normal.png");
+
+        NativeView = new NativeBoundView(this, "attack-confirmation");
+        NativeView.Bind("ok", buttonOk);
+        NativeView.Bind("cancel", buttonCancel);
+        NativeView.Layout("startFlag", startFlagSlot);
+        NativeView.Layout("targetFlag", targetFlagSlot);
+        NativeView.Layout("versus", versusSlot);
+        NativeView.Layout("startArmy", startArmySlot);
+        NativeView.Layout("targetArmy", targetArmySlot);
+        AddChild(NativeView, false);
+        NativeView.Synchronize();
     }
 
     /// <summary>Button, touch and back key handling of the attack box.</summary>
@@ -59,8 +88,8 @@ public sealed class GUIAttackBox : GUIElement
     {
         if (evt.type == Event.TOUCH)
         {
-            // the children (buttons) see the touch first, then the box swallows it (modal)
-            base.OnEvent(evt);
+            // Myra receives control touches through the child surface. Background
+            // touches are swallowed here so they cannot operate the underlying map.
             return true;
         }
 
@@ -84,12 +113,12 @@ public sealed class GUIAttackBox : GUIElement
     /// <summary>Draws the box, the flags of both sides and the info of the leading units.</summary>
     public override void OnRender()
     {
+        NativeView.Synchronize();
         GetAbsRect(out var absRect);
 
         imageAttackBoard.Render(absRect.x, absRect.y);
-        imageStartCountry.Render(absRect.x + 37.0f, absRect.y + 50.0f);
+        imageStartCountry.Render(absRect.x + startFlagSlot.rect.x, absRect.y + startFlagSlot.rect.y);
 
-        float armyY = absRect.y + 120.0f;
         CArea startArea = g_Scene.GetArea(startAreaId);
         CArmy startArmy = startArea?.GetArmy(0);
         if (startArmy != null)
@@ -101,8 +130,8 @@ public sealed class GUIAttackBox : GUIElement
             CCountry startCountry = startArea.country;
             g_GameRes.RenderUIAttackArmy(
                 startCountry.name,
-                absRect.x + 60.0f,
-                armyY,
+                absRect.x + startArmySlot.rect.x,
+                absRect.y + startArmySlot.rect.y,
                 startArmy.basicAbilities.id,
                 startArmy.hp,
                 startArmy.GetMaxStrength(),
@@ -113,7 +142,7 @@ public sealed class GUIAttackBox : GUIElement
                 startCountry.ai);
         }
 
-        imageTargetCountry.Render(absRect.x + 175.0f, absRect.y + 50.0f);
+        imageTargetCountry.Render(absRect.x + targetFlagSlot.rect.x, absRect.y + targetFlagSlot.rect.y);
 
         CArea targetArea = g_Scene.GetArea(targetAreaId);
         CArmy targetArmy = targetArea?.GetArmy(0);
@@ -126,8 +155,8 @@ public sealed class GUIAttackBox : GUIElement
             CCountry targetCountry = targetArea.country;
             g_GameRes.RenderUIDefendArmy(
                 targetCountry.name,
-                absRect.x + 208.0f,
-                armyY,
+                absRect.x + targetArmySlot.rect.x,
+                absRect.y + targetArmySlot.rect.y,
                 targetArmy.basicAbilities.id,
                 targetArmy.hp,
                 targetArmy.GetMaxStrength(),
@@ -137,7 +166,21 @@ public sealed class GUIAttackBox : GUIElement
                 targetCountry.alliance,
                 targetCountry.ai);
         }
+
+        var sourceFlag = FlagBounds(startFlagSlot.rect, imageStartCountry);
+        var targetFlag = FlagBounds(targetFlagSlot.rect, imageTargetCountry);
+        foreach (var arrow in AttackConfirmationArrows.Build(startArea, targetArea,
+                     sourceFlag, targetFlag, versusSlot.rect, previewDistance))
+            AttackConfirmationArrows.Draw(arrow, absRect.x, absRect.y, attackArrow, projectileArrow);
     }
+
+    private static ecImage CopyArrow(ecImage image) => image == null ? null
+        : new ecImage(image.texture, image.textureRect);
+
+    // Atlas flags have a hotspot; arrow tips must meet the visible flag corners,
+    // rather than treating the flag's placement point as its top-left corner.
+    private static GUIRect FlagBounds(GUIRect slot, ecImage flag) => new(
+        slot.x - flag.textureRect.refx, slot.y - flag.textureRect.refy, flag.width, flag.height);
 
     /// <summary>Sets the start and target of the attack and refreshes both flags.</summary>
     public void SetAttack(int startAreaIdIn, int targetAreaIdIn)
@@ -147,6 +190,10 @@ public sealed class GUIAttackBox : GUIElement
 
         CArea startArea = g_Scene.GetArea(startAreaIdIn);
         CArea targetArea = g_Scene.GetArea(targetAreaIdIn);
+        // A modal preview does not change the map topology. Resolve the graph once
+        // per target, rather than traversing a large custom map every render frame.
+        previewDistance = g_Scene.GetTopologicalDistance(startAreaIdIn, targetAreaIdIn);
+        NativeView.CancelTouch(-1);
 
         string flagName = Sprintf("flag_%s.png", startArea.country.name);
         imageStartCountry.Init(g_GameRes.GetFlagImage(flagName));

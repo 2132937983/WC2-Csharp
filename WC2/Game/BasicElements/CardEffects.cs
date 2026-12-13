@@ -217,6 +217,9 @@ public sealed class CardEffectContext
     public CArea targetArea;
     public int targetAreaId;
     public int targetArmyIndex;
+    // Main-thread prediction may supply a detached, already-built airport.
+    // Normal execution leaves this null and reads the actual owned airports.
+    internal CArea projectedAirport;
 }
 
 public readonly struct CardEffectResult
@@ -300,10 +303,22 @@ public static class AirCardTargetRules
         errorCode = "";
         if (context?.sourceCountry == null) { errorCode = "missing-source-country"; return false; }
         if (area == null) { errorCode = "missing-target-area"; return false; }
+        if (context.sourceCountry.IsSpectator || area.country?.IsSpectator == true)
+        { errorCode = "spectator-not-participating"; return false; }
         if (!area.info.enable) { errorCode = "target-disabled"; return false; }
-        if (context.sourceCountry.GetNumAirport() <= 0)
+        var airport = context.projectedAirport;
+        bool projected = airport?.country == context.sourceCountry && airport.info.enable
+            && airport.GetAirportLevel() > 0;
+        if (context.sourceCountry.GetNumAirport() <= 0 && !projected)
         { errorCode = "source-has-no-airport"; return false; }
         float distance = context.sourceCountry.GetMinDstToAirport(context.targetAreaId);
+        if (projected)
+        {
+            float dx = (float)(area.info.armyPos[0] - airport.info.constructionPos[0]);
+            float dy = (float)(area.info.armyPos[1] - airport.info.constructionPos[1]);
+            float proposedDistance = MathF.Sqrt(dx * dx + dy * dy);
+            if (distance < 0 || proposedDistance < distance) distance = proposedDistance;
+        }
         if (distance <= 0 || distance >= context.sourceCountry.AirstrikeRadius())
         { errorCode = "target-out-of-air-range"; return false; }
         return true;
@@ -783,14 +798,7 @@ public sealed class UnitBuffEffectHandler : ICardEffectHandler
         {
             CArmy army = context.targetArea.GetArmy(index);
             if (army == null) continue;
-            army.AddCard(CardConditionEvaluator.ToArmyCard(buffEffect.buff));
-
-            if (buffEffect.buff == UnitBuffKind.COMMANDER)
-            {
-                CommanderAbility ability = GetCommanderAbility(context.sourceCountry.GetCommanderLevel());
-                army.AddStrength(ability.armyAbility.instantRecovery);
-                army.ResetMaxStrength(false);
-            }
+            ApplyToArmy(army, buffEffect, context.sourceCountry);
         }
 
         if (buffEffect.buff == UnitBuffKind.COMMANDER)
@@ -810,6 +818,17 @@ public sealed class UnitBuffEffectHandler : ICardEffectHandler
             }
         }
         return CardEffectResult.Ok();
+    }
+
+    /// <summary>Only the unit mutation, usable on a detached preview. Country
+    /// commander state, dialogue and RNG remain in the real effect handler.</summary>
+    internal static void ApplyToArmy(CArmy army, UnitBuffEffectDef effect, CCountry owner)
+    {
+        army.AddCard(CardConditionEvaluator.ToArmyCard(effect.buff));
+        if (effect.buff != UnitBuffKind.COMMANDER) return;
+        CommanderAbility ability = GetCommanderAbility(owner.GetCommanderLevel());
+        army.AddStrength(ability.armyAbility.instantRecovery);
+        army.ResetMaxStrength(false);
     }
 
 }

@@ -84,6 +84,20 @@ public static partial class BattleScenario
                             break;
                         UseAlliance = true;
                     } while (!CountryFound);
+                    // Observers are an explicit opt-in, independent of the ai=0
+                    // preference. Adding one must not hide normal ai=1 countries.
+                    for (TiXmlElement country = list.FirstChildElement(); country != null; country = country.NextSiblingElement())
+                    {
+                        if (country.Attribute("spectator") is not ("1" or "true")) continue;
+                        string id = country.Attribute("id") ?? "";
+                        if (result.Any(item => item.id == id)) continue;
+                        result.Add(new Belligerent
+                        {
+                            id = id, name = country.Attribute("name") ?? id,
+                            commander = country.Attribute("commander") ?? "common3",
+                            alliance = ParseAlliance(country.Attribute("alliance"))
+                        });
+                    }
                     break;
                 }
             }

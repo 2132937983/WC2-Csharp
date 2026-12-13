@@ -1,0 +1,23 @@
+{
+  "created": "2026-12-12T21:37:30.841495",
+  "files": [
+    {
+      "source": "WC2/Game/Fights/Combat/NormalCombatSession.cs",
+      "snapshot": "WC2/Game/Fights/Combat/NormalCombatSession.cs.txt",
+      "bytes": 11527,
+      "sha256": "d87a7e75a2df61aaca4a71ed58f5fe6ce0d4309db29448c1f405d756a35ec85b"
+    },
+    {
+      "source": "WC2/Game/Fights/Combat/NormalCombatCalculator.cs",
+      "snapshot": "WC2/Game/Fights/Combat/NormalCombatCalculator.cs.txt",
+      "bytes": 5697,
+      "sha256": "5ee9b96b43e23ad9a673930acea693db46b5238ec46e30837d67837071e1c3c1"
+    },
+    {
+      "source": "WC2/Host/CombatPipelineSelfTest.cs",
+      "snapshot": "WC2/Host/CombatPipelineSelfTest.cs.txt",
+      "bytes": 12991,
+      "sha256": "9178ec3329b37c3d9f33d8cc9d9e22c3f6885771b1ade884b7568855985b2622"
+    }
+  ]
+}

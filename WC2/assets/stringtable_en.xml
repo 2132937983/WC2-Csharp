@@ -955,5 +955,11 @@
 		<string>Service</string>
 		<key>newgame4_iab_event</key>
 		<string>Activities</string>
+		<key>country name obs</key>
+		<string>Observer</string>
+		<key>country intro obs</key>
+		<string>Watch from Madrid without entering the war. AI ignores this faction. End turns or enable auto-play to observe the battle.</string>
+		<key>country victory obs</key>
+		<string>Observation does not award victory or completion. Leave whenever you wish.</string>
 	</dict>
 </plist>

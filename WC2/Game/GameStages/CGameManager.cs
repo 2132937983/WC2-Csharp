@@ -46,6 +46,9 @@ public sealed partial class CGameManager
     public bool SkipMode;
     public bool DisplayAreaChange;
     public int randSeed;
+    /// <summary>In-memory action generation; invalidates a movement checkpoint after any other action.</summary>
+    public long ActionRevision;
+    public PlayerMovementUndo MovementUndo;
     public FinishedEvent SFinishedEvent = new();
     public bool isPause;
 

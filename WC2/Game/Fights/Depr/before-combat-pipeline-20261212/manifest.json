@@ -1,0 +1,175 @@
+{
+  "created": "2026-12-12T19:29:37.743289+08:00",
+  "base_commit": "d3027bbdbd3e215f7110671cd930ab41389d7e8b",
+  "includes_uncommitted_changes": true,
+  "files": [
+    {
+      "source": "WC2/Game/Fights/CFight.cs",
+      "snapshot": "WC2/Game/Fights/CFight.cs.txt",
+      "bytes": 2681,
+      "sha256": "047d0d647ddba06eb752cb9bc359359464106249669788be06aeb265f1a187ee"
+    },
+    {
+      "source": "WC2/Game/Fights/FightAssist.cs",
+      "snapshot": "WC2/Game/Fights/FightAssist.cs.txt",
+      "bytes": 12673,
+      "sha256": "c2d6f451b063b0040da0fbc1f40c762a6a2a4cf3ecd8fed221803349a0a85f9c"
+    },
+    {
+      "source": "WC2/Game/Fights/FightLogics.cs",
+      "snapshot": "WC2/Game/Fights/FightLogics.cs.txt",
+      "bytes": 19492,
+      "sha256": "b34e5c4bc89b1cc3a068d53abfba17f1dedd3049b340edf19a7e494db1ec7b77"
+    },
+    {
+      "source": "WC2/Game/Fights/AirStrikes.cs",
+      "snapshot": "WC2/Game/Fights/AirStrikes.cs.txt",
+      "bytes": 5373,
+      "sha256": "60de7ec9d09f30201bb5dac40e8cbe4dd0bbe1c0692f11a75e8336575b377626"
+    },
+    {
+      "source": "WC2/Game/BasicElements/CArmy.cs",
+      "snapshot": "WC2/Game/BasicElements/CArmy.cs.txt",
+      "bytes": 9235,
+      "sha256": "afc92778a516b2a4bb2f5823dbde5e149ef5b3ba0e83b9770a9831ed554b3207"
+    },
+    {
+      "source": "WC2/Game/BasicElements/CArea.cs",
+      "snapshot": "WC2/Game/BasicElements/CArea.cs.txt",
+      "bytes": 15288,
+      "sha256": "308277db2b8e2dc1f8be420f652d395ce4a27fead73d9f13e58889b85afaf7b5"
+    },
+    {
+      "source": "WC2/Game/BasicElements/AreaArmy.cs",
+      "snapshot": "WC2/Game/BasicElements/AreaArmy.cs.txt",
+      "bytes": 18205,
+      "sha256": "dc5471b12c6030dd11b38765afe3e1ac96351888616b4be0b90a61e3e275a3d5"
+    },
+    {
+      "source": "WC2/Game/BasicElements/CCountry.cs",
+      "snapshot": "WC2/Game/BasicElements/CCountry.cs.txt",
+      "bytes": 32145,
+      "sha256": "4e1a6ea19b5347a27a166892235eded42d2f0bd69b548c95ed5dcb915dc18eb1"
+    },
+    {
+      "source": "WC2/Game/BasicElements/ActionMovementRules.cs",
+      "snapshot": "WC2/Game/BasicElements/ActionMovementRules.cs.txt",
+      "bytes": 2055,
+      "sha256": "ff36495c368b69f044449eb3dc0a52ca29e6d8052d2717799f9ff4c81dfd360e"
+    },
+    {
+      "source": "WC2/Game/BasicElements/ArmyDefCombatRules.cs",
+      "snapshot": "WC2/Game/BasicElements/ArmyDefCombatRules.cs.txt",
+      "bytes": 27532,
+      "sha256": "a7e2705433f23e04f05d75d76d23638a0055f1e9cdb223b048507d2a1c288a25"
+    },
+    {
+      "source": "WC2/Game/BasicElements/ArmyDefLoader.cs",
+      "snapshot": "WC2/Game/BasicElements/ArmyDefLoader.cs.txt",
+      "bytes": 5896,
+      "sha256": "a0144cd12f694f121f52fc9ad7f517745f9c3448ed84fdda98568cd7d4b83016"
+    },
+    {
+      "source": "WC2/Game/BasicElements/ArmyDefStore.cs",
+      "snapshot": "WC2/Game/BasicElements/ArmyDefStore.cs.txt",
+      "bytes": 525,
+      "sha256": "2c2cc66320a4b137c4c374115293e093823c8cd7c6bfd851e160c33f969885c9"
+    },
+    {
+      "source": "WC2/Game/BasicElements/CardEffects.cs",
+      "snapshot": "WC2/Game/BasicElements/CardEffects.cs.txt",
+      "bytes": 40626,
+      "sha256": "a30c60debbadd160e8d581a056296ad14855a59199cea9bc05eaa3bd77faf2c2"
+    },
+    {
+      "source": "WC2/Game/Data/Defs.cs",
+      "snapshot": "WC2/Game/Data/Defs.cs.txt",
+      "bytes": 18560,
+      "sha256": "49e0c1b5e1212030b621f1fbfe7c43d47a436d0a149b91605423c60852b9acce"
+    },
+    {
+      "source": "WC2/Game/Data/Enums.cs",
+      "snapshot": "WC2/Game/Data/Enums.cs.txt",
+      "bytes": 2521,
+      "sha256": "0544862c69c6b13eddaeb74281be0145c2be73edb22cd16643dc7b595402244f"
+    },
+    {
+      "source": "WC2/Game/Supports/GameGlobals.cs",
+      "snapshot": "WC2/Game/Supports/GameGlobals.cs.txt",
+      "bytes": 14642,
+      "sha256": "7af8b437adcba6b33711406cc1b90a9655bbc0000b19be6d3efde2f6a9d1f4d0"
+    },
+    {
+      "source": "WC2/Game/MapScene/CBomber.cs",
+      "snapshot": "WC2/Game/MapScene/CBomber.cs.txt",
+      "bytes": 14945,
+      "sha256": "7f307b9d03c79087cc7e2ee9975122a6f5242fc601c839618859b5279b0cce87"
+    },
+    {
+      "source": "WC2/Game/MapScene/CSceneBomber.cs",
+      "snapshot": "WC2/Game/MapScene/CSceneBomber.cs.txt",
+      "bytes": 2003,
+      "sha256": "a8e20c1c961f04730763fc050571cc3175aa69ca8f5862e7dac6ec83cbd3eaab"
+    },
+    {
+      "source": "WC2/Game/MapScene/CSceneSelection.cs",
+      "snapshot": "WC2/Game/MapScene/CSceneSelection.cs.txt",
+      "bytes": 12391,
+      "sha256": "5bfb6f5625c6876195eb3f1857c107484877d708434f4d746bd1382329afc643"
+    },
+    {
+      "source": "WC2/Game/GUI/InGame/CGameStateLifeCycle.cs",
+      "snapshot": "WC2/Game/GUI/InGame/CGameStateLifeCycle.cs.txt",
+      "bytes": 28130,
+      "sha256": "ecfd44ce8df14c2561778f0da1d539e9c9b513d3878945f491bba67fc85b9be5"
+    },
+    {
+      "source": "WC2/Game/GUI/InGame/CGameStateEvents.cs",
+      "snapshot": "WC2/Game/GUI/InGame/CGameStateEvents.cs.txt",
+      "bytes": 36258,
+      "sha256": "9409c5b64ba8b75c09da2d37b1e8320289584f65f35504a97d5b80db6184013e"
+    },
+    {
+      "source": "WC2/Game/GUI/InGame/GUIAttackBox.cs",
+      "snapshot": "WC2/Game/GUI/InGame/GUIAttackBox.cs.txt",
+      "bytes": 5731,
+      "sha256": "df9e62e7fdf79867a01efe77c9994e5bfd68ddd9e7fe05d26e954e9f101b9094"
+    },
+    {
+      "source": "WC2/Host/PlayerMovementSelfTest.cs",
+      "snapshot": "WC2/Host/PlayerMovementSelfTest.cs.txt",
+      "bytes": 25685,
+      "sha256": "361520763519dc834f7f3fce12dd5cd63686ba446d733e2f1b989304c851e631"
+    },
+    {
+      "source": "WC2/assets/armydef.xml",
+      "snapshot": "WC2/assets/armydef.xml.txt",
+      "bytes": 19721,
+      "sha256": "a1609858e32784e71f8536440881520c2fe40dbb1f31a1ea893ad7cd084daa67"
+    },
+    {
+      "source": "WC2/assets/carddef.xml",
+      "snapshot": "WC2/assets/carddef.xml.txt",
+      "bytes": 39702,
+      "sha256": "6d8663124b1fd5ad9d0ca44a813ff040c46997b122b10f561a80dffa0ed282aa"
+    },
+    {
+      "source": "WC2/Game/Fights/COMBAT_EFFECTS.zh-CN.md",
+      "snapshot": "WC2/Game/Fights/COMBAT_EFFECTS.zh-CN.md.txt",
+      "bytes": 14290,
+      "sha256": "61c7c66a9bc67e0f4355dc4e270d63a1fa6f1fd8b5796ad580720bf1228a96f2"
+    },
+    {
+      "source": "WC2/Game/GUI/InGame/PlayerMovementOrder.cs",
+      "snapshot": "WC2/Game/GUI/InGame/PlayerMovementOrder.cs.txt",
+      "bytes": 3789,
+      "sha256": "4078d6d166783e4981c58ce16b4a610ca02318332752ae4b79e226d65608cf9f"
+    },
+    {
+      "source": "WC2/Game/MapScene/UnitMovementRange.cs",
+      "snapshot": "WC2/Game/MapScene/UnitMovementRange.cs.txt",
+      "bytes": 7843,
+      "sha256": "d01782a5c027b7f56ab01306400391c5b85625f69309c460c411cea27ac53da4"
+    }
+  ]
+}

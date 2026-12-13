@@ -42,6 +42,7 @@ public sealed partial class CGameState
         gameButtonCardRemove = GUIManager.Instance().AddButton("gamebutton_cardremove_normal.png", "gamebutton_cardremove_press.png", tmp_rect, null, null);
         gameButtonCardRemove.SetBackground("buttonboard_blue.png");
         gameButtonCardRemove.Hide();
+        InitMovementUndoButton();
         // Top / corner HUD: gold, area info, pending card and attack confirmation box.
         guiGold = new GUIGold();
         tmp_rect.y = -50.0f;
@@ -288,6 +289,8 @@ public sealed partial class CGameState
     /// </summary>
     public override void OnExit()
     {
+        playerMovement.Cancel();
+        captureNextMovement = false;
         if (guiSave != null && guiSave.load)
             g_GameManager.result = true; // block the auto save of the exit flow
         if (guiSave != null)
@@ -297,8 +300,11 @@ public sealed partial class CGameState
         if (!g_GameManager.result)
             g_GameManager.SaveGame(g_GameManager.gameMode == CGameManager.CONQUEST ? "conquest6.sav" : "game6.sav");
 
+        g_GameManager.CancelTacticalAi();
+        movementUndo = null;
         GUIMotionManager.Instance().ClearMotion();
         GUIManager.Instance().FreeAllChild();
+        MovementUndoButton = null;
         CCSoundBox.GetInstance().UnloadMusic();
         ReleaseGame();
 
@@ -367,7 +373,13 @@ public sealed partial class CGameState
             buyingCard = false;
         }
 
-        // SkipMode loops several times but pauses when an area changes owner so the player still sees it.
+        // Dispatch multiple ready logic steps per rendered frame. The frame
+        // owns one real time delta; additional normal-mode steps use zero time.
+        var execution = g_GameManager.AiExecution;
+        var frame = new WC2.AI.AiExecutionFrame(execution, g_GameManager.GetCurCountry(),
+            g_GameManager.currentTurnNumMinusOne, g_GameManager.SkipMode);
+        var frameClock = System.Diagnostics.Stopwatch.StartNew();
+        bool firstStep = true;
         do
         {
             // Stop the skip loop when any GUI that interrupts the flow is shown
@@ -379,45 +391,53 @@ public sealed partial class CGameState
                 || (guiDialogue != null && (guiDialogue.flags & SHOWN) != 0))
                 break;
 
-            // the player is dragging the map
-            if (g_GameManager.IsManipulate())
+            bool advancePresentation = firstStep || g_GameManager.SkipMode;
+            if (advancePresentation)
             {
-                // update the inertia
-                touchInertia.Update(time);
-                // get the inertia speed
-                if (touchInertia.GetSpeed(out float speedX, out float speedY))
+                // the player is dragging the map
+                if (g_GameManager.IsManipulate())
                 {
-                    // move the scene with the inertia
-                    if (g_Scene.Move(-speedX * time, -speedY * time))
-                        // hitting the border stops the inertia
-                        touchInertia.Stop();
+                    // update the inertia
+                    touchInertia.Update(time);
+                    // get the inertia speed
+                    if (touchInertia.GetSpeed(out float speedX, out float speedY))
+                    {
+                        // move the scene with the inertia
+                        if (g_Scene.Move(-speedX * time, -speedY * time))
+                            // hitting the border stops the inertia
+                            touchInertia.Stop();
+                    }
+                    else if (shouldCameraAutoFixPos)
+                    {
+                        // restore the camera auto fix once the inertia ended
+                        g_Scene.camera.SetAutoFixPos(true);
+                        shouldCameraAutoFixPos = false;
+                    }
                 }
-                else if (shouldCameraAutoFixPos)
+                else
                 {
-                    // restore the camera auto fix once the inertia ended
-                    g_Scene.camera.SetAutoFixPos(true);
-                    shouldCameraAutoFixPos = false;
+                    // SkipMode fixes the time step to 1, which pushes the game logic very fast
+                    if (g_GameManager.SkipMode)
+                        time = 1.0f;
+                    // normal speed up mode
+                    else if (g_GameSettings.speed > 2)
+                        time *= (g_GameSettings.speed == 3) ? 1.5f : 2.0f;
                 }
+
+                bool automatic = g_GameManager.AIAction || g_GameManager.GetCurCountry()?.ai == true;
+                if (!g_GameManager.SkipMode && automatic && g_GameManager.localHost)
+                    time *= (float)execution.NormalTimeScale;
+                float presentationTime = time;
+                // update the effects
+                ecEffectManager.Instance().Update(presentationTime);
+
+                // update the scene
+                g_Scene.Update(presentationTime);
+
+                // update the floating texts
+                g_FightTextMgr.Update(presentationTime);
+
             }
-            else
-            {
-                // SkipMode fixes the time step to 1, which pushes the game logic very fast
-                if (g_GameManager.SkipMode)
-                    time = 1.0f;
-                // normal speed up mode
-                else if (g_GameSettings.speed > 2)
-                    time *= (g_GameSettings.speed == 3) ? 1.5f : 2.0f;
-            }
-
-            // update the effects
-            ecEffectManager.Instance().Update(time);
-
-            // update the scene
-            g_Scene.Update(time);
-
-            // update the floating texts
-            g_FightTextMgr.Update(time);
-
             // Stop the skip loop when the game got interrupted (defeat window, result screen ...).
             if ((guiDefeated != null && (guiDefeated.flags & SHOWN) != 0) || !gameNotInterrupted || g_GameManager.result)
                 break;
@@ -425,11 +445,19 @@ public sealed partial class CGameState
             // During the bombing animation only the presentation is updated so new country actions
             // do not interleave with the explosion.
             if (!g_Scene.IsBombing())
-                g_GameManager.GameUpdate(time);
-            // With SkipMode on, keep running GameUpdate until an area change shows up (DisplayAreaChange):
-            // only the game logic runs, nothing is rendered in between.
-        } while (g_GameManager.SkipMode && !g_GameManager.DisplayAreaChange);
+            {
+                g_GameManager.GameUpdate(advancePresentation ? time : 0, updatePresentation: firstStep);
+                if (advancePresentation) AdvancePlayerMovement();
+            }
+            firstStep = false;
+            frame.DidStep();
+        } while (frame.CanContinue(g_GameManager.GetCurCountry(), g_GameManager.currentTurnNumMinusOne,
+            g_GameManager.SkipMode, g_GameManager.localHost && g_GameManager.AIAction,
+            g_GameManager.SkipMode || g_GameManager.GetCurCountry()?.CanAdvanceAiWithoutTime() == true,
+            g_GameManager.TacticalAiCanPump, frameClock.Elapsed.TotalMilliseconds));
+        g_GameManager.AiExecutionPeakSteps = Math.Max(g_GameManager.AiExecutionPeakSteps, frame.Steps);
         g_GameManager.DisplayAreaChange = false;
+        UpdateMovementUndoButton();
     }
 
     /// <summary>
@@ -447,6 +475,11 @@ public sealed partial class CGameState
         {
             case Event.Info.GUIInfo.BUTTON:
             {
+                if (MovementUndoButton != null && ReferenceEquals(gui.ptr, MovementUndoButton))
+                {
+                    UndoPlayerMovement();
+                    return false;
+                }
                 // The order is the hit priority: a pointer belongs to a single overlay, stop once matched.
                 // main in-game buttons
                 if (mainBattleSceneButtonCheck(evt)) return false;
@@ -640,7 +673,8 @@ public sealed partial class CGameState
         if (currentCountry == null || !currentCountry.ai) return;
 
         guiaiProgress.SetCurCountryName(currentCountry.name);
-        guiaiProgress.progressCount = CActionAI.Instance().aiProgressPercentage;
+        guiaiProgress.progressCount = currentCountry.Ai.Tactical
+            ? g_GameManager.TacticalAiProgress : CActionAI.Instance().aiProgressPercentage;
     }
 
     /// <summary>Enables the idle countdown with the given duration (seconds).</summary>
@@ -701,19 +735,13 @@ public sealed partial class CGameState
     }
 
     /// <summary>
-    /// Resolves a battle instantly (FightLogics.cpp): first attack, apply, optional second attack.
+    /// Resolves the root battle and its retaliation damage through the phased pipeline.
+    /// The legacy implementation remains in Depr/RuntimeLegacy for paired comparisons.
     /// The battle animation (GUIBattle) is out of scope, so the parameters are unused.
     /// </summary>
     public void StartBattale(int startAreaId, int targetAreaId, int GUIBattlex288, bool animation)
     {
         var fight = new CFight();
-
-        fight.FirstAttack(startAreaId, targetAreaId);
-        fight.ApplyResult();
-        if (fight.startArmySecondAttack || fight.targetArmySecondAttack)
-        {
-            fight.SecondAttack();
-            fight.ApplyResult();
-        }
+        fight.ResolveBattle(startAreaId, targetAreaId);
     }
 }

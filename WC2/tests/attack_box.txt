@@ -1,19 +1,12 @@
-wait 4.5
-click 510 152
-wait 2.5
-click 170 65
-wait 5
-click 552 302
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget playground
+editor-widget loadCurrent
+wait 12
+player-movement attack
+player-movement click
 wait 6
-click 337 272
-wait 2
-click 280 135
-wait 1
-shot A3_selected
-click 340 95
-wait 1
-shot A4_attackbox
-click 340 200
-wait 3
-shot A5_after_attack
+player-movement check
+attack-box-ui-check
+shot attack-box-native
 exit

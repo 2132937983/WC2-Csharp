@@ -27,11 +27,13 @@ internal static class OptionsUiSelfTest
     {
         var g = ecGraphics.Instance(); var device = g.device; g.Flush();
         var saved = new CGameSettings { musicVolume = g_GameSettings.musicVolume, seVolume = g_GameSettings.seVolume, speed = g_GameSettings.speed,
-            battleAnimation = g_GameSettings.battleAnimation, useNewConquestLoading = g_GameSettings.useNewConquestLoading, aiHosting = g_GameSettings.aiHosting };
+            battleAnimation = g_GameSettings.battleAnimation, useNewConquestLoading = g_GameSettings.useNewConquestLoading, aiHosting = g_GameSettings.aiHosting, enhancedMovement = g_GameSettings.enhancedMovement, allAiMode = g_GameSettings.allAiMode };
         string docs = DocumentFilePath, folder = Path.GetFullPath("tools/map/review/options-myra"); Directory.CreateDirectory(folder);
         string profile = Path.Combine(folder, "isolated-profile-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(profile); SetDocumentPath(profile);
         g_GameSettings.musicVolume = 50; g_GameSettings.seVolume = 50; g_GameSettings.speed = 2;
-        g_GameSettings.battleAnimation = true; g_GameSettings.useNewConquestLoading = true; g_GameSettings.aiHosting = true;
+        g_GameSettings.battleAnimation = true; g_GameSettings.useNewConquestLoading = true; g_GameSettings.aiHosting = true; g_GameSettings.enhancedMovement = false;
+        g_GameSettings.allAiMode = -1;
+        var countryAi = g_GameManager.allCountry.Select(c => (Country: c, Selection: c.Ai, Scenario: c.ScenarioAi)).ToArray();
         var newer = new GUIOptions(); var older = new Depr.GUIOptionsDepr();
         GUIRect screen = new(0, 0, g.screenW, g.screenH);
         newer.Init(screen); older.Init(screen);
@@ -77,7 +79,13 @@ internal static class OptionsUiSelfTest
                     using (var stream = File.Create(Path.Combine(folder, "new.png"))) newTarget.SaveAsPng(stream, newTarget.Width, newTarget.Height);
                     Log($"Options parity page {page}: {changed} changed pixels, checked={Find<LegacyCheckBox>("battleAnimation").IsChecked}");
                 }
-                Check(changed == 0, "page " + page + " original rendering: " + changed + " changed pixels"); visuals++;
+                if (page == 0)
+                {
+                    Check(changed == 0, "first page preserves original rendering: " + changed + " changed pixels");
+                    visuals++;
+                }
+                else Check(!Find<LegacyCheckBox>("enhancedMovement").IsChecked,
+                    "second page adds enhanced movement as an unchecked opt-in");
             }
             newer.SetPage(0);
             var slider = Find<LegacyVolumeSlider>("musicVolume");
@@ -100,18 +108,61 @@ internal static class OptionsUiSelfTest
             Tap("next"); Check(newer.Page == 1, "native next arrow changes page");
             Check(!Touch(begin, p), "page-one slider hit disappears on page two");
             Tap("aiHosting"); Check(!Find<LegacyCheckBox>("aiHosting").IsChecked, "second page checkbox works");
+            Check(Find<LegacyChoiceButton>("scenarioAi").Selected
+                && !Find<LegacyChoiceButton>("ordinaryAi").Selected && !Find<LegacyChoiceButton>("advancedAi").Selected,
+                "AI selection initially follows scenario configuration");
+            Check(!view.RootWidget.FindChildById("aiPopup").Visible,
+                "AI options initially occupy one closed dropdown field");
+            Tap("aiMode");
+            Check(view.RootWidget.FindChildById("aiPopup").Visible,
+                "AI dropdown opens its three options above underlying controls");
+            Draw(false);
+            using (var stream = File.Create(Path.Combine(folder, "ai-dropdown.png")))
+                newTarget.SaveAsPng(stream, newTarget.Width, newTarget.Height);
+            Tap("aiDismiss", .05f);
+            Check(!view.RootWidget.FindChildById("aiPopup").Visible && Find<LegacyChoiceButton>("scenarioAi").Selected,
+                "touching outside the dropdown closes it without changing the draft");
+            Tap("aiMode"); Tap("ordinaryAi");
+            Check(Find<LegacyChoiceButton>("ordinaryAi").Selected && !Find<LegacyChoiceButton>("scenarioAi").Selected,
+                "ordinary AI selection is mutually exclusive with scenario configuration");
+            Check(!view.RootWidget.FindChildById("aiPopup").Visible && Find<LegacyChoiceButton>("aiMode").Text == "普通AI",
+                "choosing an item closes the list and updates the field caption");
+            Tap("aiMode"); Tap("ordinaryAi");
+            Check(Find<LegacyChoiceButton>("ordinaryAi").Selected,
+                "tapping the selected AI choice cannot leave all choices empty");
+            Tap("enhancedMovement");
+            Check(Find<LegacyCheckBox>("enhancedMovement").IsChecked && !g_GameSettings.enhancedMovement,
+                "enhanced movement checkbox edits a draft without changing the live mode");
+            Tap("aiMode"); Tap("advancedAi");
+            Check(Find<LegacyChoiceButton>("advancedAi").Selected && !Find<LegacyChoiceButton>("ordinaryAi").Selected
+                && !Find<LegacyChoiceButton>("scenarioAi").Selected && g_GameSettings.allAiMode == -1,
+                "all-country advanced AI selection remains a draft until OK");
             Tap("back");
-            Check(!File.Exists(Path.Combine(profile, "settings.cfg")) && g_GameSettings.aiHosting, "back does not write or apply draft");
+            Check(!File.Exists(Path.Combine(profile, "settings.cfg")) && g_GameSettings.aiHosting
+                && g_GameSettings.allAiMode == -1, "back does not write or apply draft");
             Tap("ok");
             var loaded = new CGameSettings(); loaded.LoadSettings();
-            Check(File.Exists(Path.Combine(profile, "settings.cfg")) && loaded.musicVolume == g_GameSettings.musicVolume && !loaded.battleAnimation && !loaded.aiHosting && loaded.speed == 4,
+            Check(File.Exists(Path.Combine(profile, "settings.cfg")) && loaded.musicVolume == g_GameSettings.musicVolume && !loaded.battleAnimation && !loaded.aiHosting && loaded.speed == 4 && loaded.enhancedMovement && loaded.allAiMode == 1,
                 "OK persists draft values that reload from the settings file");
+            string settingsPath = Path.Combine(profile, "settings.cfg");
+            byte[] settings = File.ReadAllBytes(settingsPath);
+            foreach (int size in new[] { 32, 40, 44 })
+            {
+                File.WriteAllBytes(settingsPath, settings.Take(size).ToArray());
+                var legacy = new CGameSettings();
+                legacy.LoadSettings();
+                Check(legacy.enhancedMovement == (size >= 44) && legacy.allAiMode == -1
+                    && legacy.musicVolume == loaded.musicVolume,
+                    "older " + size + "-byte settings preserve old movement data without forcing an AI override");
+            }
         }
         finally
         {
             newer.Dispose(); older.Dispose(); SetDocumentPath(docs);
             g_GameSettings.musicVolume = saved.musicVolume; g_GameSettings.seVolume = saved.seVolume; g_GameSettings.speed = saved.speed;
-            g_GameSettings.battleAnimation = saved.battleAnimation; g_GameSettings.useNewConquestLoading = saved.useNewConquestLoading; g_GameSettings.aiHosting = saved.aiHosting;
+            g_GameSettings.battleAnimation = saved.battleAnimation; g_GameSettings.useNewConquestLoading = saved.useNewConquestLoading; g_GameSettings.aiHosting = saved.aiHosting; g_GameSettings.enhancedMovement = saved.enhancedMovement;
+            g_GameSettings.allAiMode = saved.allAiMode;
+            foreach (var entry in countryAi) { entry.Country.Ai = entry.Selection; entry.Country.ScenarioAi = entry.Scenario; }
             CCSoundBox.GetInstance().SetMusicVolume(saved.musicVolume); CCSoundBox.GetInstance().SetSEVolume(saved.seVolume);
             g.Flush(); device.SetRenderTargets(previousTargets); device.Viewport = viewport;
         }

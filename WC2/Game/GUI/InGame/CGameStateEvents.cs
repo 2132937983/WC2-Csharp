@@ -15,6 +15,7 @@ public sealed partial class CGameState
     public bool mainGameButtonRoundCheck(Event evt)
     {
         if (!ReferenceEquals(evt.info.gui.ptr, gameButtonRound)) return false;
+        if (playerMovement.IsActive) return true;
         if (g_GameManager.IsManipulate())
         {
             if (guiBuyCard.cardCanTarget)
@@ -59,6 +60,7 @@ public sealed partial class CGameState
     public bool mainGameButtonCardCheck(Event evt)
     {
         if (!ReferenceEquals(evt.info.gui.ptr, gameButtonCard)) return false;
+        if (playerMovement.IsActive) return true;
         if (g_GameManager.IsManipulate())
         {
             ResetTouchState();
@@ -675,7 +677,7 @@ public sealed partial class CGameState
             firstTouch = false;
             firstTouchIndex = 0;
         }
-        if (g_GameManager.IsManipulate())
+        if (g_GameManager.IsManipulate() && !playerMovement.IsActive)
         {
             var action = new CountryAction(CountryAction.NO_ACTION, NO_CARD, 0, 0, 0);
             shouldCameraAutoFixPos = false;
@@ -718,18 +720,11 @@ public sealed partial class CGameState
                 {
                     if (SelectedArea.armyDrafting != null || SelectedArea.armyMovingIn != null || SelectedArea.armyMovingToFront != null)
                         return;
-                    if (g_Scene.CheckMoveable(SelectedArea.id, TouchArea.id, 0))
+                    if (playerMovement.Begin(g_Scene, g_GameManager.GetPlayerCountry(),
+                        SelectedArea.id, TouchArea.id, g_GameManager.currentTurnNumMinusOne, g_GameSettings.enhancedMovement))
                     {
-                        action.actionType = CountryAction.MOVE_ACTION;
-                        action.startAreaId = SelectedArea.id;
-                        action.armyIndex = 0;
-                        action.targetAreaId = TouchArea.id;
-                        g_GameManager.GetPlayerCountry().Action(action);
-                    }
-                    else if (g_Scene.CheckAttackable(SelectedArea.id, TouchArea.id, 0))
-                    {
-                        guiAttackBox.SetAttack(SelectedArea.id, TouchArea.id);
-                        guiAttackBox.Show();
+                        captureNextMovement = true;
+                        AdvancePlayerMovement();
                     }
                     UnselectArea();
                     return;

@@ -128,18 +128,9 @@ public sealed partial class CArea
     }
     internal static bool IsEncircled(CCountry owner,IEnumerable<CArea> adjacent)
     {
-        if(owner==null)return false;
-        bool any=false;
-        foreach(var area in adjacent)
-        {
-            any=true;
-            // Every linked neighbour must actually contain hostile troops.
-            // Ownership alone, including ordinary land, never closes the ring.
-            if (area?.country == null || area.armyCount == 0 ||
-                area.country.alliance == owner.alliance || area.country.alliance == (int)NEUTRAL)
-                return false;
-        }
-        return any;
+        return EncirclementRules.Evaluate(owner?.alliance, adjacent.Select(area =>
+            new EncirclementNeighbor(area?.country?.alliance, area?.armyCount > 0,
+                area?.country?.IsSpectator == true))).Encircled;
     }
 
     /// <summary>Applies (or lifts) the encirclement effect on the units of this area.</summary>

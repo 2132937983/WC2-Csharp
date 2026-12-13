@@ -44,6 +44,69 @@ public sealed partial class CCountry
     /// <summary>Cool-down of a card.</summary>
     public int GetCardRounds(CARD_ID cardId) => GetCardRound((int)cardId);
 
+    /// <summary>Shared, unit-local draft bonuses. Safe for a detached recruitment preview.</summary>
+    internal void ApplyDraftBonuses(CArmy pArmy, CardDef cardDef)
+    {
+        string draftedArmyType = pArmy.basicAbilities.armyType;
+        // navy medal bonus
+        int NavyMedalLevel = GetWarMedalLevel(NAVY_MEDAL);
+        if (NavyMedalLevel > 0)
+        {
+            // land units get a transport ship
+            if (cardDef.type == ARMY_TYPE_CARD) pArmy.AddCard(CARRIER);
+            if ((NavyMedalLevel > 1 &&
+                 (draftedArmyType == "destroyer" || draftedArmyType == "cruiser")) ||
+                (NavyMedalLevel > 2 &&
+                 (draftedArmyType == "battleship" || draftedArmyType == "aircraftcarrier")))
+                pArmy.Upgrade();
+        }
+
+        // infantry medal bonus
+        if (draftedArmyType == "infantry")
+        {
+            int InfantryMedalLevel = GetWarMedalLevel(INFANTRY_MEDAL);
+            if (InfantryMedalLevel > 0)
+            {
+                pArmy.Upgrade();
+                if (InfantryMedalLevel > 1)
+                {
+                    pArmy.Upgrade();
+                    if (InfantryMedalLevel > 2)
+                    {
+                        pArmy.AddCard(ASSAULT);
+                        pArmy.AddCard(DEFENCE);
+                    }
+                }
+            }
+        }
+
+        // artillery medal bonus
+        int ArtilleryMedalLevel = GetWarMedalLevel(ARTILLERY_MEDAL);
+        if (ArtilleryMedalLevel > 0)
+        {
+            if (draftedArmyType == "artillery") pArmy.Upgrade();
+            if (ArtilleryMedalLevel > 1)
+            {
+                if (draftedArmyType == "rocket") pArmy.Upgrade();
+                if (ArtilleryMedalLevel > 2 &&
+                    (draftedArmyType == "artillery" || draftedArmyType == "rocket"))
+                    pArmy.AddCard(DEFENCE);
+            }
+        }
+
+        // armour medal bonus
+        int ArmourMedalLevel = GetWarMedalLevel(ARMOUR_MEDAL);
+        if (ArmourMedalLevel > 0)
+        {
+            if (draftedArmyType == "panzer") pArmy.Upgrade();
+            if (ArmourMedalLevel > 1)
+            {
+                if (draftedArmyType == "tank") pArmy.Upgrade();
+                if (ArmourMedalLevel > 2 && draftedArmyType == "heavytank") pArmy.Upgrade();
+            }
+        }
+    }
+
     /// <summary>Core card usage logic.</summary>
     /// <param name="cardDef">the card</param>
     /// <param name="targetAreaId">target area id</param>
@@ -80,64 +143,7 @@ public sealed partial class CCountry
                 pArmy = targetArea.DraftArmy(cardDef.relatedArmyId);
             }
             if (pArmy == null) return;
-            string draftedArmyType = pArmy.basicAbilities.armyType;
-            // navy medal bonus
-            int NavyMedalLevel = GetWarMedalLevel(NAVY_MEDAL);
-            if (NavyMedalLevel > 0)
-            {
-                // land units get a transport ship
-                if (cardDef.type == ARMY_TYPE_CARD) pArmy.AddCard(CARRIER);
-                if ((NavyMedalLevel > 1 &&
-                     (draftedArmyType == "destroyer" || draftedArmyType == "cruiser")) ||
-                    (NavyMedalLevel > 2 &&
-                     (draftedArmyType == "battleship" || draftedArmyType == "aircraftcarrier")))
-                    pArmy.Upgrade();
-            }
-
-            // infantry medal bonus
-            if (draftedArmyType == "infantry")
-            {
-                int InfantryMedalLevel = GetWarMedalLevel(INFANTRY_MEDAL);
-                if (InfantryMedalLevel > 0)
-                {
-                    pArmy.Upgrade();
-                    if (InfantryMedalLevel > 1)
-                    {
-                        pArmy.Upgrade();
-                        if (InfantryMedalLevel > 2)
-                        {
-                            pArmy.AddCard(ASSAULT);
-                            pArmy.AddCard(DEFENCE);
-                        }
-                    }
-                }
-            }
-
-            // artillery medal bonus
-            int ArtilleryMedalLevel = GetWarMedalLevel(ARTILLERY_MEDAL);
-            if (ArtilleryMedalLevel > 0)
-            {
-                if (draftedArmyType == "artillery") pArmy.Upgrade();
-                if (ArtilleryMedalLevel > 1)
-                {
-                    if (draftedArmyType == "rocket") pArmy.Upgrade();
-                    if (ArtilleryMedalLevel > 2 &&
-                        (draftedArmyType == "artillery" || draftedArmyType == "rocket"))
-                        pArmy.AddCard(DEFENCE);
-                }
-            }
-
-            // armour medal bonus
-            int ArmourMedalLevel = GetWarMedalLevel(ARMOUR_MEDAL);
-            if (ArmourMedalLevel > 0)
-            {
-                if (draftedArmyType == "panzer") pArmy.Upgrade();
-                if (ArmourMedalLevel > 1)
-                {
-                    if (draftedArmyType == "tank") pArmy.Upgrade();
-                    if (ArmourMedalLevel > 2 && draftedArmyType == "heavytank") pArmy.Upgrade();
-                }
-            }
+            ApplyDraftBonuses(pArmy, cardDef);
         }
         else if (cardDef.type == DEVELOPMENT_TYPE_CARD)
         {
@@ -355,6 +361,7 @@ public sealed partial class CCountry
     {
         CArea area = g_Scene.GetArea(areaId);
         if (area == null) return false;
+        if (IsSpectator || area.country?.IsSpectator == true) return false;
 
         if (!area.info.enable) return false;
 
@@ -548,6 +555,7 @@ public sealed partial class CCountry
     {
         CArea pArea = g_Scene.GetArea(areaId);
         if (pArea == null) return false;
+        if (IsSpectator || pArea.country?.IsSpectator == true) return false;
         if (!pArea.info.enable) return false;
 
         CCountry areaOwner = pArea.country;

@@ -12,7 +12,7 @@ public sealed partial class CGameManager
     /// <summary>
     /// GameUpdate at the CGameManager level.
     /// </summary>
-    public void GameUpdate(float time)
+    public void GameUpdate(float time, bool updatePresentation = true)
     {
         // multiplayer branch, not important
         if (!localHost)
@@ -45,7 +45,7 @@ public sealed partial class CGameManager
         // country progress bar
         if (Country.ai)
         {
-            GameState.UpdateAIProgress();
+            if (updatePresentation) GameState.UpdateAIProgress();
             AIAction = true;
         }
         if (!AIAction)
@@ -67,14 +67,15 @@ public sealed partial class CGameManager
             return;
         }
         // neutral countries are set defeated in InitBattle so their turn is skipped
-        if (Country.areaIdList.Count == 0 || Country.defeated)
+        if (Country.areaIdList.Count == 0 || Country.defeated || Country.IsSpectator)
         {
             EndTurn();
             return;
         }
 
         // run the AI logic
-        ActionNode actionNode = CActionAI.Instance().setCpuDriverbyId(currentCountryIndex, x38);
+        ActionNode actionNode = SelectAiAction(Country);
+        if (TacticalAiWaiting) return;
         // no AI action left: end the turn
         if (actionNode == null)
         {
@@ -93,7 +94,7 @@ public sealed partial class CGameManager
                 return;
             case ActionNode.CARD_NODE:
                 Action.actionType = CountryAction.CARD_ACTION;
-                Action.armyIndex = 0;
+                Action.armyIndex = Country.Ai.Tactical ? Math.Max(0, actionNode.armyIndex) : 0;
                 break;
             case ActionNode.MOVE_NODE:
                 if (actionNode.startAreaId == actionNode.targetAreaId)
@@ -122,6 +123,8 @@ public sealed partial class CGameManager
     /// <summary>Clears the CGameManager data.</summary>
     public void ClearBattle()
     {
+        CancelTacticalAi();
+        MovementUndo = null;
         allCountry.Clear();
         belligerentCountry.Clear();
         dialogueList.Clear();

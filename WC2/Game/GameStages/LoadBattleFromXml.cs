@@ -183,6 +183,7 @@ public static partial class BattleScenario
                     string value = node.Attribute("id");
                     if (value == null) continue;
                     country.node = node;
+                    country.spectator = node.Attribute("spectator") is "1" or "true";
                     country.id = value;
                     value = node.Attribute("name");
                     if (value != null) country.name = value;
@@ -315,6 +316,7 @@ public sealed partial class CGameManager
         CCSoundBox.GetInstance().LoadSE("boom.wav");
         SetRandSeed(unchecked((int)DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
         LoadBattleXml(FileName);
+        LoadAiConfiguration(FileName);
     }
 
     /// <summary>

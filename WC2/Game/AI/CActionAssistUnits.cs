@@ -5,7 +5,7 @@ public sealed partial class CActionAssist
 {
     /// <summary>
     /// Uses the official CFight rules to find out whether the target can counter the AI's attack.
-    /// A temporary CFight is used; no damage is applied, only range, engagement mode and fort correction.
+    /// Uses the same read-only eligibility query as the active phased combat pipeline.
     /// </summary>
     private static bool CanCounterForAI(int startAreaId, int targetAreaId,
         CArmy startArmy, CArmy targetArmy, CArea targetArea)
@@ -15,15 +15,9 @@ public sealed partial class CActionAssist
             return false;
         }
 
-        var counterCheck = new CFight();
-        counterCheck.startAreaId = startAreaId;
-        counterCheck.targetAreaId = targetAreaId;
-        counterCheck.topologicalDistance = g_Scene.GetTopologicalDistance(startAreaId, targetAreaId);
-        counterCheck.secondAttackIndex = 0;
-        counterCheck.startArmySecondAttack = false;
-        counterCheck.targetArmySecondAttack = false;
-        counterCheck.CheckCounter(startArmy, targetArmy, targetArea);
-        return counterCheck.canCounter;
+        return CombatCounterRules.CanCounter(startArmy, targetArmy,
+            g_Scene.GetArea(startAreaId), targetArea,
+            g_Scene.GetTopologicalDistance(startAreaId, targetAreaId));
     }
 
     /// <summary>Combined damage rate when the AI unit attacks the target.</summary>
@@ -126,6 +120,8 @@ public sealed partial class CActionAssist
     /// <returns>whether the target can be attacked</returns>
     public bool aiCheckAttackable(int StartAreaID, int TargetAreaID, int ArmyIndex, int ArmyAreaID)
     {
+        if (g_Scene.GetArea(ArmyAreaID)?.country?.IsSpectator == true
+            || g_Scene.GetArea(TargetAreaID)?.country?.IsSpectator == true) return false;
         // allies cannot be attacked
         if (getAlliance(ArmyAreaID, TargetAreaID, (int)ALLY))
             return false;
@@ -158,6 +154,7 @@ public sealed partial class CActionAssist
     {
         CArea armyArea = g_Scene.GetArea(ArmyAreaID);
         CArea targetArea = g_Scene.GetArea(TargetAreaID);
+        if (armyArea.country?.IsSpectator == true || targetArea.country?.IsSpectator == true) return false;
         // foreign area with units
         if (armyArea.country != targetArea.country && targetArea.armyCount != 0)
             return false;
@@ -506,6 +503,8 @@ public sealed partial class CActionAssist
         CArea area2 = g_Scene.GetArea(areaId2);
         CCountry area1Country = area1.country;
         CCountry area2Country = area2.country;
+        if (area1Country != area2Country && (area1Country?.IsSpectator == true || area2Country?.IsSpectator == true))
+            return false;
         int area1Alley = (area1Country == null) ? (int)NO_BELONGING : area1Country.alliance;
         int area2Alley = (area2Country == null) ? (int)NO_BELONGING : area2Country.alliance;
 

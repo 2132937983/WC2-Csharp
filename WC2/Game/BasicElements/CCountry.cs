@@ -327,6 +327,8 @@ public sealed partial class CCountry
         actionWaitCamera = false;
         actionTimer = 0;
         actionDelayTime = 0;
+        automaticCameraArea = -1;
+        automaticCameraTurn = -1;
         player = null;
         for (int i = 0; i < warMedal.Length; i++) warMedal[i] = 0;
         cardRound.Clear();
@@ -383,10 +385,7 @@ public sealed partial class CCountry
                     // The unit still needs movement; attack-cost=0 means "clear the movement",
                     // so here it only counts as "can launch", CFight does the actual deduction.
                     ArmyCombatProfile attackProfile = Army.basicAbilities.combat.attack;
-                    int attackCost = attackProfile.attackCost;
-                    bool enoughMovement =
-                        Army.movement > 0 &&
-                        (attackCost <= 0 || Army.movement >= attackCost);
+                    bool enoughMovement = ActionMovementRules.CanAttack(Army, Army.movement);
                     if (enoughMovement)
                     {
                         ArmyDef payload = CObjectDef.Instance().GetArmyDef(attackProfile.payloadArmyId);
@@ -534,15 +533,23 @@ public sealed partial class CCountry
     /// <summary>Queues (and, for the local player, executes) an action.</summary>
     public void Action(CountryAction actionIn)
     {
+        if (actionIn.actionType != CountryAction.NO_ACTION
+            && actionIn.actionType != CountryAction.CAMERA_ACTION
+            && actionIn.actionType != CountryAction.MOVE_FRONT_ACTION)
+            g_GameManager.ActionRevision++;
         action.actionType = actionIn.actionType;
         action.cardId = actionIn.cardId;
         action.startAreaId = actionIn.startAreaId;
         action.targetAreaId = actionIn.targetAreaId;
         action.armyIndex = actionIn.armyIndex;
+        // Replacing/cancelling a camera wait must not leave a second path that
+        // executes this newly submitted action again on the next update.
+        actionWaitCamera = false;
+        actionDelayTime = 0;
         switch (action.actionType)
         {
             case CountryAction.MOVE_ACTION:
-                if (IsLocalPlayer())
+                if (IsLocalPlayer() || FastAutomaticExecution && (g_GameManager.SkipMode || g_GameManager.TacticalContinuousAction || AutomaticCameraReady(action.startAreaId)))
                 {
                     DoAction();
                     return;
@@ -552,7 +559,7 @@ public sealed partial class CCountry
             case CountryAction.ATTACK_ACTION:
                 g_Scene.fightFlashAreaId[0] = action.startAreaId;
                 g_Scene.fightFlashAreaId[1] = action.targetAreaId;
-                if (IsLocalPlayer())
+                if (IsLocalPlayer() || FastAutomaticExecution && (g_GameManager.SkipMode || g_GameManager.TacticalContinuousAction || AutomaticCameraReady(action.startAreaId)))
                 {
                     DoAction();
                     return;
@@ -564,8 +571,15 @@ public sealed partial class CCountry
                 FinishAction();
                 return;
             case CountryAction.MOVE_FRONT_ACTION:
+                if (FastAutomaticExecution)
+                {
+                    DoAction();
+                    FinishAction();
+                    return;
+                }
+                goto case CountryAction.CARD_ACTION;
             case CountryAction.CARD_ACTION:
-                if (IsLocalPlayer())
+                if (IsLocalPlayer() || FastAutomaticExecution && (g_GameManager.SkipMode || g_GameManager.TacticalContinuousAction || AutomaticCameraReady(action.targetAreaId)))
                 {
                     DoAction();
                     return;
@@ -580,6 +594,17 @@ public sealed partial class CCountry
         }
         actionWaitCamera = true;
         actionDelayTime = 0.0f;
+    }
+
+    private int automaticCameraArea = -1;
+    private int automaticCameraTurn = -1;
+    private bool AutomaticCameraReady(int area)
+    {
+        bool ready = automaticCameraArea == area && automaticCameraTurn == g_GameManager.currentTurnNumMinusOne
+            && !g_Scene.IsMoving();
+        automaticCameraArea = area;
+        automaticCameraTurn = g_GameManager.currentTurnNumMinusOne;
+        return ready;
     }
 
     /// <summary>Advances the wait / execute / finish states of the current action.</summary>
@@ -605,11 +630,15 @@ public sealed partial class CCountry
 
         CountryAction.ACTION_TYPE actionType = action.actionType;
         actionTimer += time;
+        // Every locally controlled automatic country uses the same presentation
+        // gates. Algorithm selection never changes its execution delay.
+        bool automatic = FastAutomaticExecution;
+        float minimumDelay = automatic ? 0 : .6f;
 
         if (actionType == CountryAction.MOVE_ACTION)
         {
             CArea targetArea = g_Scene.GetArea(action.targetAreaId);
-            if (targetArea.armyMovingIn != null || actionTimer <= 0.6f) return;
+            if (targetArea.armyMovingIn != null || !automatic && actionTimer <= minimumDelay) return;
             FinishAction();
             return;
         }
@@ -617,8 +646,11 @@ public sealed partial class CCountry
         if ((actionType == CountryAction.ATTACK_ACTION ||
              actionType == CountryAction.MOVE_FRONT_ACTION ||
              actionType == CountryAction.CARD_ACTION) &&
-            actionTimer > 0.6f)
+            (automatic || actionTimer > minimumDelay))
         {
+            if (automatic && (g_Scene.IsBombing()
+                || action.startAreaId >= 0 && UnitMovementRange.IsBusy(g_Scene.GetArea(action.startAreaId))
+                || action.targetAreaId >= 0 && UnitMovementRange.IsBusy(g_Scene.GetArea(action.targetAreaId)))) return;
             FinishAction();
         }
     }
@@ -632,10 +664,27 @@ public sealed partial class CCountry
             g_Scene.fightFlashAreaId[1] = -1;
         }
         action.actionType = CountryAction.NO_ACTION;
+        actionWaitCamera = false;
+        actionDelayTime = 0;
     }
 
     /// <summary>Whether no action is pending.</summary>
     public bool IsActionFinish() => action.actionType == CountryAction.NO_ACTION;
+
+    internal bool FastAutomaticExecution => g_GameManager.localHost && (ai || g_GameManager.AIAction);
+
+    /// <summary>Whether another zero-time logic step can make progress without
+    /// advancing an animation, camera, legacy delay or player order.</summary>
+    internal bool CanAdvanceAiWithoutTime()
+    {
+        if (IsActionFinish()) return true;
+        if (actionWaitCamera) return actionDelayTime <= 0 && !g_Scene.IsMoving();
+        if (!FastAutomaticExecution || g_Scene.IsBombing()) return false;
+        if (action.startAreaId >= 0 && UnitMovementRange.IsBusy(g_Scene.GetArea(action.startAreaId))) return false;
+        if (action.targetAreaId >= 0 && UnitMovementRange.IsBusy(g_Scene.GetArea(action.targetAreaId))) return false;
+        return action.actionType is CountryAction.MOVE_ACTION or CountryAction.ATTACK_ACTION
+            or CountryAction.CARD_ACTION or CountryAction.MOVE_FRONT_ACTION;
+    }
 
     /// <summary>The commander died: sets the respawn turns and the retreat dialogue (single player).</summary>
     public void CommanderDie()

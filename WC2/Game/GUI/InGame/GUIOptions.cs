@@ -16,7 +16,11 @@ public sealed class GUIOptions : GUIElement
     internal int Page { get; private set; }
     private LegacyVolumeSlider music, sound;
     private LegacySpeedSlider speed;
-    private LegacyCheckBox animation, preview, hosting;
+    private LegacyCheckBox animation, preview, hosting, movement;
+    private LegacyChoiceButton aiMode, scenarioAi, ordinaryAi, advancedAi;
+    private Myra.Graphics2D.UI.Widget aiPopup;
+    private GUIButton aiDismiss;
+    private int selectedAiMode;
     private GUIButtonEx previous, next;
 
     public void Init(in GUIRect rectIn)
@@ -35,6 +39,19 @@ public sealed class GUIOptions : GUIElement
         music = NativeSurface.Find<LegacyVolumeSlider>("musicVolume"); sound = NativeSurface.Find<LegacyVolumeSlider>("soundVolume");
         speed = NativeSurface.Find<LegacySpeedSlider>("gameSpeed");
         animation = NativeSurface.Find<LegacyCheckBox>("battleAnimation"); preview = NativeSurface.Find<LegacyCheckBox>("newConquestLoading"); hosting = NativeSurface.Find<LegacyCheckBox>("aiHosting");
+        movement = NativeSurface.Find<LegacyCheckBox>("enhancedMovement");
+        movement.IsChecked = g_GameSettings.enhancedMovement;
+        aiMode = NativeSurface.Find<LegacyChoiceButton>("aiMode");
+        advancedAi = NativeSurface.Find<LegacyChoiceButton>("advancedAi");
+        scenarioAi = NativeSurface.Find<LegacyChoiceButton>("scenarioAi");
+        ordinaryAi = NativeSurface.Find<LegacyChoiceButton>("ordinaryAi");
+        aiPopup = NativeSurface.RootWidget.FindChildById("aiPopup");
+        aiDismiss = NativeSurface.Button("aiDismiss");
+        var dismissControl = NativeSurface.Control("aiDismiss");
+        dismissControl.Width = (int)rect.w; dismissControl.Height = (int)rect.h;
+        dismissControl.HorizontalAlignment = Myra.Graphics2D.UI.HorizontalAlignment.Left;
+        dismissControl.VerticalAlignment = Myra.Graphics2D.UI.VerticalAlignment.Top;
+        SelectAiMode(g_GameSettings.allAiMode);
         scrollMusicVolume = music.Original; scrollSEVolume = sound.Original; selSpeed = speed.Original;
         music.Value = g_GameSettings.musicVolume; sound.Value = g_GameSettings.seVolume;
         speed.Value = Math.Clamp(g_GameSettings.speed, 0, 4) + .5f;
@@ -55,20 +72,47 @@ public sealed class GUIOptions : GUIElement
     }
     internal void SetPage(int page)
     {
+        if (aiPopup != null) aiPopup.Visible = false;
         Page = Math.Clamp(page, 0, 1); NativeSurface.CancelTouch(-1);
         NativeSurface.RootWidget.FindChildById("page0").Visible = Page == 0;
         NativeSurface.RootWidget.FindChildById("page1").Visible = Page == 1;
         NativeSurface.Control("previous").Visible = Page > 0; NativeSurface.Control("next").Visible = Page == 0;
     }
+    private void SelectAiMode(int mode)
+    {
+        selectedAiMode = mode is 0 or 1 ? mode : -1;
+        scenarioAi.Selected = selectedAiMode == -1;
+        ordinaryAi.Selected = selectedAiMode == 0;
+        advancedAi.Selected = selectedAiMode == 1;
+        aiMode.Text = selectedAiMode switch { 0 => "普通AI", 1 => "高级AI", _ => "关卡配置" };
+        aiPopup.Visible = false;
+    }
+    private void ToggleAiPopup()
+    {
+        if (aiPopup.Visible) { aiPopup.Visible = false; return; }
+        NativeSurface.Synchronize();
+        var point = aiMode.ToGlobal(new Microsoft.Xna.Framework.Vector2(0, aiMode.Bounds.Height));
+        ecGraphics.Instance().WindowToLogical(point.X, point.Y, out float x, out float y);
+        GetAbsRect(out var bounds);
+        var choices = NativeSurface.RootWidget.FindChildById("aiChoices");
+        choices.Left = (int)(x - bounds.x);
+        choices.Top = (int)Math.Min(y - bounds.y + 2, rect.h - (choices.Height ?? 0) - 36);
+        aiPopup.Visible = true;
+    }
     public override bool OnEvent(Event evt)
     {
         if (evt.type == Event.TOUCH) return true;
-        if (evt.type == Event.BACK_PRESSED) { if (IsShown) { OnEvent(Event.Button(buttonBack)); return true; } return false; }
+        if (evt.type == Event.BACK_PRESSED) { if (IsShown) { if (aiPopup.Visible) aiPopup.Visible = false; else OnEvent(Event.Button(buttonBack)); return true; } return false; }
         if (evt.type == Event.GUI && evt.info.gui.type == Event.Info.GUIInfo.BUTTON)
         {
             var button = evt.info.gui.ptr;
             if (button == previous) { SetPage(Page - 1); return true; }
             if (button == next) { SetPage(Page + 1); return true; }
+            if (button == aiMode.Identity) { ToggleAiPopup(); return true; }
+            if (button == aiDismiss) { aiPopup.Visible = false; return true; }
+            if (button == scenarioAi.Identity) { SelectAiMode(-1); return true; }
+            if (button == ordinaryAi.Identity) { SelectAiMode(0); return true; }
+            if (button == advancedAi.Identity) { SelectAiMode(1); return true; }
             if (button == buttonOk)
             {
                 g_GameSettings.musicVolume = Math.Clamp(scrollMusicVolume.GetScrollPos(), 0, 100);
@@ -79,6 +123,10 @@ public sealed class GUIOptions : GUIElement
                 g_GameSettings.battleAnimation = animation.IsChecked;
                 g_GameSettings.useNewConquestLoading = preview.IsChecked;
                 g_GameSettings.aiHosting = hosting.IsChecked;
+                g_GameSettings.enhancedMovement = movement.IsChecked;
+                g_GameSettings.allAiMode = selectedAiMode;
+                g_GameManager.ApplyAllAiMode();
+                g_Scene.ResetTarget();
                 g_GameSettings.SaveSettings();
                 Log("Options draft committed");
             }

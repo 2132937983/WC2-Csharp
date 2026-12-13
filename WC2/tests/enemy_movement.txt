@@ -1,0 +1,12 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget playground
+editor-widget loadCurrent
+wait 12
+player-movement enemy
+wait 1
+shot enemy-movement-preview
+player-movement click
+wait 2
+player-movement enemy-check
+exit

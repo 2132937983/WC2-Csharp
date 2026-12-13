@@ -92,6 +92,7 @@ desktop.ini
 /.tmp-map-icons/
 /.tmp-map-source/
 /output/
+/dist/
 /tmp/
 /tools/map/review/
 /tools/test/

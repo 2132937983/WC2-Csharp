@@ -1,0 +1,18 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget playground
+editor-widget loadCurrent
+wait 12
+player-movement move
+wait 1
+shot marker-green
+player-movement attack
+wait 1
+shot marker-red
+player-movement enemy
+wait 1
+shot marker-enemy
+player-movement sea
+wait 2
+shot marker-disabled-sea
+exit

@@ -17,6 +17,8 @@ public static class BattleXmlWriter
         xml.SetAttributeValue("money",country.money);xml.SetAttributeValue("industry",country.industry);xml.SetAttributeValue("techlevel",country.tech);
         xml.SetAttributeValue("alliance",country.alliance is >=1 and <=26?((char)('a'+country.alliance-1)).ToString():"n");
         xml.SetAttributeValue("r",country.r);xml.SetAttributeValue("g",country.g);xml.SetAttributeValue("b",country.b);xml.SetAttributeValue("a",country.a);
+        AI.AiPersistence.WriteXml(xml, country.Ai);
+        xml.SetAttributeValue("spectator", country.IsSpectator ? "1" : null);
         return xml;
     }
     public static XElement Army(CArmy army,XElement template=null)

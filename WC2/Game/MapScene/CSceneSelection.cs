@@ -144,52 +144,56 @@ public sealed partial class CScene
         return distance;
     }
 
+    public int SelectedArmyIndex { get; private set; }
+    public UnitMovementRange SelectedMovementRange { get; private set; }
+
+    /// <summary>Inspect a foreign stack slot without reordering or changing its units.</summary>
+    public void InspectSelectedArmy(int index)
+    {
+        if (areaSelected == null || index < 0 || index >= areaSelected.armyCount)
+            return;
+        SelectedArmyIndex = index;
+        ResetTarget();
+    }
+
     /// <summary>Computes the moveable and attackable targets of the selected area.</summary>
     /// <param name="startArea">Currently selected start area.</param>
     public void SetSelAreaTargets(CArea startArea)
     {
-        if (startArea == null || startArea.armyCount <= 0 || !startArea.IsActive() ||
-            startArea.country == null || startArea.country.ai || g_GameManager.AIAction)
-        {
+        if (startArea == null || startArea.country == null || g_GameManager.AIAction)
             return;
-        }
-
-        CArmy army = startArea.GetArmy(0);
-        if (army == null || army.basicAbilities == null)
+        CArmy army = startArea.GetArmy(SelectedArmyIndex);
+        if (army?.basicAbilities == null)
             return;
 
-        int adjacentCount = GetNumAdjacentAreas(startArea.id);
-        for (int i = 0; i < adjacentCount; ++i)
+        // Off-turn units have zero remaining movement. Inspection shows their next-turn
+        // capability without changing the actual unit or granting action authority.
+        bool inspection = g_GameManager.GetNumCountries() == 0
+            || startArea.country != g_GameManager.GetPlayerCountry() || startArea.country.ai;
+        int movement = inspection ? army.basicAbilities.movement : army.active ? army.movement : 0;
+        if (inspection && startArea.info.sea)
+            movement = Math.Min(movement, 1);
+        SelectedMovementRange = UnitMovementRange.Search(this, startArea.id, army, movement,
+            adjacentOnly: !g_GameSettings.enhancedMovement);
+        foreach (int target in SelectedMovementRange.Destinations)
         {
-            CArea targetArea = GetAdjacentArea(startArea.id, i);
-            if (targetArea == null)
-                continue;
-
-            // Move arrow. Not tied to unit traits yet: everybody still moves to adjacent areas.
-            if (CheckMoveable(startArea.id, targetArea.id, 0))
-            {
-                targetArea.targetType = 3;
-                CreateArrow(startArea.id, targetArea.id);
-            }
+            GetArea(target).targetType = 3;
+            CreateArrow(SelectedMovementRange.Previous[target], target);
         }
 
         // The attack mode decides the target arrow: direct attacks use type0 (targetType 4);
         // projectile/harassment use type1 and air strikes type2, both targetType 2, so they
         // share the yellow ranged arrow.
         ArmyCombatProfile attack = army.basicAbilities.combat.attack;
-        List<int> attackTargets = GetCombatTargetAreas(startArea.id, attack, startArea.country);
-        foreach (int targetAreaId in attackTargets)
+        SelectedMovementRange.FindAttackOrigins(this, army, startArea.country,
+            includeMovement: g_GameSettings.enhancedMovement);
+        foreach (var (target, origin) in SelectedMovementRange.AttackOrigins)
         {
-            CArea targetArea = GetArea(targetAreaId);
-            if (targetArea == null ||
-                !CActionAssist.Instance().aiCheckAttackable(startArea.id, targetAreaId, 0, startArea.id))
-            {
-                continue;
-            }
+            CArea targetArea = GetArea(target);
             if (attack.mode == COMBAT_ATTACK_DIRECT)
             {
                 targetArea.targetType = 4;
-                CreateArrow(startArea.id, targetAreaId);
+                CreateArrow(origin, target);
             }
             else
             {
@@ -232,6 +236,7 @@ public sealed partial class CScene
     /// <summary>Clears the target marks of every area.</summary>
     public void ClearTargets()
     {
+        SelectedMovementRange = null;
         int validAreaCount = Math.Min(areaCount, areaList.Count);
         for (int areaId = 0; areaId < validAreaCount; ++areaId)
         {
@@ -259,6 +264,7 @@ public sealed partial class CScene
             return;
 
         UnselectArea();
+        SelectedArmyIndex = 0;
         areaSelected = area;
         area.selected = true;
         SetSelAreaTargets(area);

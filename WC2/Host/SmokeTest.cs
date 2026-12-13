@@ -128,6 +128,17 @@ public static class SmokeTest
     {
         switch (c.name)
         {
+#if !ANDROID
+            case "player-movement":
+                PlayerMovementSelfTest.Live(c.args[0]);
+                break;
+            case "attack-box-ui-check":
+                AttackBoxUiSelfTest.Run();
+                break;
+            case "tactical-ai":
+                TacticalAiLiveTest.Run(c.args[0]);
+                break;
+#endif
             case "menu-panels-check":
                 MenuPanelsSelfTest.Run(c.args[0]); break;
             case "menu-panel-click":

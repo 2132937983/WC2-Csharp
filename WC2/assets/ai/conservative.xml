@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unspecified values use the same defaults as standard.xml. -->
+<ai-policy reserve-fraction="0.40" emergency-reserve-fraction="0.10"
+           loss-weight="1.8" recovery-weight="1.5" fortification-share="0.25" />

@@ -231,8 +231,7 @@ public sealed partial class CArea
             targetArea.SetMoveInArmy(this, pArmy, willOccupy, willComplain, commander);
 
             // land to land costs one movement point; any move touching the sea clears it (original)
-            if (!targetArea.info.sea && !info.sea) pArmy.movement -= 1;
-            else pArmy.movement = 0;
+            pArmy.movement = ActionMovementRules.AfterMove(pArmy, this, targetArea, pArmy.movement);
 
             if (armyCount == 0)
             {

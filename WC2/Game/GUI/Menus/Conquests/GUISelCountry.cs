@@ -116,6 +116,7 @@ public sealed class GUISelCountry : GUIElement
                 var country = new CCountry();
                 country.Init(data.id, string.IsNullOrEmpty(data.name) ? data.id : data.name);
                 country.ai = data.ai != 0;
+                country.IsSpectator = data.spectator;
                 country.alliance = data.alliance;
                 country.r = (byte)data.r;
                 country.g = (byte)data.g;
@@ -189,7 +190,7 @@ public sealed class GUISelCountry : GUIElement
             foreach (CCountry owner in countries)
             {
                 // neutral countries own land too, but the selection map shows no flag for them
-                if (owner == null || owner.alliance == (int)NEUTRAL) continue;
+                if (owner == null || owner.alliance == (int)NEUTRAL && !owner.IsSpectator) continue;
                 var countryComponents = new CountryComponents();
                 countryComponents.owner = owner;
                 var areaIds = new List<int>();
@@ -797,8 +798,8 @@ public sealed class GUISelCountry : GUIElement
                         break;
                     }
                 }
-                if (country == null || country.alliance == (int)NEUTRAL) continue;
-                string imageName = "sflag_" + countryItem.id + ".png";
+                if (country == null || country.alliance == (int)NEUTRAL && !country.IsSpectator) continue;
+                string imageName = "sflag_" + country.name + ".png";
                 var imageInfo = new GUISelBattle.ImageInfo();
                 imageInfo.image = new ecImage(s_TextureRes.GetImage(imageName));
                 imageInfo.scale = ecGraphics.Instance().widthMode == 3 ? 2f : 4f;

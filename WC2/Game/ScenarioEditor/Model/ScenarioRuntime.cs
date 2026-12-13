@@ -59,6 +59,7 @@ public sealed class ScenarioRuntime
                 id = (string)e.Attribute("id"),
                 name = (string)e.Attribute("name") ?? (string)e.Attribute("id"),
                 ai = Int(e, "ai", 1) != 0,
+                IsSpectator = (string)e.Attribute("spectator") is "1" or "true",
                 defeatType = (DEFEAT_TYPE)BattleScenario.ParseDefeat((string)e.Attribute("defeated")),
                 alliance = BattleScenario.ParseAlliance((string)e.Attribute("alliance")),
                 taxRate = (float?)e.Attribute("taxfactor") ?? 1,

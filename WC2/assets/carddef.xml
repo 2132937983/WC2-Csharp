@@ -141,7 +141,7 @@
 				<effect type="airborne-deploy" unit="infantry" occupation="capture" />
 			</effects>
 		</card>
-		<card key="nuclear-bomb" name="Nuclear Bomb" legacy-id="13" type="airforce" price="450" industry="260" round="3" tech="5" image="card_nuclearbomb.png" intro="Nuclear Bomb Intro">
+		<card key="nuclear-bomb" name="Nuclear Bomb" legacy-id="13" type="airforce" price="450" industry="260" round="5" tech="5" image="card_nuclearbomb.png" intro="Nuclear Bomb Intro">
 			<effects>
 				<effect type="strategic-strike" payload="nuclear" unit="nuclearbomb" />
 			</effects>

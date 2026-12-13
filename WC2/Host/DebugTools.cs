@@ -9,6 +9,24 @@ public static class DebugTools
         if (args.Length == 0) return false;
         switch (args[0])
         {
+            case "--test-tactical-ai":
+                TacticalAiSelfTest.Run();
+                return true;
+            case "--audit-combat-parity":
+                CombatPipelineSelfTest.AuditParity();
+                return true;
+            case "--audit-conquest-combat":
+                CombatPipelineSelfTest.AuditConquest();
+                return true;
+            case "--test-combat-pipeline":
+                CombatPipelineSelfTest.Run();
+                return true;
+            case "--test-attack-preview":
+                CombatPipelineSelfTest.RunAttackPreview();
+                return true;
+            case "--test-player-movement":
+                PlayerMovementSelfTest.Run();
+                return true;
             case "--test-legacy-myra-xml":
                 LegacyXmlSelfTest.Run();
                 return true;

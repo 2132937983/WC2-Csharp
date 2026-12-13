@@ -344,6 +344,8 @@ public sealed partial class CScene
         {
             CArea RenderArea = visibleRenderAreaList[i].area;
             RenderArea.Render();
+            if (RenderMovementTargetMarker(RenderArea))
+                continue;
             if (DocumentMap is { } map && RenderArea.targetType is 1 or 2)
             {
                 var arrow = RenderArea.targetType == 1 ? g_GameRes.imageArrowGreen : g_GameRes.imageArrowYellow;
@@ -388,7 +390,7 @@ public sealed partial class CScene
             if (areaSelected.armyCount > 0 &&
                 areaSelected.country != null)
             {
-                CArmy selectedArmy = areaSelected.GetArmy(0);
+                CArmy selectedArmy = areaSelected.GetArmy(SelectedArmyIndex);
                 if (selectedArmy != null && selectedArmy.basicAbilities != null)
                 {
                     ArmyCombatProfile attack = selectedArmy.basicAbilities.combat.attack;
@@ -407,13 +409,18 @@ public sealed partial class CScene
                 }
             }
 
-            for (int i = 0; i < GetNumAdjacentAreas(areaSelected.id); i++)
+            for (int i = 0; i < areaList.Count; i++)
             {
-                CArea LayerArea = GetAdjacentArea(areaSelected.id, i);
+                if (g_GameSettings.enhancedMovement && SelectedMovementRange != null)
+                    break;
+                CArea LayerArea = areaList[i];
                 if (LayerArea == null)
                     continue;
                 if (LayerArea.targetType == 3)
                 {
+                    // Only tree tips grow/pulse. Interior segments remain connected,
+                    // including a movement segment followed by an attack; same for enemy previews.
+                    float visibility = SelectedMovementRange?.ContinuesFrom(LayerArea.id) == true ? 1f : arrowTimer;
                     g_GameRes.imageArrowBlue.Render4VC(LayerArea.arrowEndOffset[0],
                                                        LayerArea.arrowEndOffset[1],
                                                        LayerArea.arrowEndOffsetMinus[0],
@@ -422,7 +429,7 @@ public sealed partial class CScene
                                                        LayerArea.arrowStartOffsetMinus[1],
                                                        LayerArea.arrowStartOffset[0],
                                                        LayerArea.arrowStartOffset[1],
-                                                       0, arrowTimer);
+                                                       0, visibility);
                 }
                 else if (LayerArea.targetType == 4)
                 {

@@ -960,5 +960,11 @@
     <string>客服</string>
     <key>newgame4_iab_event</key>
     <string>活动</string>
+	<key>country name obs</key>
+	<string>看海</string>
+	<key>country intro obs</key>
+	<string>位于马德里的观察势力，不参战，不会被 AI 索敌或攻击。可通过结束回合或托管观看各阵营交战。</string>
+	<key>country victory obs</key>
+	<string>观察模式不参与胜负和通关记录，结束观察时可自行退出。</string>
 </dict>
 </plist>

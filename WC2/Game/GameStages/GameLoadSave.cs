@@ -12,6 +12,7 @@ public sealed partial class CGameManager
     /// <param name="FileName">save file name</param>
     public void SaveGame(string FileName)
     {
+        FlushTacticalAiBudget();
         FileName=SaveSlotPath(FileName);
         var pEcFile = new ecFile();
         // only conquest and campaign are saved
@@ -92,6 +93,9 @@ public sealed partial class CGameManager
             {
                 SaveIO.WriteSaveAreaInfo(pEcFile, AreasInfo[i]);
             }
+            if (MovementUndo?.IsValid(g_Scene, this) == true)
+                MovementUndo.Write(pEcFile, this);
+            AI.AiPersistence.Write(pEcFile, this);
             pEcFile.Close();
         }
         pEcFile.Close();
@@ -125,6 +129,8 @@ public sealed partial class CGameManager
                 AreasInfo[i] = new SaveAreaInfo();
                 SaveIO.ReadSaveAreaInfo(pEcFile, AreasInfo[i]);
             }
+            byte[] undoPayload = PlayerMovementUndo.ReadPayload(pEcFile);
+            byte[] aiPayload = AI.AiPersistence.Read(pEcFile);
             pEcFile.Close();
             // restore the countries
             for (int i = 0; i < CountriesInfo.Length; i++)
@@ -161,6 +167,9 @@ public sealed partial class CGameManager
             greatVictoryTurn = Header.greatVictoryTurn;
             randSeed = Header.randSeed;
             isPause = Header.isPause;
+            MovementUndo = PlayerMovementUndo.Load(undoPayload, g_Scene, this);
+            AI.AiPersistence.Restore(aiPayload, this);
+            ApplyAllAiMode();
             if (g_Scene.DocumentMap != null)
                 g_Scene.camera.SetPosAndScale(Header.xCamera, Header.yCamera, Header.scaleCamera);
             else {

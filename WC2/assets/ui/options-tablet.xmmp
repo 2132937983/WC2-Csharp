@@ -8,7 +8,7 @@
           <LegacySprite Source="options_slider_track@2x.png" Left="620" Top="10" Width="214" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_volume_loud@2x.png" Left="850" Top="8" Width="48" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_volume_mute@2x.png" Left="560" Top="8" Width="28" Height="44" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="音乐音量" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="音乐音量" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyVolumeSlider Id="musicVolume" KnobWidth="26" KnobHeight="42" Left="620" Top="0" Width="212" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
         <Panel Id="soundVolumeRow" Height="108">
@@ -16,13 +16,13 @@
           <LegacySprite Source="options_slider_track@2x.png" Left="620" Top="10" Width="214" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_volume_loud@2x.png" Left="850" Top="8" Width="48" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_volume_mute@2x.png" Left="560" Top="8" Width="28" Height="44" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="音乐音效" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="音乐音效" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyVolumeSlider Id="soundVolume" KnobWidth="26" KnobHeight="42" Left="620" Top="0" Width="212" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
         <Panel Id="battleAnimationRow" Height="108">
           <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="战斗动画开启（暂无效）" Left="220" Top="0" Width="400" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="战斗动画开启（暂无效）" Left="220" Top="0" Width="400" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCheckBox Id="battleAnimation" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
         <Panel Id="gameSpeedRow" Height="108">
@@ -30,13 +30,13 @@
           <LegacySprite Source="options_minus@2x.png" Left="566" Top="8" Width="28" Height="32" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_level_track@2x.png" Left="620" Top="8" Width="214" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="游戏速度" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="游戏速度" Left="220" Top="0" Width="360" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySpeedSlider Id="gameSpeed" Left="620" Top="0" Width="202" Height="22" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
         <Panel Id="newConquestLoadingRow" Height="108">
           <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="征服选国预览" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="征服选国预览" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCheckBox Id="newConquestLoading" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
       </VerticalStackPanel>
@@ -44,8 +44,19 @@
         <Panel Id="aiHostingRow" Height="108">
           <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
-          <LegacyCaption Text="AI托管开启" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="AI托管开启" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCheckBox Id="aiHosting" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="aiModeRow" Height="108">
+          <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="AI模式" Left="220" Top="0" Width="170" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyChoiceButton Id="aiMode" Text="关卡配置" ShowArrow="True" TrackImage="options_slider_track@2x.png" FontSize="30" Left="610" Top="0" Width="270" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="enhancedMovementRow" Height="108">
+          <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="多步移动" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="enhancedMovement" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
       </VerticalStackPanel>
       <RoutedLegacyButton Id="previous" HorizontalAlignment="Left" VerticalAlignment="Center" />
@@ -53,5 +64,12 @@
     </Panel>
     <RoutedLegacyButton Id="back" Width="40" Height="38" NormalImage="buttontext_back.png" PressedImage="buttontext_back_press.png" BackgroundImage="buttonboard_gray.png" GreyPressed="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
     <RoutedLegacyButton Id="ok" Width="40" Height="38" NormalImage="buttontext_ok.png" PressedImage="buttontext_ok_press.png" BackgroundImage="buttonboard_green.png" GreyPressed="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
-  </Panel>
+    <Panel Id="aiPopup" Visible="False" ZIndex="100">
+      <RoutedLegacyButton Id="aiDismiss" />
+      <VerticalStackPanel Id="aiChoices" Width="270" Height="180" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="0">
+        <LegacyChoiceButton Id="scenarioAi" Text="关卡配置" TrackImage="options_slider_track@2x.png" FontSize="30" Width="270" Height="60" />
+        <LegacyChoiceButton Id="ordinaryAi" Text="普通AI" TrackImage="options_slider_track@2x.png" FontSize="30" Width="270" Height="60" />
+        <LegacyChoiceButton Id="advancedAi" Text="高级AI" TrackImage="options_slider_track@2x.png" FontSize="30" Width="270" Height="60" />
+      </VerticalStackPanel>
+    </Panel>  </Panel>
 </Project>

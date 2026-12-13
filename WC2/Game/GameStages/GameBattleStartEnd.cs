@@ -73,6 +73,8 @@ public sealed partial class CGameManager
     /// <summary>Initialises the level: new game branch and load branch.</summary>
     public void InitBattle()
     {
+        AiExecution = WC2.AI.AiExecutionSettings.Load();
+        AiExecutionPeakSteps = 0;
         if (isNewGame)
         {
             LoadBattle(battleFileName);
@@ -98,7 +100,11 @@ public sealed partial class CGameManager
                         }
                     }
 
-                    if (Country.alliance == 4)
+                    if (Country.IsSpectator)
+                    {
+                        Country.defeated = Country != PlayerCountry;
+                    }
+                    else if (Country.alliance == 4)
                     {
                         Country.defeated = true;
                     }
@@ -144,6 +150,9 @@ public sealed partial class CGameManager
     /// <returns>whether the game is over</returns>
     public bool CheckAndSetResult()
     {
+        // Observing has no player victory/defeat or completion reward. The viewer
+        // may keep watching or leave manually, regardless of which alliance wins.
+        if (GetPlayerCountry()?.IsSpectator == true) return false;
         if (currentTurnNumMinusOne >= victoryTurn)
         {
             setGameGivenResult(false);
@@ -163,7 +172,7 @@ public sealed partial class CGameManager
         {
             if (!country_here.IsConquested())
             {
-                if (country_here.alliance != (int)NEUTRAL &&
+                if (!country_here.IsSpectator && country_here.alliance != (int)NEUTRAL &&
                     country_here.alliance != player_country.alliance)
                 {
                     return false;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Execution pacing only: no reduction of AI search depth or candidate budget.
+     normal-max-steps / skip-max-steps: maximum game-logic steps per rendered frame.
+     normal-milliseconds / skip-milliseconds: cooperative UI-thread time budgets.
+     normal-time-scale: automatic-turn animation and timer speed (manual play unchanged).
+     Set normal-max-steps="1" and normal-time-scale="1" to disable normal-mode acceleration.
+     Optional user override: ai-execution.xml in the application documents folder.
+     Changes take effect when entering a battle; applies to legacy and tactical AI. -->
+<ai-execution normal-max-steps="8" normal-milliseconds="4"
+              skip-max-steps="1024" skip-milliseconds="16"
+              normal-time-scale="1.5" />

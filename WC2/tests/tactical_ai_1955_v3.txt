@@ -1,0 +1,12 @@
+#! --scenario-editor conquest_7.xml --width 1136 --height 640
+wait 9
+editor-widget playground
+editor-widget loadCurrent
+wait 12
+tactical-ai start-world-v3
+wait 30
+tactical-ai check
+tactical-ai freeze
+wait 6
+tactical-ai save-reload
+exit

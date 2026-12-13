@@ -6,6 +6,10 @@ namespace WC2;
 /// </summary>
 public sealed partial class CFight
 {
+    public CombatHooks Hooks { get; } = new();
+    public CombatBattleContext Battle { get; internal set; }
+    private NormalCombatSession normalSession;
+
     public List<int> startArmyDices = new();
     public List<int> targetArmyDices = new();
     public CCountry airStrikeCountry;

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ai-policy reserve-fraction="0.10" emergency-reserve-fraction="0"
+           loss-weight="0.9" recovery-weight="0.7" reinforcement-share="0.55" strike-share="0.25" />

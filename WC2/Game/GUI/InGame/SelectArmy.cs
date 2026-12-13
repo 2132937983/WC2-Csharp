@@ -164,6 +164,16 @@ public sealed class GUISelArmy : GUIElement
         }
         else if (evt.type == Event.GUI)
         {
+            if (evt.info.gui.type == Event.Info.GUIInfo.BUTTON && !useCard &&
+                !ReferenceEquals(g_Scene.GetArea(areaId).country, g_GameManager.GetPlayerCountry()))
+            {
+                for (int i = 0; i < armyCount; i++)
+                    if (ReferenceEquals(evt.info.gui.ptr, armyItem[i]))
+                    {
+                        g_Scene.InspectSelectedArmy(i);
+                        return true;
+                    }
+            }
             // only button events of an area of the player country may reorder or target units
             if (evt.info.gui.type == Event.Info.GUIInfo.BUTTON &&
                 ReferenceEquals(g_Scene.GetArea(areaId).country, g_GameManager.GetPlayerCountry()))

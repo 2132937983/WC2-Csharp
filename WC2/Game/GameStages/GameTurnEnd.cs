@@ -8,6 +8,7 @@ public sealed partial class CGameManager
     /// </summary>
     public void EndTurn()
     {
+        CancelTacticalAi();
         TurnEnd();
         int countryCount = GetNumCountries();
         // walk the country list to the first country that is not defeated
@@ -19,7 +20,7 @@ public sealed partial class CGameManager
                 currentCountryIndex = 0;
                 currentTurnNumMinusOne++;
                 // out of time, and not multiplayer
-                if (currentTurnNumMinusOne >= victoryTurn && gameMode != MULTIPLAYER)
+                if (currentTurnNumMinusOne >= victoryTurn && gameMode != MULTIPLAYER && GetPlayerCountry()?.IsSpectator != true)
                 {
                     setGameGivenResult(false);
                     CGameState pCGameState = CStateManager.Instance().GetStatePtr(GAME) as CGameState;
