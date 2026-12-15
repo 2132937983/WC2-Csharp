@@ -140,7 +140,7 @@
             <army type="infantry" level="1" cards="3" />
         </area>
         <area id="1050" construction="city" level="3" installation="entrenchment" country="fr">
-            <army type="artillery" level="2" cards="3" />
+            <army type="fr-artillery" level="2" cards="3" />
             <army type="fr-panzer" level="1" cards="3" />
             <army type="fr-infantry" level="1" cards="3" />
         </area>
@@ -342,7 +342,7 @@
         <area id="1266" construction="none" level="0" installation="none" country="fr" />
         <area id="1267" construction="none" level="0" installation="none" country="fr" />
         <area id="1268" construction="city" level="1" installation="none" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
             <army type="fr-infantry" level="1" cards="2" />
         </area>
         <area id="1269" construction="industry" level="2" installation="fort" country="ca">

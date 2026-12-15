@@ -108,7 +108,7 @@
             <army type="artillery" level="1" cards="2" />
         </area>
         <area id="140" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="2" cards="3" />
+            <army type="fr-artillery" level="2" cards="3" />
         </area>
         <area id="141" construction="none" level="0" installation="entrenchment" country="fr">
             <army type="fr-tank" level="2" cards="3" />
@@ -123,7 +123,7 @@
             <army type="fr-panzer" level="2" cards="3" />
         </area>
         <area id="146" construction="city" level="2" installation="fort" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="147" construction="none" level="0" installation="none" country="fr">
             <army type="fr-infantry" level="2" cards="3" />
@@ -204,7 +204,7 @@
             <army type="am-infantry" level="2" cards="3" />
         </area>
         <area id="1024" construction="industry" level="2" installation="none" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1025" construction="none" level="0" installation="none" country="am">
             <army type="am-infantry" level="1" cards="3" />

@@ -485,6 +485,10 @@ public sealed partial class CCountry
             case CountryAction.INACTIVATE_ACTION:
                 break;
         }
+        if (FastAutomaticExecution && g_GameManager.SkipMode
+            && action.actionType is CountryAction.MOVE_ACTION or CountryAction.CARD_ACTION
+            && !g_Scene.IsBombing())
+            g_Scene.SettleAutomaticGroundAction(action.startAreaId, action.targetAreaId);
     }
 
     public int GetArmyCount()
@@ -700,7 +704,7 @@ public sealed partial class CCountry
             int variant = (int)(lrand48() % 5);
             string dialogueKey = Sprintf("commander retreat %d", variant + 1);
             var gameState = (CGameState)CStateManager.Instance().GetStatePtr(GAME);
-            gameState.ShowDialogue(dialogueKey, "Player", false);
+            gameState.ShowCommanderNotification(dialogueKey, "Player", false);
             return;
         }
 
@@ -713,7 +717,7 @@ public sealed partial class CCountry
             int variant = (int)(lrand48() % 5);
             string dialogueKey = Sprintf("commander retreat %d", variant + 1);
             var gameState = (CGameState)CStateManager.Instance().GetStatePtr(GAME);
-            gameState.ShowDialogue(dialogueKey, commanderName, false);
+            gameState.ShowCommanderNotification(dialogueKey, commanderName, false);
         }
     }
 

@@ -16,11 +16,7 @@ public sealed partial class CArea
         ArmyDef armyDef = CObjectDef.Instance().GetArmyDef(armyType);
         if (armyDef == null) return null;
 
-        var pArmy = new CArmy();
-        pArmy.Init(armyDef, country);
-        // whether a freshly drafted unit has movement can be changed here
-        pArmy.active = true;
-        pArmy.movement = pArmy.basicAbilities.movement;
+        var pArmy = CArmy.CreateDraft(armyDef, country);
 
         armyDrafting = pArmy;
         draftingArmyOffset = -60.0f;

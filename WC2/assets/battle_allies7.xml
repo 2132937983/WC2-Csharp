@@ -44,7 +44,7 @@
         <area id="58" construction="none" level="0" installation="none" country="fr">
             <army type="fr-tank" level="1" cards="7" />
             <army type="fr-panzer" level="1" cards="7" />
-            <army type="artillery" level="1" cards="7" />
+            <army type="fr-artillery" level="1" cards="7" />
         </area>
         <area id="60" construction="none" level="0" installation="none" country="am">
             <army type="am-aircraftcarrier" level="0" cards="11" />

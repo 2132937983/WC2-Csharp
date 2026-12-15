@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 谨慎防守示例：country 上设置 ai-engine="tactical-v5"
+     ai-config="asset://ai/cautious.xml"。未写字段使用 AiPolicy 默认值。
+     所有参数只改变判断和预算倾向，不增加资源、不改变战斗规则。 -->
+<ai-policy defence-enter-risk="0.12" defence-exit-risk="0.04"
+           reinforce-resistance-ratio="1.15" plan-switch-margin="0.3"
+           offensive-preference="0.8" defensive-preference="1.5"
+           hold-ground-preference="1.4" concentration-preference="1.1"
+           retreat-preference="0" future-risk-weight="1.2"
+           operational-loss-tolerance="0.4" />

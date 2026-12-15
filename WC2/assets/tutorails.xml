@@ -78,7 +78,7 @@
         <area id="61" construction="none" level="0" installation="none" country="gb1" />
         <area id="62" construction="none" level="0" installation="none" country="gb1" />
         <area id="63" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="1" cards="4" />
+            <army type="fr-artillery" level="1" cards="4" />
             <army type="infantry" level="0" cards="4" />
         </area>
         <area id="65" construction="none" level="0" installation="none" country="fr" />
@@ -99,7 +99,7 @@
             <army type="artillery" level="0" cards="2" />
         </area>
         <area id="73" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="0" cards="2" />
+            <army type="fr-artillery" level="0" cards="2" />
         </area>
         <area id="97" construction="none" level="0" installation="none" country="no" />
         <area id="99" construction="none" level="0" installation="none" country="no" />
@@ -174,7 +174,7 @@
         </area>
         <area id="1118" construction="none" level="0" installation="none" country="fr" />
         <area id="1119" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="0" cards="0" />
+            <army type="fr-artillery" level="0" cards="0" />
         </area>
         <area id="1120" construction="none" level="0" installation="none" country="fr" />
         <area id="1121" construction="city" level="3" installation="antiaircraft" country="fr" />

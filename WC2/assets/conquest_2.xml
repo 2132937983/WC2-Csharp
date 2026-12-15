@@ -7,8 +7,10 @@
         <country id="tw" name="tw" commander="Zhang" ai="1" defeated="land" taxfactor="1.400000" money="200" industry="100" techlevel="3" alliance="b" r="0" g="50" b="200" a="90" />
         <country id="au" name="au" commander="common2" ai="1" defeated="land" taxfactor="1.200000" money="300" industry="150" techlevel="3" alliance="b" r="0" g="49" b="146" a="90" />
         <country id="ca" name="ca" commander="common1" ai="1" defeated="land" taxfactor="1.400000" money="300" industry="150" techlevel="4" alliance="b" r="0" g="162" b="232" a="90" />
+        <country id="obs" name="es" commander="common3" spectator="1" ai="1" ai-engine="legacy" defeated="land" taxfactor="0" money="0" industry="0" techlevel="1" alliance="d" r="150" g="150" b="150" a="90" />
     </list>
     <list name="area">
+        <area id="1773" construction="none" level="0" installation="none" country="obs" />
         <area id="712" construction="none" level="0" installation="none" country="ja" />
         <area id="713" construction="industry" level="3" installation="fort" country="ja">
             <army type="ja-tank" level="2" cards="7" />

@@ -273,7 +273,7 @@
             <army type="fr-tank" level="2" cards="3" />
         </area>
         <area id="1025" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="2" cards="2" />
+            <army type="fr-artillery" level="2" cards="2" />
         </area>
         <area id="1026" construction="none" level="0" installation="entrenchment" country="de1">
             <army type="de-artillery" level="2" cards="2" />

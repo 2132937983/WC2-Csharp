@@ -201,7 +201,7 @@
             <army type="fr-tank" level="2" cards="1" />
         </area>
         <area id="1138" construction="industry" level="1" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
             <army type="fr-infantry" level="1" cards="2" />
             <army type="fr-infantry" level="1" cards="2" />
         </area>
@@ -213,7 +213,7 @@
         </area>
         <area id="1141" construction="none" level="0" installation="none" country="fr" />
         <area id="1142" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1143" construction="none" level="0" installation="none" country="fr" />
         <area id="1153" construction="none" level="0" installation="none" country="fr" />

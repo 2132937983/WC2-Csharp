@@ -1,4 +1,4 @@
-using WC2.AI;
+﻿using WC2.AI;
 
 namespace WC2;
 
@@ -100,8 +100,8 @@ internal static class TacticalStrikeSelfTest
         var protectedSites = new[] { eliteStack with { Owner = board.Country, Alliance = board.Alliance },
             eliteStack with { Id = 3, Spectator = true }, eliteStack with { Id = 4, Alliance = (int)NEUTRAL },
             eliteStack with { Id = 5, Enabled = false }, eliteStack with { Id = 6, Units = [] } };
-        Check(!TacticalStrikePlanner.NuclearSites(protectedSites, board.Alliance, 4, _ => true).Any(),
-            "nuclear targeting excludes allies observers neutrals disabled areas and empty sites");
+        Check(TacticalStrikePlanner.NuclearSites(protectedSites, board.Alliance, 4, _ => true).Select(a => a.Id).SequenceEqual([4]),
+            "nuclear targeting permits neutral opponents while excluding allies observers disabled areas and empty sites");
         var v3Elimination = eliminationBoard with { PostAttackPlanning = true };
         Check(Score(nuclear, lastStack, v3Elimination)
             == TacticalStrikePlanner.NuclearTargetValue(lastStack) + 500,

@@ -3,9 +3,10 @@
      normal-max-steps / skip-max-steps: maximum game-logic steps per rendered frame.
      normal-milliseconds / skip-milliseconds: cooperative UI-thread time budgets.
      normal-time-scale: automatic-turn animation and timer speed (manual play unchanged).
-     Set normal-max-steps="1" and normal-time-scale="1" to disable normal-mode acceleration.
+     normal-draft-time-scale: additional automatic draft animation speed; skip commits it immediately.
+     Set normal-max-steps="1", normal-time-scale="1" and normal-draft-time-scale="1" to disable normal-mode acceleration.
      Optional user override: ai-execution.xml in the application documents folder.
      Changes take effect when entering a battle; applies to legacy and tactical AI. -->
-<ai-execution normal-max-steps="8" normal-milliseconds="4"
+<ai-execution normal-max-steps="16" normal-milliseconds="6"
               skip-max-steps="1024" skip-milliseconds="16"
-              normal-time-scale="1.5" />
+              normal-time-scale="1.5" normal-draft-time-scale="3" />

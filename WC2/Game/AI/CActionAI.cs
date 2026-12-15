@@ -457,13 +457,28 @@ public sealed partial class CActionAI
     }
 
     /// <summary>Decides the unit move / attack action (through actionNode).</summary>
-    public void moveAndAttack()
+    public void moveAndAttack() => MoveAndAttack(null);
+
+    /// <summary>Restricted legacy unit decisions for a tactical country's rear.
+    /// Never calls card purchases, country progress or turn initialization.</summary>
+    internal ActionNode SelectRearUnitAction(CCountry country, IReadOnlySet<int> areas)
+    {
+        action = false;
+        currentCountry = country;
+        CActionAssist.Instance().actionToNextAreaTargetIdList.Clear();
+        setActionNodeClear();
+        MoveAndAttack(areas);
+        return action ? CActionAssist.Instance().actionNode : null;
+    }
+
+    private void MoveAndAttack(IReadOnlySet<int> allowedAreas)
     {
         if (action) return;
         CCountry curCountry = currentCountry;
         // all own areas
         foreach (int areaId in curCountry.areaIdList)
         {
+            if (allowedAreas != null && !allowedAreas.Contains(areaId)) continue;
             // clear the search list
             CActionAssist.Instance().actionToNextAreaTargetIdList.Clear();
             CArea area = g_Scene.GetArea(areaId);

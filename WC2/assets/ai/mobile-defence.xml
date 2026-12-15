@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 机动防御示例：允许比较撤退集中方案，至少留下一名守军。
+     撤退会重新评估敌方占地、升级、招募、新兵立即行动的危险；
+     不会把距离增大直接当成安全，也不会自动摧毁建筑（不实施焦土）。 -->
+<ai-policy defence-enter-risk="0.15" defence-exit-risk="0.05"
+           reinforce-resistance-ratio="1.4" plan-switch-margin="0.25"
+           offensive-preference="1" defensive-preference="1.2"
+           hold-ground-preference="0.6" concentration-preference="2"
+           retreat-preference="2" operational-minimum-guard="1"
+           retreat-production-risk-weight="1.5" future-risk-weight="1.2"
+           operational-loss-tolerance="0.6" />

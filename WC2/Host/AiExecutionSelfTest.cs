@@ -54,6 +54,21 @@ internal static class AiExecutionSelfTest
             catch (InvalidDataException) { rejected = true; }
             Check(rejected, "execution configuration rejects invalid option " + value);
         }
+        var notices = new AutomaticNotificationQueue();
+        Check(notices.Enqueue(new("return", "general", false, true), actor, 2)
+            && notices.CanAdvance(actor, 2, true) && !notices.CanAdvance(actor, 2, false),
+            "a pure commander notice permits only automatic execution behind its current display");
+        Check(!notices.CanAdvance(new CCountry(), 2, true) && !notices.CanAdvance(actor, 3, true),
+            "notification overlap stops at country and turn boundaries");
+        Check(!notices.Enqueue(new("retreat", "general", false, true), actor, 2) && !notices.CanAdvance(actor, 2, true),
+            "the next commander event queues rather than replacing the current notice or allowing further actions");
+        Check(notices.Acknowledge(out var next) && next.Text == "retreat" && notices.CanAdvance(actor, 2, true),
+            "acknowledging the first notice presents the next event in order");
+        notices.Enqueue(new("story", "guider", false, false), actor, 2);
+        Check(notices.Acknowledge(out next) && next.Text == "story" && !notices.CanAdvance(actor, 2, true),
+            "a queued story dialogue is a mandatory execution barrier");
+        notices.Clear();
+        Check(!notices.Active && !notices.Acknowledge(out _), "battle teardown clears all deferred notification state");
         return checks;
     }
 }

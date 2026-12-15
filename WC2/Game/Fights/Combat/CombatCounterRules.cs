@@ -5,15 +5,20 @@ namespace WC2;
 public static class CombatCounterRules
 {
     private static bool IsWithinCounterRange(ArmyCombatRange range, float distance, CCountry defenderCountry)
+        => ContainsDistance(range, distance, defenderCountry?.AirstrikeRadius());
+
+    /// <summary>Range-only query shared with role/protection assessment. Close
+    /// normal engagements use distance zero, irrespective of the unit's ID.</summary>
+    public static bool ContainsDistance(ArmyCombatRange range, double distance, double? countryRadius = null)
     {
         float minRange = (float)range.minRange;
         float maxRange = (float)range.maxRange;
         if (range.shape == COMBAT_RANGE_CIRCLE)
         {
             minRange /= 10.0f;
-            if (range.radiusFromCountry && defenderCountry != null)
+            if (range.radiusFromCountry && countryRadius.HasValue)
             {
-                maxRange = defenderCountry.AirstrikeRadius();
+                maxRange = (float)countryRadius.Value;
             }
             else
             {

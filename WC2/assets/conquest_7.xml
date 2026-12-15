@@ -2,25 +2,25 @@
     <list name="country">
         <!-- Selectable observer at Madrid (#1171); separate from ordinary neutrality. -->
         <country id="obs" name="es" commander="common3" spectator="1" ai="1" ai-engine="legacy" defeated="land" taxfactor="0" money="0" industry="0" techlevel="1" alliance="d" r="150" g="150" b="150" a="90" />
-        <country id="ru" name="ru" commander="Zhukov" ai="1" defeated="land" taxfactor="1.280000" money="200" industry="130" techlevel="5" alliance="c" r="255" g="0" b="0" a="90" ai-engine="tactical-v3"/>
+        <country id="ru" name="ru" commander="Zhukov" ai="1" defeated="land" taxfactor="1.280000" money="200" industry="130" techlevel="5" alliance="c" r="255" g="0" b="0" a="90" ai-engine="tactical-v5"/>
         <country id="am" name="am" commander="Nimitz" ai="1" defeated="land" taxfactor="1.250000" money="220" industry="130" techlevel="5" alliance="a" r="162" g="255" b="64" a="90"/>
         <country id="gb" name="gb" commander="Montgomery" ai="1" defeated="land" taxfactor="1.150000" money="220" industry="130" techlevel="4" alliance="a" r="255" g="255" b="0" a="90" />
         <country id="fr" name="fr" commander="de Gaulle" ai="1" defeated="land" taxfactor="1.100000" money="220" industry="130" techlevel="4" alliance="a" r="0" g="170" b="170" a="90" />
         <country id="it" name="it" commander="Graziani" ai="1" defeated="land" taxfactor="1.200000" money="220" industry="130" techlevel="4" alliance="a" r="80" g="20" b="200" a="90" />
-        <country id="pl" name="pl" commander="common1" ai="1" defeated="land" taxfactor="1.300000" money="210" industry="130" techlevel="4" alliance="c" r="255" g="128" b="64" a="90" ai-engine="tactical-v3"/>
+        <country id="pl" name="pl" commander="common1" ai="1" defeated="land" taxfactor="1.300000" money="210" industry="130" techlevel="4" alliance="c" r="255" g="128" b="64" a="90" ai-engine="tactical-v5"/>
         <country id="yu" name="yu" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="100" techlevel="4" alliance="c" r="218" g="150" b="148" a="90" />
-        <country id="ro" name="ro" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="120" techlevel="4" alliance="c" r="149" g="55" b="53" a="90" ai-engine="tactical-v3"/>
+        <country id="ro" name="ro" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="120" techlevel="4" alliance="c" r="149" g="55" b="53" a="90" ai-engine="tactical-v5"/>
         <country id="gr" name="gr" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="100" techlevel="4" alliance="a" r="83" g="141" b="213" a="90" />
-        <country id="bg" name="bg" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="100" techlevel="4" alliance="c" r="0" g="0" b="128" a="90" ai-engine="tactical-v3"/>
-        <country id="hu" name="hu" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="110" techlevel="4" alliance="c" r="128" g="64" b="90" a="90" ai-engine="tactical-v3"/>
+        <country id="bg" name="bg" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="100" techlevel="4" alliance="c" r="0" g="0" b="128" a="90" ai-engine="tactical-v5"/>
+        <country id="hu" name="hu" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="200" industry="110" techlevel="4" alliance="c" r="128" g="64" b="90" a="90" ai-engine="tactical-v5"/>
         <country id="dk" name="dk" commander="common3" ai="1" defeated="land" taxfactor="1.150000" money="180" industry="80" techlevel="4" alliance="a" r="141" g="180" b="226" a="90" />
         <country id="tr" name="tr" commander="common1" ai="1" defeated="land" taxfactor="1.000000" money="160" industry="80" techlevel="4" alliance="a" r="0" g="128" b="192" a="90" />
         <country id="no" name="no" commander="common2" ai="1" defeated="land" taxfactor="1.150000" money="190" industry="90" techlevel="4" alliance="a" r="255" g="0" b="128" a="90" />
-        <country id="nl" name="nl" commander="common3" ai="1" defeated="land" taxfactor="1.150000" money="160" industry="80" techlevel="4" alliance="a" r="255" g="192" b="0" a="90" ai-engine="tactical-v3"/>
+        <country id="nl" name="nl" commander="common3" ai="1" defeated="land" taxfactor="1.150000" money="160" industry="80" techlevel="4" alliance="a" r="255" g="192" b="0" a="90" ai-engine="tactical-v5"/>
         <country id="be" name="be" commander="common3" ai="1" defeated="land" taxfactor="1.150000" money="160" industry="80" techlevel="4" alliance="a" r="148" g="138" b="84" a="90" />
-        <country id="se" name="se" commander="common3" ai="1" defeated="land" taxfactor="1.000000" money="0" industry="0" techlevel="4" alliance="n" r="0" g="0" b="204" a="90" />
-        <country id="ch" name="ch" commander="common3" ai="1" defeated="land" taxfactor="1.000000" money="0" industry="0" techlevel="4" alliance="n" r="141" g="180" b="0" a="90" />
-        <country id="fl" name="fl" commander="common2" ai="1" defeated="land" taxfactor="1.200000" money="0" industry="0" techlevel="4" alliance="n" r="146" g="205" b="220" a="90" />
+        <country id="se" name="se" commander="common3" ai="1" defeated="land" taxfactor="1.000000" money="0" industry="0" techlevel="4" alliance="a" r="0" g="0" b="204" a="90" />
+        <country id="ch" name="ch" commander="common3" ai="1" defeated="land" taxfactor="1.000000" money="0" industry="0" techlevel="4" alliance="d" r="141" g="180" b="0" a="90" />
+        <country id="fl" name="fl" commander="common2" ai="1" defeated="land" taxfactor="1.200000" money="0" industry="0" techlevel="4" alliance="c" r="146" g="205" b="220" a="90" ai-engine="tactical-v5"/>
     </list>
     <list name="area">
         <area id="1171" construction="none" level="0" installation="none" country="obs" />
@@ -332,7 +332,7 @@
             <army type="fr-panzer" level="2" cards="2" />
         </area>
         <area id="172" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="2" />
+            <army type="fr-artillery" level="1" cards="2" />
         </area>
         <area id="173" construction="none" level="0" installation="none" country="ru" />
         <area id="174" construction="none" level="0" installation="none" country="ru" />
@@ -720,7 +720,7 @@
         <area id="1122" construction="none" level="0" installation="fort" country="fr" />
         <area id="1123" construction="airport" level="1" installation="none" country="fr" />
         <area id="1124" construction="industry" level="2" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1125" construction="none" level="0" installation="entrenchment" country="fr" />
         <area id="1126" construction="city" level="2" installation="none" country="fr">
@@ -741,7 +741,7 @@
             <army type="fr-infantry" level="2" cards="3" />
         </area>
         <area id="1139" construction="city" level="2" installation="none" country="fr">
-            <army type="artillery" level="1" cards="1" />
+            <army type="fr-artillery" level="1" cards="1" />
         </area>
         <area id="1140" construction="none" level="0" installation="none" country="fr" />
         <area id="1141" construction="none" level="0" installation="none" country="fr" />

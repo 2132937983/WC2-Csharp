@@ -231,7 +231,7 @@ public sealed partial class CCountry
                     {
                         string s = Sprintf("commander return %ld", (long)(GetRand() % 5 + 1));
                         var GameState = (CGameState)CStateManager.Instance().GetStatePtr(GAME);
-                        GameState.ShowDialogue(s, CommanderName, false);
+                        GameState.ShowCommanderNotification(s, CommanderName, false);
                     }
                 }
             }

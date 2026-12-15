@@ -191,7 +191,7 @@
             <army type="artillery" level="1" cards="3" />
         </area>
         <area id="1291" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="2" cards="3" />
+            <army type="fr-artillery" level="2" cards="3" />
         </area>
         <area id="1292" construction="none" level="0" installation="entrenchment" country="fr">
             <army type="fr-heavytank" level="2" cards="3" />

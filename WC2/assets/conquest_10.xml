@@ -100,7 +100,7 @@
             <army type="infantry" level="1" cards="2" />
         </area>
         <area id="73" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="2" />
+            <army type="fr-artillery" level="1" cards="2" />
         </area>
         <area id="74" construction="none" level="0" installation="none" country="no" />
         <area id="75" construction="none" level="0" installation="none" country="se" />
@@ -476,13 +476,13 @@
             <army type="de-artillery" level="2" cards="3" />
         </area>
         <area id="1025" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="0" cards="2" />
+            <army type="fr-artillery" level="0" cards="2" />
         </area>
         <area id="1026" construction="none" level="0" installation="none" country="de">
             <army type="de-panzer" level="2" cards="1" />
         </area>
         <area id="1027" construction="none" level="0" installation="none" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1028" construction="none" level="0" installation="fort" country="fr">
             <army type="fr-infantry" level="1" cards="1" />
@@ -671,7 +671,7 @@
             <army type="cruiser" level="1" cards="3" />
         </area>
         <area id="1132" construction="city" level="3" installation="fort" country="fr">
-            <army type="artillery" level="0" cards="0" />
+            <army type="fr-artillery" level="0" cards="0" />
         </area>
         <area id="1133" construction="none" level="0" installation="none" country="fr" />
         <area id="1134" construction="none" level="0" installation="entrenchment" country="fr" />
@@ -689,7 +689,7 @@
         </area>
         <area id="1141" construction="none" level="0" installation="none" country="fr" />
         <area id="1142" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="0" />
+            <army type="fr-artillery" level="1" cards="0" />
         </area>
         <area id="1143" construction="none" level="0" installation="none" country="fr" />
         <area id="1147" construction="none" level="0" installation="none" country="es" />

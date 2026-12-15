@@ -388,7 +388,7 @@ public sealed partial class CGameState
                 || (guiOptions != null && (guiOptions.flags & SHOWN) != 0)
                 || (guiSave != null && (guiSave.flags & SHOWN) != 0)
                 || (guiWarning != null && (guiWarning.flags & SHOWN) != 0)
-                || (guiDialogue != null && (guiDialogue.flags & SHOWN) != 0))
+                || (guiDialogue != null && (guiDialogue.flags & SHOWN) != 0 && !CanAdvanceBehindCommanderNotice))
                 break;
 
             bool advancePresentation = firstStep || g_GameManager.SkipMode;
@@ -575,6 +575,7 @@ public sealed partial class CGameState
 
                     case 16:
                         // dialogue and victory animation
+                        if (NextAutomaticNotice()) break;
                         setDialogueAndVictoryAnimation();
                         break;
 
@@ -656,6 +657,7 @@ public sealed partial class CGameState
     /// <summary>Releases the scene, the card atlas and the battle resources of this game.</summary>
     public void ReleaseGame()
     {
+        automaticNotices.Clear();
         g_Scene.Release();
 
         string cardTextureName = g_contenscalefactor == 2.0f ? "cardtex_hd.xml" : "cardtex.xml";

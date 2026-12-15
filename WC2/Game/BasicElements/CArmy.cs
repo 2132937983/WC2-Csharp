@@ -38,6 +38,17 @@ public sealed partial class CArmy
 
     public CArmy() { }
 
+    /// <summary>Shared newborn state for real drafts and planning previews.
+    /// Change newborn action rules here rather than granting AI imaginary AP.</summary>
+    internal static CArmy CreateDraft(ArmyDef definition, CCountry owner)
+    {
+        var army = new CArmy();
+        army.Init(definition, owner);
+        army.active = true;
+        army.movement = definition.movement;
+        return army;
+    }
+
     /// <summary>Whether the unit carries the tactic card.</summary>
     public bool HasCard(ARMY_CARD CardID) => ((cards >> (int)CardID) & 1) != 0;
     public void AddCard(ARMY_CARD CardID) => cards |= 1 << (int)CardID;
@@ -194,14 +205,7 @@ public sealed partial class CArmy
     /// <param name="curHp">current hp</param>
     public int GetNumDices(int curHp)
     {
-        int hereMaxHp = GetMaxStrength();
-        if (hereMaxHp <= 0) hereMaxHp = 1; // guard against a division by zero
-        int x = curHp * 100 / hereMaxHp;
-        // original thresholds are inclusive: 1 die up to 5 %, 2 up to 15 %, 3 up to 25 %, 4 up to 50 %
-        if (x > 50) return 5;
-        if (x > 25) return 4;
-        if (x > 15) return 3;
-        return x > 5 ? 2 : 1;
+        return CombatDiceRules.Count(curHp, GetMaxStrength());
     }
 
     /// <summary>Number of combat dice.</summary>
@@ -215,8 +219,7 @@ public sealed partial class CArmy
     public int GetNumDicesIfLostStrength(int damage)
     {
         // original: no dice left when the damage reaches the hp
-        if (damage >= hp) return 0;
-        return GetNumDices(hp - damage);
+        return CombatDiceRules.AfterDamage(hp, GetMaxStrength(), damage);
     }
 
     // ---- GameLoadSave.cpp ----------------------------------------------------------------

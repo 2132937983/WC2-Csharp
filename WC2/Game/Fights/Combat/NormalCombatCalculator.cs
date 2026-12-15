@@ -75,36 +75,11 @@ public sealed partial class CFight
             targetArmyNumDices1, targetArmyExtraAttack, targetArmyDices);
         if (canCounter)
         {
-            startArmyReceiveDamage = starterReceiveDmg - startArmyNumDices1 * startArmyDefence;
-            if (float.IsInfinity(counterDmgRate))
-            {
-                startArmyReceiveDamage = startArmy.hp;
-            }
-            else
-            {
-                startArmyReceiveDamage = (int)(startArmyReceiveDamage * counterDmgRate);
-            }
-            if (startArmyReceiveDamage <= 0)
-            {
-                startArmyReceiveDamage = 1;
-            }
+            startArmyReceiveDamage = CombatDamageRules.ResolveRoll(starterReceiveDmg, startArmyNumDices1,
+                startArmyDefence, counterDmgRate, false, startArmy.hp);
         }
-
-        targetArmyReceiveDamage = targetReceiveDmg - targetArmyDefence * targetArmyNumDices1;
-        // a radar halves the raw damage of distant fire before any rate (integer, as in the original)
-        if (radarHalve) targetArmyReceiveDamage /= 2;
-        if (float.IsInfinity(atkDmgRate))
-        {
-            targetArmyReceiveDamage = targetArmy.hp;
-        }
-        else
-        {
-            targetArmyReceiveDamage = (int)(targetArmyReceiveDamage * atkDmgRate);
-        }
-        if (targetArmyReceiveDamage <= 0)
-        {
-            targetArmyReceiveDamage = 1;
-        }
+        targetArmyReceiveDamage = CombatDamageRules.ResolveRoll(targetReceiveDmg, targetArmyNumDices1,
+            targetArmyDefence, atkDmgRate, radarHalve, targetArmy.hp);
         if (fortCounter)
             targetArmyReceiveDamage = 0;
         // not an air strike: normal attack type

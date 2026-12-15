@@ -80,6 +80,39 @@ internal static class TacticalProcurementSelfTest
             "an exhausted harvester is still part of the formation for next-turn role planning");
         Check(new TacticalProcurement(board, [0, 0], CancellationToken.None).Mission(board.Areas[0]).Harvest == 0,
             "the new missing-harvester policy does not change v2 recruitment scoring");
+        var slowDefinition = TacticalDefinitions.Copy(harvestRecruit.Recruit.Definition);
+        slowDefinition.movement = 1;
+        var wideHarvest = harvestRecruit with { Recruit = harvestRecruit.Recruit with { Definition = slowDefinition, Movement = 1 } };
+        var slowPlainDefinition = TacticalDefinitions.Copy(slowDefinition); slowPlainDefinition.combat.movementRestoreAfterKill = 0;
+        var widePlain = close with { Recruit = wideHarvest.Recruit with { Definition = slowPlainDefinition } };
+        var wideAreas = Enumerable.Range(0, 6).Select(id => board.Areas[0] with {
+            Id = id, Owner = id == 5 ? 1 : 0, Alliance = id == 5 ? 2 : 1, X = id * 100,
+            Neighbors = new[] { id - 1, id + 1 }.Where(n => n >= 0 && n < 6).ToArray(),
+            Units = id == 0 ? [guard] : id == 5 ? Enumerable.Range(0, 5).Select(i => enemy with { Key = 970 + i, Slot = i }).ToArray() : []
+        }).ToArray();
+        var wideBoard = board with { Areas = wideAreas, PostAttackPlanning = true, PersistentPlanning = true,
+            Cards = [widePlain, wideHarvest], Policy = board.Policy with { RecruitHarvestRadius = 5 } };
+        var wideProcurement = new TacticalProcurement(wideBoard, new double[6], CancellationToken.None);
+        Check(wideProcurement.Capability(wideAreas[0], wideHarvest.Recruit).Output == 0
+            && wideProcurement.Mission(wideAreas[0]).Harvest == 1
+            && wideProcurement.RecruitValue(wideHarvest) > wideProcurement.RecruitValue(widePlain),
+            "a five-ring enemy formation requests a future harvester even when the slow new unit cannot fire this turn");
+        Check(TacticalPlanner.Plan(wideBoard, new(), CancellationToken.None).Proposals.First().Card == wideHarvest,
+            "wide-area harvester demand reaches the actual rear recruitment choice");
+        Check(new TacticalProcurement(wideBoard with { Policy = wideBoard.Policy with { RecruitHarvestRadius = 2 } },
+            new double[6], CancellationToken.None).Mission(wideAreas[0]).Harvest == 0,
+            "the wider harvest neighborhood is configurable rather than an unchangeable global scan");
+        var suppliedWide = wideBoard with { Areas = wideAreas.Select(a => a.Id == 3 ? a with {
+            Units = [wideHarvest.Recruit with { Key = 980, Active = false, Movement = 0 }] } : a).ToArray() };
+        Check(new TacticalProcurement(suppliedWide, new double[6], CancellationToken.None).Mission(suppliedWide.Areas[0]).Harvest == 0,
+            "an exhausted harvester in the wider region covers future demand instead of causing duplicate purchases");
+        var seaGap = wideBoard with { Areas = wideAreas.Select(a => a.Id == 1 ? a with { Sea = true } : a).ToArray() };
+        Check(new TacticalProcurement(seaGap, new double[6], CancellationToken.None).Mission(seaGap.Areas[0]).Harvest == 0,
+            "regional ground-harvest demand cannot count an enemy army beyond an intervening sea as a land front");
+        var alliedBlock = wideBoard with { Areas = wideAreas.Select(a => a.Id == 2 ? a with { Owner = 2 } : a).ToArray() };
+        var blockedProcurement = new TacticalProcurement(alliedBlock, new double[6], CancellationToken.None);
+        Check(Math.Abs(blockedProcurement.RecruitValue(wideHarvest) - blockedProcurement.RecruitValue(widePlain)) < .000001,
+            "a regional harvesting bonus still requires a legal future attack approach and cannot walk through forbidden allied land");
         double Probability(int enemies, int present, AiPolicy policy = null) =>
             TacticalProcurement.HarvestProbability(enemies, present, policy ?? harvestBoard.Policy);
         Check(Probability(0, 0) == 0 && Probability(5, 0) == 1 && Probability(11, 1) == 1
@@ -125,6 +158,28 @@ internal static class TacticalProcurementSelfTest
             INDUSTRY, NO_INSTALLATION, RecruitmentOptions: new([
                 new(ranged.Id, ranged.ArmyId, ranged.Money, ranged.Industry, ranged.Power, ranged.Recruit),
                 new(close.Id, close.ArmyId, close.Money, close.Industry, close.Power, close.Recruit)]));
+        var harvestUpgrade = build with { RecruitmentOptions = null };
+        var harvestOptions = new TacticalFootholdOptions([new(0, 0, harvestUpgrade,
+            new([new(harvestRecruit.Id, harvestRecruit.ArmyId, harvestRecruit.Money, harvestRecruit.Industry,
+                harvestRecruit.Power, harvestRecruit.Recruit)]), ProjectedIndustry: 2)]);
+        var factoryBoard = harvestBoard with { PersistentPlanning = true, Cards = [],
+            Areas = harvestBoard.Areas.Append(board.Areas[0] with { Id = 3, Neighbors = [0], Units = [] })
+                .Select(a => a.Id == 0 ? a with { Neighbors = [1, 2, 3], Units = Enumerable.Range(0, 4)
+                    .Select(i => guard with { Key = 900 + i, Slot = i, Active = true, Movement = 3 }).ToArray() } : a).ToArray(),
+            HarvestPreparations = [new(0, 900, harvestOptions)], GarrisonReserved = [901] };
+        var prepared = TacticalHarvestPreparationPlanner.Plan(factoryBoard, new double[4], new(), CancellationToken.None).First();
+        Check(prepared.Sequence.Commands[0].Action == AiAction.Move && prepared.Sequence.Commands[0].Destination == 3
+            && prepared.Sequence.Commands[1].Card == harvestUpgrade && prepared.Sequence.Commands[2].Card.ArmyId == harvestRecruit.ArmyId,
+            "missing regional harvesters can free a full factory slot upgrade and recruit in one priced sequence");
+        Check(!TacticalHarvestPreparationPlanner.Plan(factoryBoard with { Money = 0 }, new double[4], new(), CancellationToken.None).Any(),
+            "an unaffordable harvesting replacement never triggers a stand-alone vacancy move");
+        Check(!TacticalHarvestPreparationPlanner.Plan(factoryBoard with { GarrisonReserved = [900] }, new double[4], new(), CancellationToken.None).Any(),
+            "harvester production cannot displace a unit reserved for garrison duty");
+        var upgradeOnly = factoryBoard with { Areas = factoryBoard.Areas.Select(a => a.Id == 0
+            ? a with { Units = [guard] } : a).ToArray(), HarvestPreparations = [new(0, -1, harvestOptions)] };
+        Check(TacticalHarvestPreparationPlanner.Plan(upgradeOnly, new double[4], new(), CancellationToken.None)
+            .Any(p => p.Sequence.Commands.Count == 2 && p.Sequence.Commands[0].Card == harvestUpgrade),
+            "a factory with free capacity upgrades directly without inventing an unnecessary relocation");
         var weak = Recruit(707, Unit(11, 1));
         var buildPlan = TacticalPlanner.Plan(radar with { Cards = [build, weak] }, new(), CancellationToken.None);
         Check(buildPlan.Proposals.Any(p => p.Card == build && p.Sequence.Commands[1].Card.ArmyId == close.ArmyId),
@@ -238,6 +293,28 @@ internal static class TacticalProcurementSelfTest
             Units = [Unit(9, 80)] }]).Select(a => a.Id == 2 ? a with { Neighbors = [1, 3] } : a).ToArray() };
         Check(new TacticalAirbornePlanner(fatal, [0, 0, 0, 1000], CancellationToken.None).Value(drop) == 0,
             "a weak airborne payload does not suicide into an overwhelming landing threat");
+        var qualityPolicy = new AiPolicy();
+        var role = new TacticalMission(0, 0, 0, 0, new HashSet<int>(), [], Harvest: 1);
+        var cheapHarvester = Recruit(99001, Unit(41, 6, hp: 100), money: 20);
+        cheapHarvester.Recruit.Definition.combat.movementRestoreAfterKill = 1;
+        var toughHarvester = Recruit(99002, Unit(42, 6, hp: 300), money: 100);
+        toughHarvester.Recruit.Definition.combat.movementRestoreAfterKill = 1;
+        var weakAbility = new TacticalCapability(100, 0, 0, 100, 0, 0);
+        var toughAbility = weakAbility with { Durability = 300 };
+        double Net(TacticalCard card, TacticalCapability ability, double enemyPower) =>
+            TacticalPreferences.RecruitValue(qualityPolicy, card, role with { HarvestEnemyPower = enemyPower }, ability, ability, 0)
+                - (card.Money + card.Industry * 2) * qualityPolicy.CostWeight;
+        Check(Net(cheapHarvester, weakAbility, 5) > Net(toughHarvester, toughAbility, 5)
+            && Net(toughHarvester, toughAbility, 200) > Net(cheapHarvester, weakAbility, 200),
+            "weak opposition favors economical harvesters while strong opposition can justify paying for real HP and durability");
+        var higherOutput = weakAbility with { Output = 140 };
+        double AttackGap(double power) => Net(cheapHarvester, higherOutput, power) - Net(cheapHarvester, weakAbility, power);
+        Check(AttackGap(200) > AttackGap(5), "effective attack gains weigh more for harvest recruitment against stronger enemies");
+        var normalDefinition = TacticalDefinitions.Copy(cheapHarvester.Recruit.Definition);
+        normalDefinition.combat.movementRestoreAfterKill = 0;
+        var normalRecruit = cheapHarvester with { Recruit = cheapHarvester.Recruit with { Definition = normalDefinition } };
+        Check(Net(normalRecruit, weakAbility, 5) == Net(normalRecruit, weakAbility, 200),
+            "harvester quality demand neither creates a harvest role for ordinary troops nor changes the shared purchase price");
         return checks;
     }
 }

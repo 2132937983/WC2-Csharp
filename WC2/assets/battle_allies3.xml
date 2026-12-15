@@ -171,7 +171,7 @@
         </area>
         <area id="1293" construction="none" level="0" installation="none" country="fr" />
         <area id="1294" construction="industry" level="2" installation="fort" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1297" construction="none" level="0" installation="none" country="fr" />
         <area id="1298" construction="none" level="0" installation="none" country="fr" />
@@ -187,7 +187,7 @@
             <army type="fr-heavytank" level="0" cards="11" />
         </area>
         <area id="1304" construction="none" level="0" installation="entrenchment" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
             <army type="fr-infantry" level="1" cards="3" />
         </area>
         <area id="1305" construction="city" level="3" installation="entrenchment" country="au">

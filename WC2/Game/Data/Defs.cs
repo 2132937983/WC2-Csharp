@@ -503,6 +503,9 @@ public sealed class ArmyCombatDamageRates
 
 public sealed class ArmyCombatRules
 {
+    /// <summary>Normal combat includes random damage and potentially random
+    /// construction/kill effects even when the printed attack range is fixed.</summary>
+    public ActionRandomness AttackRandomness => ActionRandomness.Gameplay;
     public ArmyCombatProfile attack = new();
     public ArmyCombatProfile counter = new();
     public bool hasExplicitAttack;

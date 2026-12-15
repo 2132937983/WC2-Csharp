@@ -37,6 +37,7 @@ public abstract class CardEffectDef
 {
     public string type = "";
     public readonly List<CardConditionDef> conditions = new();
+    public virtual ActionRandomness Randomness => ActionRandomness.Unknown;
 }
 
 public abstract class CardConditionDef
@@ -140,6 +141,7 @@ public sealed class SourceCountryBuffCountConditionDef : CardConditionDef
 
 public sealed class AreaStructureEffectDef : CardEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     public AreaStructureSlot slot;
     public CONSTRUCTION_TYPE structure;
     public INSTALLATION_TYPE installation;
@@ -156,11 +158,14 @@ public abstract class BuffArmyEffectDef : CardEffectDef
 
 public sealed class UnitBuffEffectDef : BuffArmyEffectDef
 {
+    public override ActionRandomness Randomness => buff == UnitBuffKind.COMMANDER
+        ? ActionRandomness.Presentation : ActionRandomness.None;
     public UnitBuffKind buff;
 }
 
 public sealed class ArmyHealthEffectDef : BuffArmyEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     // Bit 15 selects percent-of-max-HP; bits 0..14 are a signed 15-bit amount.
     public ushort packedAmount;
 
@@ -177,6 +182,7 @@ public sealed class ArmyHealthEffectDef : BuffArmyEffectDef
 
 public sealed class ArmyLevelEffectDef : BuffArmyEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     public const sbyte ToMinimum = sbyte.MinValue;
     public const sbyte ToMaximum = sbyte.MaxValue;
     public sbyte levels;
@@ -184,23 +190,27 @@ public sealed class ArmyLevelEffectDef : BuffArmyEffectDef
 
 public sealed class ResearchEffectDef : CardEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     public byte turns;
     public byte maxLevel;
 }
 
 public sealed class DraftArmyEffectDef : CardEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     public int armyTypeId;
 }
 
 public sealed class StrategicStrikeEffectDef : CardEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.Gameplay;
     public COMBAT_AIRSTRIKE_PAYLOAD payload;
     public int armyTypeId;
 }
 
 public sealed class AirborneDeployEffectDef : CardEffectDef
 {
+    public override ActionRandomness Randomness => ActionRandomness.None;
     public int armyTypeId;
     public bool capture;
 }
@@ -813,7 +823,7 @@ public sealed class UnitBuffEffectHandler : ICardEffectHandler
                 {
                     string dialogue = Sprintf("commander return %ld", (long)(GetRand() % 5 + 1));
                     var gameState = (CGameState)CStateManager.Instance().GetStatePtr(GAME);
-                    gameState.ShowDialogue(dialogue, commanderName, false);
+                    gameState.ShowCommanderNotification(dialogue, commanderName, false);
                 }
             }
         }

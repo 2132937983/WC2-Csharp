@@ -146,21 +146,7 @@ public sealed partial class CScene
             arrowTimer += deltaTimeS * arrowSpeed;
         }
 
-        int validAreaCount = Math.Min(areaCount, areaList.Count);
-        for (int areaId = 0; areaId < validAreaCount; ++areaId)
-        {
-            CArea area = areaList[areaId];
-            // CArea.Update() only drives these three running animations. Static areas do not
-            // need to enter the function every frame; once an animation completes the area is
-            // skipped again on the next frame.
-            if (area != null &&
-                (area.armyDrafting != null ||
-                 area.armyMovingIn != null ||
-                 area.armyMovingToFront != null))
-            {
-                area.Update(deltaTimeS);
-            }
-        }
+        UpdateAreaAnimations(deltaTimeS);
     }
 
     public void UpdateFlashTimer(float deltaTimeS)

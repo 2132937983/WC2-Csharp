@@ -14,9 +14,24 @@ public sealed partial class CArea
     public CCountry country;
     public CArmy[] army = new CArmy[4];
     public int armyCount;
-    public CArmy armyDrafting;
-    public CArmy armyMovingIn;
-    public CArmy armyMovingToFront;
+    private CArmy draftingArmy;
+    private CArmy movingInArmy;
+    private CArmy frontMovingArmy;
+    public CArmy armyDrafting
+    {
+        get => draftingArmy;
+        set { draftingArmy = value; if (value != null) g_Scene?.TrackAreaAnimation(this); }
+    }
+    public CArmy armyMovingIn
+    {
+        get => movingInArmy;
+        set { movingInArmy = value; if (value != null) g_Scene?.TrackAreaAnimation(this); }
+    }
+    public CArmy armyMovingToFront
+    {
+        get => frontMovingArmy;
+        set { frontMovingArmy = value; if (value != null) g_Scene?.TrackAreaAnimation(this); }
+    }
     public float draftingArmyOffset;
     public float[] movingInArmyOffset = new float[2];
     public float[] movingInArmySpeed = new float[2];

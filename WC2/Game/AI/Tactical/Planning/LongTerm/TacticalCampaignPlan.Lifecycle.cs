@@ -1,0 +1,54 @@
+﻿namespace WC2.AI;
+
+internal sealed partial class TacticalCampaignPlan
+{
+    private bool Passable(TacticalArea a) => a.Enabled && !a.Spectator;
+    private static bool IsAssault(TacticalUnit u) => u.Hp > 0 && !u.Definition.IsNavy()
+        && !TacticalAmphibiousRoles.FireSupport(u);
+
+    // Only deployed assault troops sustain a landing commitment. Home reserves,
+    // escorts and ranged batteries are not evidence that the landing force survived.
+    private bool HasLandingAssault(int target)
+    {
+        if (target < 0 || target >= board.Areas.Length) return false;
+        var sea = Field(target, true);
+        if (board.Areas.Any(a => Passable(a) && a.Owner == board.Country && a.Sea
+            && sea[a.Id] < Unreachable && a.Units.Any(IsAssault))) return true;
+        if (!OwnLand(board.Areas[target])) return false;
+        var seen = new HashSet<int> { target };
+        var queue = new Queue<int>(); queue.Enqueue(target);
+        while (queue.TryDequeue(out int id))
+        {
+            token.ThrowIfCancellationRequested();
+            if (board.Areas[id].Units.Any(IsAssault)) return true;
+            foreach (int next in board.Areas[id].Neighbors)
+                if (OwnLand(board.Areas[next]) && seen.Add(next)) queue.Enqueue(next);
+        }
+        return false;
+    }
+    private bool OwnLand(TacticalArea a) => Passable(a) && !a.Sea && a.Owner == board.Country;
+    private bool Hostile(TacticalArea a) => Passable(a) && a.Owner >= 0 && a.Alliance != board.Alliance;
+    private static int Hp(TacticalArea area) => (int)Math.Min(int.MaxValue, area.Units.Sum(u => (long)Math.Max(0, u.Hp)));
+
+    private AiOperation Create(AiOperationKind kind, int origin, int target) =>
+        new(kind, origin, target, board.Turn, board.Turn, BestDistance(kind, target), Hp(board.Areas[target]));
+
+    private AiOperation Retain(AiOperation previous)
+    {
+        if (previous == null || previous.Origin < 0 || previous.Origin >= board.Areas.Length
+            || previous.Target < 0 || previous.Target >= board.Areas.Length
+            || !OwnLand(board.Areas[previous.Origin])) return null;
+        var target = board.Areas[previous.Target];
+        if (target.Sea || !Hostile(target)) return null;
+        if (previous.Kind == AiOperationKind.Land && Field(previous.Target, false)[previous.Origin] >= Unreachable) return null;
+        int distance = BestDistance(previous.Kind, previous.Target);
+        if (distance >= Unreachable) return null;
+        int hp = Hp(target);
+        bool progress = distance < previous.BestDistance || hp < previous.TargetHp;
+        int lastProgress = progress ? board.Turn : previous.LastProgressTurn;
+        if (board.Turn - lastProgress >= board.Policy.OperationStallTurns) return null;
+        return previous with { LastProgressTurn = lastProgress,
+            BestDistance = Math.Min(distance, previous.BestDistance), TargetHp = hp };
+    }
+
+}

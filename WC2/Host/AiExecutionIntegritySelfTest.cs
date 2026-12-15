@@ -119,7 +119,7 @@ internal static class AiExecutionIntegritySelfTest
                 { type = "strategic-strike", payload = COMBAT_AIRSTRIKE_PAYLOAD_BOMBER, armyTypeId = payloadId });
             var airborne = Card(991006, AIR_FORCE_TYPE_CARD, new AirborneDeployEffectDef
                 { type = "airborne-deploy", armyTypeId = armyId, capture = true });
-            foreach (string engine in new[] { "legacy", "tactical-v1", "tactical-v2", "tactical-v3" })
+            foreach (string engine in new[] { "legacy", "tactical-v1", "tactical-v2", "tactical-v3", "tactical-v4", "tactical-v5" })
             foreach (var pacing in new[] { (Skip: false, Time: 1f / 60), (Skip: false, Time: 1f / 40),
                 (Skip: true, Time: 1f), (Skip: true, Time: 5f) })
             {
@@ -134,7 +134,11 @@ internal static class AiExecutionIntegritySelfTest
                 Check(owner.money == 926 && owner.industry == 478 && owner.GetCardTimes((int)build.id) == 2
                     && scene.GetArea(2).info.constructionLevel == 2,
                     label + ": a second intentional purchase is charged separately");
-                SubmitCard(owner, recruit, 2); Drain(owner, pacing.Time);
+                SubmitCard(owner, recruit, 2);
+                if (pacing.Skip)
+                    Check(scene.GetArea(2).armyDrafting == null && scene.GetArea(2).armyCount == 1 && owner.money == 889,
+                        label + ": skip commits the paid draft before any rendered animation frame");
+                Drain(owner, pacing.Time);
                 for (int i = 0; i < 100; i++) Tick(owner, pacing.Time);
                 Check(scene.GetArea(2).armyCount == 1 && owner.money == 889 && owner.industry == 467
                     && owner.GetCardTimes((int)recruit.id) == 1,
@@ -166,6 +170,9 @@ internal static class AiExecutionIntegritySelfTest
                     label + ": one normal attack/counter preserves exact HP AP and experience after repeated updates");
                 actor.movement = 3;
                 owner.Action(new CountryAction(CountryAction.MOVE_ACTION, NO_CARD, 0, 2, 0));
+                if (pacing.Skip)
+                    Check(scene.GetArea(2).armyMovingIn == null && scene.GetArea(2).GetArmyIdx(actor) >= 0,
+                        label + ": skip commits ordinary movement without waiting for a presentation update");
                 Drain(owner, pacing.Time);
                 for (int i = 0; i < 100; i++) Tick(owner, 0);
                 Check(scene.GetArea(0).armyCount == 0 && scene.GetArea(2).armyCount == 1 && actor.movement == 2,

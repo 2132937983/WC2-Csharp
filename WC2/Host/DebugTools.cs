@@ -112,10 +112,19 @@ public static class DebugTools
         definitions.LoadArmyDef();
         definitions.LoadCardDef();
 
-        if (definitions.armyDefsById.Count != 58)
+        if (definitions.armyDefsById.Count != 59)
             throw new InvalidOperationException(
                 $"flat ArmyDef count mismatch: {definitions.armyDefsById.Count}");
         ArmyDef panzerDef = definitions.GetArmyDef((int)PANZER);
+        var frenchArtillery = definitions.GetCardDef("fr-artillery");
+        var britishArtillery = definitions.GetCardDef("gb-artillery");
+        int frenchArmy = frenchArtillery.effects.OfType<DraftArmyEffectDef>().Single().armyTypeId;
+        int britishArmy = britishArtillery.effects.OfType<DraftArmyEffectDef>().Single().armyTypeId;
+        if (frenchArmy == britishArmy || frenchArtillery.id == britishArtillery.id
+            || definitions.GetArmyDef(frenchArmy).imageName != definitions.GetArmyDef(britishArmy).imageName
+            || !definitions.GetCardTab(new CCountry { name = "fr" })[0].Contains(frenchArtillery.id)
+            || !definitions.GetCardTab(new CCountry { name = "gb" })[0].Contains(britishArtillery.id))
+            throw new InvalidOperationException("French/British artillery must have independent army/card IDs and correct national recruitment tabs");
         ArmyDef infantryDef = definitions.GetArmyDef((int)INFANTRY);
         if (panzerDef?.unitType != "armor" || panzerDef.armyType != "panzer" ||
             infantryDef?.unitType != "infantry" || infantryDef.armyType != "infantry")

@@ -13,7 +13,9 @@ public sealed partial class CArea
     {
         if (armyDrafting != null)
         {
-            float nextOffset = draftingArmyOffset + time * 320.0f;
+            float speed = country?.FastAutomaticExecution == true && !g_GameManager.SkipMode
+                ? (float)g_GameManager.AiExecution.NormalDraftTimeScale : 1;
+            float nextOffset = draftingArmyOffset + time * 320.0f * speed;
             if (nextOffset > 0.0f)
             {
                 draftingArmyOffset = 0.0f;

@@ -614,7 +614,7 @@ internal static class TacticalCombatSelfTest
         fronts = fronts with { Areas = fronts.Areas.Select(a => a.Id == 0 ? a with { StrategicValue = 300 } : a).ToArray() };
         var committed = new TacticalRules(fronts, CancellationToken.None).Siege(fronts.Areas[0]);
         Check(committed.EnemyRear == 0 && committed.Overwhelming,
-            "a strong enemy already fighting a different front is not counted again as this objective's rear reserve");
+            "another enemy front outside the configured approach neighborhood is not duplicated as this assault's reserve threat");
         var enemyReserves = fronts with { Areas = fronts.Areas.Select(a => a.Id == 5
             ? a with { Units = [Unit(207, 40)] } : a).ToArray() };
         var reinforced = new TacticalRules(enemyReserves, CancellationToken.None).Siege(enemyReserves.Areas[0]);

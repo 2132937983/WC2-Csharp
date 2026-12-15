@@ -247,7 +247,7 @@
         </area>
         <area id="1293" construction="none" level="0" installation="none" country="fr" />
         <area id="1294" construction="industry" level="2" installation="fort" country="fr">
-            <army type="artillery" level="1" cards="3" />
+            <army type="fr-artillery" level="1" cards="3" />
         </area>
         <area id="1295" construction="none" level="0" installation="none" country="fr">
             <army type="cruiser" level="1" cards="3" />

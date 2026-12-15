@@ -798,6 +798,8 @@ public sealed partial class CGameState
     /// <summary>Asks the dialogue layer to show the resource; the tutorial mode has no such layer, so null is allowed.</summary>
     public void ShowDialogue(string dialogueString, string commander, bool left)
     {
+        if (automaticNotices.Active && !automaticNotices.Enqueue(new(dialogueString, commander, left, false),
+            g_GameManager.GetCurCountry(), g_GameManager.currentTurnNumMinusOne)) return;
         if (guiDialogue != null)
             guiDialogue.ShowDlg(dialogueString, commander, left);
     }

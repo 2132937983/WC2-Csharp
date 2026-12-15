@@ -1,3 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 强攻、固守示例。承受较大阻力时仍愿意集中增援；默认不撤退。
+     1.5 之类的比值是可改的指挥偏好，不是硬编码的游戏规则。 -->
 <ai-policy reserve-fraction="0.10" emergency-reserve-fraction="0"
-           loss-weight="0.9" recovery-weight="0.7" reinforcement-share="0.55" strike-share="0.25" />
+           loss-weight="0.9" recovery-weight="0.7" reinforcement-share="0.55" strike-share="0.25"
+           reinforce-resistance-ratio="2" plan-switch-margin="0.35"
+           plan-reinforcement-share="0.4" offensive-preference="1.6"
+           defensive-preference="1" hold-ground-preference="1.5"
+           concentration-preference="1.5" retreat-preference="0"
+           future-risk-weight="0.5" continuation-weight="0.5"
+           operational-loss-tolerance="0.85" />

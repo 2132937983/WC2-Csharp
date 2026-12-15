@@ -1,0 +1,24 @@
+namespace WC2.AI;
+
+/// <summary>AI spending commitments: real affordability plus policy reserves,
+/// landing seed funds and strike limits. This query never spends resources.</summary>
+internal static class TacticalBudgetConstraints
+{
+    internal static bool Allows(TacticalCard card, TacticalSnapshot snapshot, AiBudgetState ledger, bool emergency)
+    {
+        if (TacticalPreferences.SpendShare(card.Category, snapshot.Policy) <= 0) return false;
+        double reserve = emergency ? snapshot.Policy.EmergencyReserveFraction : snapshot.Policy.ReserveFraction;
+        var seed = snapshot.Campaign?.Seed;
+        if (snapshot.Campaign?.IsSeedPurchase(card) == true) reserve = 0;
+        // National/allied income does not pay this country's bills. Preserve
+        // actual seed money against more transports and optional rear purchases;
+        // immediate defence emergencies may still spend it.
+        bool homelandEmergency = emergency && card.Area >= 0 && card.Area < snapshot.Areas.Length
+            && snapshot.Areas[card.Area].Owner == snapshot.Country && card.Buff != (int)CARRIER;
+        bool preparation = snapshot.Campaign?.Demand?.Wants(card) == true;
+        bool protectSeed = seed != null && !snapshot.Campaign.IsSeedPurchase(card) && !homelandEmergency && !preparation;
+        return card.Money <= snapshot.Money - Math.Max(ledger.OpeningMoney * reserve, protectSeed ? seed.Money : 0)
+            && card.Industry <= snapshot.Industry - Math.Max(ledger.OpeningIndustry * reserve, protectSeed ? seed.Industry : 0)
+            && (card.Category != AiSpend.Strike || ledger.Strikes.GetValueOrDefault(card.Area) < snapshot.Policy.AirStrikesPerTarget);
+    }
+}

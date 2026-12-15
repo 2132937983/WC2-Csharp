@@ -35,7 +35,32 @@ public static class ActionMovementRules
             int cost = airStrikeCost ?? combat.attack.attackCost;
             return cost <= 0 ? 0 : Math.Max(0, movement - cost);
         }
-        return AfterNormalAttack(movement, ExhaustsNormalAttack(target.installationType, combat.traits));
+        return AfterAttack(combat.attack, combat.traits, target.installationType, movement);
+    }
+
+    /// <summary>Detached form of the same attack cost, excluding kill refunds
+    /// and occupation. Planners must not assume repeated fire through a trench.</summary>
+    public static int AfterAttack(ArmyCombatProfile attack, uint traits, INSTALLATION_TYPE installation, int movement)
+    {
+        if (attack == null || movement <= 0) return 0;
+        if (attack.mode == COMBAT_ATTACK_AIRSTRIKE)
+            return attack.attackCost <= 0 ? 0 : Math.Max(0, movement - attack.attackCost);
+        return AfterNormalAttack(movement, ExhaustsNormalAttack(installation, traits));
+    }
+
+    /// <summary>Stationary attacks affordable from AP alone; no kill refunds,
+    /// survival or future damage are promised by this upper-bound query.</summary>
+    public static int AttackOpportunities(ArmyCombatProfile attack, uint traits, INSTALLATION_TYPE installation, int movement)
+    {
+        int count = 0;
+        while (CanAttack(attack, movement))
+        {
+            count++;
+            int after = AfterAttack(attack, traits, installation, movement);
+            if (after >= movement) break;
+            movement = after;
+        }
+        return count;
     }
 
     public static bool ExhaustsNormalAttack(INSTALLATION_TYPE installation, uint traits) => installation == ENTRENCHMENT

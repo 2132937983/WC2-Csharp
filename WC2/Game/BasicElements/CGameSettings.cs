@@ -13,7 +13,7 @@ public sealed class CGameSettings
     public bool aiHosting;
     public bool enhancedMovement;
     // -1 preserves scenario AI until the user explicitly chooses a global mode.
-    // 0 = ordinary, 1 = advanced (tactical-v3).
+    // 0 = ordinary, 1 = advanced (tactical-v5).
     public int allAiMode = -1;
 
     // SettingsFile layout, twelve little endian ints:

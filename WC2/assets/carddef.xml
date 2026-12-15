@@ -556,6 +556,17 @@
 				</effect>
 			</effects>
 		</card>
+		<card key="fr-artillery" name="Artillery" type="army" price="125" industry="40" round="0" tech="2" image="card_artillery.png" intro="Artillery Intro" id="81">
+			<effects>
+				<effect type="draft-army" unit="fr-artillery">
+					<conditions>
+						<target-area>
+							<condition property="industry-level" operator="greater-than" value="0" />
+						</target-area>
+					</conditions>
+				</effect>
+			</effects>
+		</card>
 		<card key="gb-tank" name="Tank" type="army" price="220" industry="80" round="0" tech="3" image="card_tank.png" intro="Tank Intro" id="59">
 			<effects>
 				<effect type="draft-army" unit="gb-tank">
@@ -917,7 +928,7 @@
 				<cardtab tab="land">
 					<card key="fr-infantry" />
 					<card key="fr-armour" />
-					<card key="artillery" />
+					<card key="fr-artillery" />
 					<card key="rocket" />
 					<card key="fr-tank" />
 					<card key="fr-heavy-tank" />

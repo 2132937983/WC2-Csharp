@@ -14,7 +14,9 @@ internal static class TacticalAiLiveTest
         var manager = g_GameManager;
         if (!manager.IsPlayground) throw new InvalidOperationException("AI smoke tests require an isolated Playground");
         if (command is "start" or "start-world" or "start-world-v2" or "start-world-v2-normal" or "start-world-v2-advanced"
-            or "start-world-v3" or "start-world-v3-normal" or "start-world-v3-advanced" or "start-world-legacy")
+            or "start-world-v3" or "start-world-v3-normal" or "start-world-v3-advanced"
+            or "start-world-v4" or "start-world-v4-normal" or "start-world-v4-advanced"
+            or "start-world-v5" or "start-world-v5-normal" or "start-world-v5-advanced" or "start-world-legacy")
         {
             if (command == "start") PlayerMovementSelfTest.Live("attack");
             else
@@ -37,11 +39,13 @@ internal static class TacticalAiLiveTest
             }
             usesTactical = command != "start-world-legacy";
             country.SetAttributeValue("ai-engine", !usesTactical ? "legacy"
+                : command.StartsWith("start-world-v5") ? "tactical-v5"
+                : command.StartsWith("start-world-v4") ? "tactical-v4"
                 : command.StartsWith("start-world-v3") ? "tactical-v3"
                 : command.StartsWith("start-world-v2") ? "tactical-v2" : "tactical-v1");
             country.Element("ai-policy")?.Remove();
             country.SetAttributeValue("ai-config", "asset://ai/standard.xml");
-            if (command is "start-world-v2-advanced" or "start-world-v3-advanced")
+            if (command is "start-world-v2-advanced" or "start-world-v3-advanced" or "start-world-v4-advanced" or "start-world-v5-advanced")
                 country.Add(new XElement("ai-policy", new XAttribute("occupation-threat-mode", 1)));
             string path = GetDocumentPath("tactical-probe.xml");
             xml.Save(path);
@@ -49,7 +53,7 @@ internal static class TacticalAiLiveTest
             if (actor.Ai.Tactical != usesTactical || manager.allCountry.Any(c => c != actor && c.Ai.Tactical))
                 throw new InvalidOperationException("Per-country engine dispatch did not load");
             manager.AIAction = true;
-            manager.SkipMode = command is not ("start-world-v2-normal" or "start-world-v3-normal" or "start-world-legacy");
+            manager.SkipMode = command is not ("start-world-v2-normal" or "start-world-v3-normal" or "start-world-v4-normal" or "start-world-v5-normal" or "start-world-legacy");
             manager.AiExecutionPeakSteps = 0;
             revision = manager.ActionRevision;
             tacticalActions = manager.TacticalAiActions;
@@ -82,12 +86,18 @@ internal static class TacticalAiLiveTest
             if (!manager.GetCurCountry().IsActionFinish() || g_Scene.areaList.Any(UnitMovementRange.IsBusy))
                 throw new InvalidOperationException("Wait for animations before AI save/reload test");
             var original = manager.FindCountry(countryId).Ai;
+            var objectives = manager.FindCountry(countryId).AiCampaign.Operations.ToArray();
+            string strategic = System.Text.Json.JsonSerializer.Serialize(manager.FindCountry(countryId).AiCampaign.StrategicOperations);
             manager.SaveGame("ai-framework.sav");
             manager.LoadGame("playground/ai-framework.sav");
             manager.RealLoadGame("playground/ai-framework.sav");
             if (manager.FindCountry(countryId).Ai != original || manager.FindCountry(countryId).Ai.Tactical != usesTactical
                 || manager.TacticalAiWaiting)
                 throw new InvalidOperationException("AI selection did not survive real save/load");
+            if (!manager.FindCountry(countryId).AiCampaign.Operations.SequenceEqual(objectives))
+                throw new InvalidOperationException("Persistent AI objectives did not survive real save/load");
+            if (System.Text.Json.JsonSerializer.Serialize(manager.FindCountry(countryId).AiCampaign.StrategicOperations) != strategic)
+                throw new InvalidOperationException("Adaptive strategic objectives did not survive real save/load");
             Log("PASS actual game save/load restores tactical engine and policy; pending worker state is discarded");
         }
     }

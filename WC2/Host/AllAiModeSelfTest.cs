@@ -36,9 +36,9 @@ internal static class AllAiModeSelfTest
                 "older settings preserve authored country AI until a global choice is committed");
             g_GameSettings.allAiMode = 1;
             manager.ApplyAllAiMode();
-            Check(ally.Ai.Engine == "tactical-v3" && enemy.Ai.Engine == "tactical-v3"
+            Check(ally.Ai.Engine == "tactical-v5" && enemy.Ai.Engine == "tactical-v5"
                 && enemy.Ai.Policy.CombatDepth > 0 && enemy.Ai.Policy.ReserveFraction == .4,
-                "advanced selection enables v2 for both allied and hostile computer countries with authored policy knobs");
+                "advanced selection enables v5 for both allied and hostile computer countries with authored policy knobs");
             Check(human.Ai == humanPolicy && observer.Ai.Engine == "legacy",
                 "global AI selection leaves human hosting policy and spectator role untouched");
             Check(enemy.money == 137 && enemy.industry == 59 && enemy.taxRate == 1.15f
@@ -75,8 +75,8 @@ internal static class AllAiModeSelfTest
             {
                 file.Open(savePath, "rb"); AiPersistence.Restore(AiPersistence.Read(file), manager);
             }
-            Check(enemy.Ai.Engine == "tactical-v3" && enemy.ScenarioAi.Engine == "tactical-v1",
-                "v3 effective selection and the authored older engine both survive save/load");
+            Check(enemy.Ai.Engine == "tactical-v5" && enemy.ScenarioAi.Engine == "tactical-v1",
+                "v5 effective selection and the authored older engine both survive save/load");
             SetDocumentPath(folder);
             foreach (int selected in new[] { -1, 0, 1 })
             {

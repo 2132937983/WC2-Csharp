@@ -45,6 +45,30 @@ internal static class TacticalForwardSupportSelfTest
         var stronger = board with { Areas = areas.Select(a => a.Id == 1 ? a with { Units = [Unit(2, 300, 20)] } : a).ToArray() };
         Check(TacticalIdleBatch.Orders(plan, first, stronger).All(c => c.UnitKey != weak.Key),
             "a stronger candidate does not inherit a weaker unit's end-action decision");
+        var adjacentEnemy = board with { PersistentPlanning = true,
+            Areas = [areas[0] with { Neighbors = [1], StrategicValue = 10 },
+                areas[1] with { Owner = 1, Alliance = 2, Neighbors = [0], Units = [] }],
+            Countries = [board.Countries[0], new(1, "enemy", 2, DEFEAT_TYPE.LAND)],
+            Expeditions = null, HarvestPreparations = null, CampaignState = new(), LandingCosts = [] };
+        var adjacentPlan = TacticalPlanner.Plan(adjacentEnemy, new(), CancellationToken.None);
+        Check(adjacentPlan.Proposals.Any(p => p.Action == AiAction.Move
+            && p.Source == 0 && p.Destination == 1),
+            "a reserve on ordinary low-value land still captures adjacent undefended enemy territory");
+        var disarmed = strong with { Definition = TacticalDefinitions.Copy(strong.Definition), Movement = 1 };
+        disarmed.Definition.combat.attack.range.maxRange = 0;
+        var unreachableFire = Unit(8, 1000, 0);
+        unreachableFire.Definition.combat.attack.range.maxRange = 0;
+        var harmlessContact = adjacentEnemy with { Areas = [areas[0] with { Units = [disarmed], StrategicValue = 0, Neighbors = [1, 2] },
+            areas[1] with { Owner = 1, Alliance = 2, Units = [], Neighbors = [0, 2] },
+            areas[2] with { Owner = 1, Alliance = 2, Units = [unreachableFire], Neighbors = [0, 1, 3] },
+            areas[3] with { Owner = 1, Alliance = 2, Units = [], Neighbors = [2] }] };
+        Check(TacticalPlanner.Plan(harmlessContact, new(), CancellationToken.None).Proposals.Any(p => p.Action == AiAction.Move
+            && p.Source == 0 && p.Destination == 1),
+            "contact with an enemy unable to threaten the destination does not forbid an adjacent safe land capture");
+        Check(!TacticalPlanner.Plan(harmlessContact with { Areas = harmlessContact.Areas.Select(a => a.Id == 0
+            ? a with { StrategicValue = harmlessContact.Policy.GarrisonValueThreshold } : a).ToArray() },
+            new(), CancellationToken.None).Proposals.Any(p => p.Action == AiAction.Move && p.Source == 0 && p.Destination == 1),
+            "safe adjacent capture still leaves the last necessary high-value garrison in place");
 
         var vessel = Unit(4, 400, 8, navy: true);
         var crew = Unit(5, 100, 3);

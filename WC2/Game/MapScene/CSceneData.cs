@@ -136,6 +136,7 @@ public sealed partial class CScene
     public void ClearAreas()
     {
         areaList.Clear();
+        ResetAreaAnimations();
     }
 
     /// <summary>Saves the area types and taxes as XML (areatax&lt;mapId&gt;.xml).</summary>

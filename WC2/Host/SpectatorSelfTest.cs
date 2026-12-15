@@ -37,6 +37,18 @@ internal static class SpectatorSelfTest
             && (string)runtime.Export(xml).Root.Elements("list").Single(e => (string)e.Attribute("name") == "country")
                 .Elements("country").Single(e => (string)e.Attribute("id") == observerId).Attribute("spectator") == "1",
             "editor scenario import/export retains the observer role and Madrid ownership");
+        var pacific = XDocument.Load(GetPath("conquest_2.xml"));
+        var pacificRuntime = new ScenarioRuntime(pacific, count);
+        var pacificMask = File.ReadAllBytes(GetPath("conquest_2.bin"));
+        int pacificNeighbors = BinaryPrimitives.ReadInt32LittleEndian(originalMap.AsSpan(4 + 1773 * 68));
+        Check(pacificRuntime.Country("obs").IsSpectator && pacificRuntime.Area(1773).Country.id == "obs"
+            && pacificMask[4 + 1773] == 1 && Enumerable.Range(0, pacificNeighbors).All(i =>
+                pacificMask[4 + BinaryPrimitives.ReadInt32LittleEndian(originalMap.AsSpan(8 + 1773 * 68 + i * 4))] == 0),
+            "Pacific 1942 has an enabled isolated observer land tile at its southeast corner");
+        var pacificCountries = new List<Belligerent>();
+        BattleScenario.GetBattleBelligerentList("conquest_2.xml", pacificCountries, true);
+        Check(pacificCountries.Count(c => c.id == "obs") == 1 && pacificCountries.Any(c => c.id == "gb"),
+            "Pacific 1942 offers the observer alongside its original playable factions");
 
         var targetOwner = g_Scene.GetArea(1).country;
         targetOwner.IsSpectator = true;

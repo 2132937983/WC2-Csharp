@@ -266,6 +266,14 @@
 				</attack>
 			</combat>
 		</army>
+		<!-- Independent French definition; shared British model and current stats. -->
+		<army key="fr-artillery" id="58" unit-type="artillery" army-type="artillery" image="cannon_gb" strength="50" movement="2" minatk="1" maxatk="9" weapon-type="1">
+			<combat traits="cannot-occupy cross-entrenchment" ai-no-counter-bonus="200">
+				<attack mode="0" engagement="1">
+					<range shape="graph" min="0" max="1000" />
+				</attack>
+			</combat>
+		</army>
 		<army key="ru-artillery" id="36" unit-type="artillery" army-type="artillery" image="cannon_ru" strength="50" movement="2" minatk="1" maxatk="9" weapon-type="1">
 			<combat traits="cannot-occupy cross-entrenchment" ai-no-counter-bonus="200">
 				<attack mode="0" engagement="1">
