@@ -137,6 +137,7 @@ internal static class TacticalEnemyResponse
         void Move(int from, int to, TacticalUnit unit, int remaining)
         {
             var source = areas[from];
+            int previousOwner = areas[to].Owner;
             areas[from] = source with
             {
                 Units = TacticalBattleProjection.Slots(source.Units.Where(u => u.Key != unit.Key))
@@ -147,6 +148,8 @@ internal static class TacticalEnemyResponse
                 Alliance = source.Alliance,
                 Units = TacticalBattleProjection.Slots(areas[to].Units.Append(unit with { Movement = remaining }))
             };
+            if (original.AdaptivePlanning && previousOwner != source.Owner)
+                TacticalDefeatRules.Settle(original, areas, previousOwner, source.Owner);
             locations[unit.Key] = to;
         }
 

@@ -21,6 +21,8 @@ internal static class TacticalForwardBasePlanner
         var actor = drop.Recruit with { Key = ActorKey, Slot = 0, Active = true };
         var areas = (TacticalArea[])board.Areas.Clone();
         areas[target.Id] = target with { Owner = board.Country, Alliance = board.Alliance, Units = [actor] };
+        if (board.AdaptivePlanning && target.Owner != board.Country)
+            TacticalDefeatRules.Settle(board, areas, target.Owner, board.Country);
         var prefix = new[] { new TacticalCommand(AiAction.Card, target.Id, target.Id, -1,
             Card: drop, ProducesUnitKey: ActorKey) };
         return ContinueFromEntry(board, areas, target.Id, actor, drop.Footholds, prefix, [drop], pressure, budget, token,
@@ -53,6 +55,8 @@ internal static class TacticalForwardBasePlanner
             var moved = actor with { Movement = route.Remaining, Slot = destination.Units.Count(u => u.Key != actor.Key) };
             areas[destination.Id] = destination with { Owner = board.Country, Alliance = board.Alliance,
                 Units = areas[destination.Id].Units.Where(u => u.Key != actor.Key).Append(moved).ToArray() };
+            if (board.AdaptivePlanning && destination.Owner != board.Country)
+                TacticalDefeatRules.Settle(board, areas, destination.Owner, board.Country);
             TacticalEncirclement.Refresh(areas, actorSource, destination.Id);
             var site = areas[option.Site];
             if (site.Owner != board.Country || site.Sea || site.Busy || site.Spectator) continue;

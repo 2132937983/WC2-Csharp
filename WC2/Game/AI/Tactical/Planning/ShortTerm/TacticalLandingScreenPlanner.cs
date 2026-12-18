@@ -19,9 +19,11 @@ internal static class TacticalLandingScreenPlanner
             foreach (var passenger in source.Units.Where(u => !u.Definition.IsNavy() && u.Active && u.Movement > 0)
                 .OrderByDescending(u => board.PersistentPlanning ? TacticalEscortPriority.Need(u, pressure[source.Id]) : 0))
             {
+                bool clusterDeparture = !source.Sea && board.LandingRegion?.ClusterAt(source.Id) is { } localCluster
+                    && (localCluster.DepartureLand.Contains(source.Id) || localCluster.LaunchLand.Contains(source.Id));
                 if (!source.Sea && (source.Units.Length <= 1 && source.StrategicValue >= board.Policy.GarrisonValueThreshold
                     || (board.GarrisonReserved ?? []).Contains(passenger.Key)
-                    || bypass < 0 && TacticalTransportPlanner.HasLandObjective(rules, source, passenger,
+                    || !clusterDeparture && bypass < 0 && TacticalTransportPlanner.HasLandObjective(rules, source, passenger,
                         TacticalTransportPlanner.LandSearchHorizon(TacticalUnitStrength.MaximumMovement(passenger),
                             board.Policy.TransportLandSearchOffset)))) continue;
                 var passengerCard = Transport(source, passenger);
@@ -31,6 +33,7 @@ internal static class TacticalLandingScreenPlanner
                     if (!rules.TryWork()) yield break;
                     var entry = rules.ReadArea(entryId);
                     if (!source.Sea && !entry.Sea || !entry.Enabled || entry.Busy || entry.Spectator) continue;
+                        if (source.Sea && !entry.Sea && !TacticalLandingBatches.HasRoom(board, entry)) continue;
                     var screens = rules.Distances(entry.Id, 2).Select(p => rules.ReadArea(p.Id))
                         .Where(a => a.Owner == board.Country && !a.Busy)
                         .SelectMany(a => a.Units.Where(u => u.Key != passenger.Key
@@ -55,6 +58,9 @@ internal static class TacticalLandingScreenPlanner
                         // The cover is already doing its job at the beach. A
                         // trailing convoy may join it; do not recall the cover
                         // offshore merely to form a new stack behind the front.
+                        if (screenSource.Sea && entry.Sea
+                            && board.LandingRegion?.ClusterAt(screenSource.Id) is { Faces.Length: > 0 } cluster
+                            && cluster.FaceDepth[entry.Id] > cluster.FaceDepth[screenSource.Id]) continue;
                         if (board.Campaign?.LandingGoal is >= 0 && screenSource.Sea && entry.Sea
                             && board.Campaign.LandingDistance(entry.Id) > board.Campaign.LandingDistance(screenSource.Id)) continue;
                         var screenCard = screenSource.Id == entry.Id ? null : Transport(screenSource, screen);
@@ -83,6 +89,7 @@ internal static class TacticalLandingScreenPlanner
                             Units = entry.Units.Where(u => u.Key != screen.Key).Prepend(protectedScreen).ToArray() };
                         var protectedPassenger = passengerCard == null ? passenger : passenger with { Cards = passenger.Cards | (1 << (int)CARRIER) };
                         var projected = rules.Project(board with { Areas = areas });
+                        if (source.Sea && !entry.Sea && !TacticalLandingBatches.HasRoom(board with { Areas = areas }, areas[entry.Id])) continue;
                         if (!projected.CanEnter(areas[entry.Id], protectedPassenger, board.Country, board.Alliance)) continue;
                         var routes = new TacticalSeaRoutes(projected, pressure);
                         int coverHp = (int)Math.Min(int.MaxValue, TacticalUnitStrength.Evaluate(screen).Durability);
@@ -106,8 +113,9 @@ internal static class TacticalLandingScreenPlanner
                             mission = new TacticalSeaRoutes.Route(entry.Id, entry.Id, 1, false);
                         if (rules.Exhausted) yield break;
                         if (!mission.HasValue || mission.Value.First != entry.Id
-                            || mission.Value.Friendly && !areas[mission.Value.Landing].Neighbors
-                                .Any(id => !areas[id].Sea && rules.Hostile(areas[id]))) continue;
+                            || mission.Value.Friendly && (board.LandingRegion?.Selected is not null
+                                || !areas[mission.Value.Landing].Neighbors
+                                    .Any(id => !areas[id].Sea && rules.Hostile(areas[id])))) continue;
                         if (!entry.Sea)
                         {
                             var risk = TacticalOccupation.Assess(projected, areas[entry.Id], areas[entry.Id], protectedScreen);
@@ -122,6 +130,9 @@ internal static class TacticalLandingScreenPlanner
                             foreach (var follower in source.Units.Where(u => u.Key != screen.Key && u.Key != passenger.Key
                                 && !u.Definition.IsNavy()).OrderByDescending(u => u.Hp))
                             {
+                                if (board.AdaptivePlanning && !entry.Sea && (orders.Count(c => c.Action == AiAction.Move
+                                    && board.Areas[c.Source].Sea && c.Destination == entry.Id) >= board.Policy.LandingBatchSize
+                                    || !TacticalLandingBatches.HasRoom(board with { Areas = areas }, cohort))) break;
                                 if (!follower.Active || follower.Movement <= 0
                                     || !projected.CanEnter(cohort, follower, board.Country, board.Alliance))
                                 { completeGroup = false; break; }

@@ -1,6 +1,6 @@
 <battle map="1" areasenable="battle_nato7.bin">
     <list name="country">
-        <country id="am" name="am" commander="common1" ai="0" defeated="land" taxfactor="1.000000" money="500" industry="300" techlevel="5" alliance="b" r="162" g="255" b="64" a="90" />
+        <country id="am" name="am" commander="common1" ai="0" defeated="land" taxfactor="1.000000" money="500" industry="300" techlevel="5" alliance="b" r="162" g="255" b="64" a="90" ai-engine="tactical-v5"/>
         <country id="ru1" name="ru" commander="Zhukov" ai="1" defeated="land" taxfactor="1.100000" money="0" industry="0" techlevel="5" alliance="c" r="255" g="0" b="0" a="90" />
         <country id="ru2" name="ru" commander="Rokossovsky" ai="1" defeated="land" taxfactor="1.100000" money="0" industry="0" techlevel="5" alliance="c" r="204" g="32" b="0" a="90" />
     </list>

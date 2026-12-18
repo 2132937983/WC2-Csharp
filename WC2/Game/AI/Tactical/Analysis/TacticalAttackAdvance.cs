@@ -9,6 +9,13 @@ internal static class TacticalAttackAdvance
         TacticalArea target, TacticalUnit actor, CombatForecast forecast)
     {
         var board = rules.Snapshot;
+        if (board.AdaptivePlanning)
+        {
+            var hit = TacticalBattleProjection.Hit(board, source.Id, origin.Id, target.Id, actor, forecast, actor.Movement);
+            var position = hit.Board.Areas.FirstOrDefault(a => a.Units.Any(u => u.Key == actor.Key));
+            if (position == null) return new(0, 0, actor.Hp, false);
+            return TacticalOccupation.Assess(rules.Project(hit.Board), position, position, hit.Actor);
+        }
         if (forecast.Damage <= 0 || forecast.DeathChance >= .8) return new(0, 0, actor.Hp, false);
         var areas = (TacticalArea[])board.Areas.Clone();
         var survivor = actor with { Hp = Math.Max(1, actor.Hp - (int)Math.Ceiling(forecast.Counter)) };
@@ -32,10 +39,14 @@ internal static class TacticalAttackAdvance
             areas[target.Id] = areas[target.Id] with { Owner = board.Country, Alliance = board.Alliance, Units = [survivor] };
             landing = target.Id;
         }
+        if (board.AdaptivePlanning && (occupy || target.Sea && defenders.Length == 0))
+            TacticalDefeatRules.Settle(board, areas, target.Owner, occupy ? board.Country : -1);
         var projected = rules.Project(board with { Areas = areas });
         return TacticalOccupation.Assess(projected, areas[landing], areas[landing], survivor);
     }
 
     internal static double RiskCost(TacticalSnapshot board, TacticalUnit actor, CombatForecast forecast, OccupationRisk risk) =>
-        TacticalPreferences.PostAttackRiskCost(board.Policy, actor, forecast, risk);
+        TacticalPreferences.PostAttackRiskCost(board.Policy, actor, forecast, risk)
+            + (board.AdaptivePlanning && risk.Complete && risk.Damage >= Math.Max(1,actor.Hp - forecast.Counter)
+                ? (board.RecoveryReserve?.AtRiskValue(actor) ?? 0) * board.Policy.RecoveryPreservationWeight * .4 : 0);
 }

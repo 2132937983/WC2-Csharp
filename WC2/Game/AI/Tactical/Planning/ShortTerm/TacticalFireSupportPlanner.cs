@@ -26,6 +26,7 @@ internal sealed class TacticalFireSupportPlanner
     private readonly double[] pressure;
     private readonly Dictionary<int, Task> tasks = new();
     private readonly List<TacticalProposal> proposals = new();
+    private readonly Dictionary<(int Unit, int Port), bool> portFire = new();
     internal IReadOnlyList<TacticalProposal> Proposals => proposals;
 
     internal TacticalFireSupportPlanner(TacticalRules rules, double[] pressure)
@@ -33,13 +34,27 @@ internal sealed class TacticalFireSupportPlanner
         this.rules = rules; board = rules.Snapshot; this.pressure = pressure;
         if (!board.PersistentPlanning) return;
         var incoming = TacticalTopologyIndex.Resolve(board).Incoming;
+        var exposureRules = new TacticalRules(board with { Policy = board.Policy with { OccupationThreatMode = 1 } },
+            rules.Cancellation, board.Policy.SeaControlPlanningNodes);
+        var exposure = new Dictionary<(int Key, int Position), OccupationRisk>();
         foreach (var source in board.Areas.Where(a => a.Enabled && a.Sea && !a.Busy && !a.Spectator && a.Owner == board.Country))
-        foreach (var unit in source.Units.Where(u => u.Hp > 0 && TacticalAmphibiousRoles.FireSupport(u)))
+        foreach (var unit in source.Units.Where(u => u.Hp > 0 && TacticalAmphibiousRoles.FireSupport(u)
+            && board.Campaign?.SeaControl?.Reserved(u.Key) != true))
         {
             if (!rules.TryWork()) return;
+            var formation = board.LandingRegion?.ClusterAt(source.Id);
+            int assaultDepth = formation?.Sea.Where(n => board.Areas[n].Units.Any(u => u.Hp > 0
+                    && !u.Definition.IsNavy() && !TacticalAmphibiousRoles.FireSupport(u)))
+                .Select(n => formation.FaceDepth[n]).DefaultIfEmpty(0).Min() ?? 0;
             var objectives = (board.Campaign?.Footholds.Select(o => o.Target) ?? [])
-                .Concat(board.Campaign?.FireSupportTarget is >= 0 ? [board.Campaign.FireSupportTarget] : [])
+                .Concat(board.Campaign?.Landing?.Activity != AiPlanActivity.Suspended && board.Campaign?.FireSupportTarget is >= 0
+                    ? [board.Campaign.FireSupportTarget] : [])
                 .Concat(board.Campaign?.Bridgeheads.SelectMany(o => o.ExpansionRing ?? []) ?? []).ToHashSet();
+            if (board.MaritimeFunding?.LandUrgent == true)
+                objectives.UnionWith(board.Campaign?.SeaControl?.Missions.Where(m => m.Operation.SeaControl.Mode != AiSeaControlMode.Oceanic)
+                    .SelectMany(m => m.Enemies.Select(a => a.Id)) ?? []);
+            if (board.LandingRegion?.ClusterAt(source.Id) is { } cluster)
+                objectives.UnionWith(cluster.Faces);
             var targets = objectives.Count > 0
                 ? board.Areas.Where(a => objectives.Any(id => a.Id == id || board.Areas[id].Neighbors.Contains(a.Id)))
                 : board.Areas.Where(a => a.Neighbors.Any(n => board.Areas[n].Sea))
@@ -55,12 +70,31 @@ internal sealed class TacticalFireSupportPlanner
                 var cost = Enumerable.Repeat(Far, board.Areas.Length).ToArray();
                 var slots = Enumerable.Repeat(-1, board.Areas.Length).ToArray();
                 var queue = new PriorityQueue<int, double>();
-                double hp = Math.Max(1, TacticalUnitStrength.Evaluate(unit).Durability);
                 foreach (int id in origins.Order())
                 {
                     bool cover = board.Areas[id].Owner == board.Country && board.Areas[id].Units.Any(u => u.Key != unit.Key
                         && u.Definition.IsNavy() && !TacticalAmphibiousRoles.FireSupport(u));
-                    cost[id] = TacticalPreferences.FireSupportPositionCost(pressure[id], hp, id == source.Id, cover);
+                    double positionCost = TacticalPreferences.FireSupportPositionCost(pressure[id], Math.Max(1, unit.Hp), id == source.Id, cover);
+                    if (pressure[id] > 0 && !exposureRules.Exhausted)
+                    {
+                        if (!exposure.TryGetValue((unit.Key, id), out var risk))
+                            exposure[(unit.Key, id)] = risk = TacticalOccupation.Assess(exposureRules, source, board.Areas[id], unit);
+                        if (risk.Complete)
+                        {
+                            positionCost += risk.Damage / Math.Max(1, unit.Hp) * 40;
+                            if (unit.Hp - risk.Damage <= unit.MaxHp * .1) positionCost += 80;
+                        }
+                    }
+                    // A firing station should leave capacity for incoming
+                    // assault troops, particularly at the front of a landing.
+                    positionCost += board.Areas[id].Units.Count(u => u.Key != unit.Key) * 3;
+                    if (formation != null
+                        && formation.FaceDepth[id] < TacticalLandingClusters.Far)
+                    {
+                        positionCost += Math.Max(0, assaultDepth - formation.FaceDepth[id])
+                            * Math.Clamp(120d / Math.Max(1, unit.Hp), .25, 3) * 4;
+                    }
+                    cost[id] = positionCost;
                     slots[id] = id; queue.Enqueue(id, cost[id]);
                 }
                 int visited = 0;
@@ -106,6 +140,9 @@ internal sealed class TacticalFireSupportPlanner
         if (!tasks.TryGetValue(unit.Key, out var task) || source == destination) return true;
         if (!board.Areas[destination].Sea) return false;
         if (escorted && unit.Definition.IsNavy() && !TacticalAmphibiousRoles.PreferStandoff(unit)
+            && board.Areas[source].Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()
+                && !TacticalAmphibiousRoles.FireSupport(u))) return true;
+        if (escorted && unit.Definition.IsNavy() && !TacticalAmphibiousRoles.PreferStandoff(unit)
             && task.Origins.Contains(destination)) return true;
         return destination == task.Position || task.Travel[destination] < task.Travel[source];
     }
@@ -113,6 +150,24 @@ internal sealed class TacticalFireSupportPlanner
     internal bool MayStay(int key, int area) => tasks.TryGetValue(key, out var task) && task.Position == area
         && pressure[area] < board.Areas[area].Units.First(u => u.Key == key).Hp * .4;
 
-    internal bool Allows(TacticalProposal proposal) =>
-        TacticalPlanConstraints.AllowsFireSupport(board, IsSupport, CanMoveTo, proposal);
+    internal bool Allows(TacticalProposal proposal) => TacticalPlanConstraints.AllowsFireSupport(board, IsSupport,
+        (unit, source, destination, escorted) => CanMoveTo(unit, source, destination, escorted)
+            || proposal.PortOccupation && escorted && SupportsFromPort(unit, destination), proposal);
+
+    private bool SupportsFromPort(TacticalUnit unit, int destination)
+    {
+        if (portFire.TryGetValue((unit.Key, destination), out bool result)) return result;
+        var port = board.Areas[destination];
+        if (port.Type != PORT || port.Units.Length > 0 || port.Owner == board.Country
+            || port.Owner >= 0 && port.Alliance == board.Alliance) return false;
+        var query = new TacticalRules(board, rules.Cancellation, board.Policy.ProtectionPlanningNodes);
+        foreach (int id in query.Targets(destination, unit))
+        {
+            var target = query.ReadArea(id);
+            if (query.Hostile(target) && target.Units.Length > 0 && query.Forecast(port, target, unit, target.Units[0]).Damage > 0)
+                return portFire[(unit.Key, destination)] = true;
+        }
+        if (!query.Exhausted) portFire[(unit.Key, destination)] = false;
+        return false;
+    }
 }

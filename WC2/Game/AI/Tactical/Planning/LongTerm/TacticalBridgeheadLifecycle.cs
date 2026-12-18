@@ -2,13 +2,8 @@
 
 internal static class TacticalBridgeheadLifecycle
 {
-    internal static AiOperation FromLanding(AiOperation operation, TacticalSnapshot board) => operation with
-    {
-        Kind = board.AdaptivePlanning ? AiOperationKind.BridgeheadExpansion : AiOperationKind.Foothold,
-        Origin = operation.Target, LastProgressTurn = board.Turn, BestDistance = 0,
-        ExpansionRing = board.AdaptivePlanning ? board.Areas[operation.Target].Neighbors.Where(id => Eligible(board.Areas[id]))
-            .Distinct().Order().ToArray() : null, RingSecuredTurn = -1
-    };
+    internal static AiOperation FromLanding(AiOperation operation, TacticalSnapshot board) =>
+        AiLongTermLifecycle.Reached(operation, new TacticalPlanWorld(board));
     private static bool Eligible(TacticalArea a) => a.Enabled && !a.Sea && !a.Spectator;
 
     internal static AiOperation Review(AiOperation operation, TacticalSnapshot board)

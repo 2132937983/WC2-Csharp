@@ -56,6 +56,18 @@ internal sealed class ScenarioFactionUI
         this.beginInput = beginInput;
         Bind("factionAdd", () => Begin(null));
         Bind("factionEdit", () => Begin(state.SelectedCountry));
+        Bind("factionDelete", () =>
+        {
+            string id = state.SelectedCountry;
+            if (state.Document.Runtime.Country(id) == null)
+                return;
+            state.UI.ConfirmDiscard(() =>
+            {
+                state.DeleteFaction(id);
+                rosterPrefix = rosterPrefix.Where(selected => selected != id).ToArray();
+                Refresh();
+            }, $"确定删除势力 {id}？\n该势力驻军将清除，地块改为无主；建筑和地块开关保留。可撤销。", true);
+        });
         Bind("factionCompose", () =>
         {
             if (rosterDocument != state.Document)
@@ -228,6 +240,7 @@ internal sealed class ScenarioFactionUI
         Find<Button>("factionPrevious").Enabled = page > 0;
         Find<Button>("factionNext").Enabled = page + 1 < pages;
         Find<Button>("factionEdit").Enabled = state.Document.Country(state.SelectedCountry) != null;
+        Find<Button>("factionDelete").Enabled = state.Document.Country(state.SelectedCountry) != null;
         Find<Button>("factionFork").Enabled = state.Document.Country(state.SelectedCountry) != null;
         int selected = Array.FindIndex(countries, c => (string)c.Attribute("id") == state.SelectedCountry);
         Find<Button>("factionUp").Enabled = selected > 0;
@@ -528,11 +541,17 @@ internal sealed class ScenarioFactionUI
     {
         // The faction list's original stack is a grid container now.
         var rowParent = Find<Button>("factionRow0").Parent;
+        bool compact = width < 620;
+        int header = compact ? 57 : 31;
+        int buttonWidth = Math.Min(82, (width - 18) / 4);
+        string[] toolbar = ["factionAdd", "factionEdit", "factionFork", "factionDelete"];
+        for (int i = 0; i < toolbar.Length; i++)
+            ScenarioConfigurationLayout.Place(root, toolbar[i], i * (buttonWidth + 6), 0, buttonWidth, 22);
         rowParent.Left = 0;
-        rowParent.Top = 31 * ScenarioConfigurationLayout.Unit;
+        rowParent.Top = header * ScenarioConfigurationLayout.Unit;
         rowParent.Width = width * ScenarioConfigurationLayout.Unit;
-        rowParent.Height = (height - 61) * ScenarioConfigurationLayout.Unit;
-        int size = ScenarioConfigurationLayout.Grid(root, "factionRow", width, height - 31, 0, 28);
+        rowParent.Height = (height - header - 30) * ScenarioConfigurationLayout.Unit;
+        int size = ScenarioConfigurationLayout.Grid(root, "factionRow", width, height - header, 0, 28);
         int picker = ScenarioConfigurationLayout.Grid(root, "factionPickRow", width, height, 28, 28, "factionPickImage");
         ScenarioConfigurationLayout.Pager(root, "factionPrevious", "factionPage", "factionNext", width, height);
         ScenarioConfigurationLayout.Place(root, "factionUp", width - 190, height - 25, 66, 22);
@@ -541,8 +560,9 @@ internal sealed class ScenarioFactionUI
         ScenarioConfigurationLayout.Pager(root, "factionPickPrevious", "factionPickPage", "factionPickNext", width, height);
         ScenarioConfigurationLayout.Place(root, "factionSearch", 0, 0, width - 90, 22);
         ScenarioConfigurationLayout.Place(root, "factionPickBack", width - 80, 0, 80, 22);
-        ScenarioConfigurationLayout.Place(root, "factionCompose", width - 110, 0, 110, 22);
-        ScenarioConfigurationLayout.Place(root, "factionCurrent", 264, 4, Math.Max(50, width - 384), 18);
+        ScenarioConfigurationLayout.Place(root, "factionCompose", width - 110, compact ? 28 : 0, 110, 22);
+        ScenarioConfigurationLayout.Place(root, "factionCurrent", compact ? 0 : 352, compact ? 32 : 4,
+            Math.Max(50, compact ? width - 120 : width - 472), 18);
         LayoutForm(width, height);
         if (size != listSize || picker != pickerSize || width != layoutWidth)
         {

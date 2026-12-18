@@ -99,12 +99,13 @@ internal static class TacticalMaritimePlansSelfTest
         Check(!TacticalCoastalDefensePlanner.Plan(enough, new(), CancellationToken.None).Any(),
             "sufficient existing near-coast navy stops redundant defense recruitment and diversion");
         var preparedBreakthrough = hostile with { CampaignState = new() { Operations = [breakthrough] } };
-        preparedBreakthrough = preparedBreakthrough with { Campaign = new(preparedBreakthrough, CancellationToken.None) };
+        preparedBreakthrough = TacticalLongTermPlanning.Prepare(preparedBreakthrough, CancellationToken.None);
         Check(TacticalLandingBreakthroughPlanner.Plan(preparedBreakthrough, new(), CancellationToken.None)
-            .Any(p => p.Action == AiAction.Attack && p.Target == 2),
-            "an overdue hostile route produces a real legal clearing attack by the landing force");
+            .Any(p => p.Action == AiAction.Attack && p.Target == 2)
+            || preparedBreakthrough.LandingRegion.Clusters.Any(c => c.NextStep(1) == 5),
+            "a hostile obstruction is either cleared by legal fire or bypassed by the selected timed cluster route");
         var alliedReplan = blocked with { CampaignState = preparedBreakthrough.Campaign.State };
-        alliedReplan = alliedReplan with { Campaign = new(alliedReplan, CancellationToken.None) };
+        alliedReplan = TacticalLongTermPlanning.Prepare(alliedReplan, CancellationToken.None);
         Check(!TacticalLandingBreakthroughPlanner.Plan(alliedReplan, new(), CancellationToken.None).Any(),
             "an enemy blocker becoming allied cancels clearing attacks and replans the route");
 

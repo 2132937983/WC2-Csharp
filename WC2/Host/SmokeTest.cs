@@ -267,6 +267,66 @@ public static class SmokeTest
                 Log($"PASS brush: 200 moves, {during} layout passes, {timer.ElapsedMilliseconds} ms; one undo restores all hits");
                 break;
             }
+            case "editor-hotseat-fixture":
+            {
+                var editor = (CEditState)CStateManager.Instance().currentState;
+                editor.Change(() => editor.Document.EditRuntime(() =>
+                {
+                    foreach (var country in editor.Document.Runtime.Countries) country.ai = false;
+                }), "全部势力玩家控制回归测试");
+                break;
+            }
+            case "editor-select-faction":
+                ((CEditState)CStateManager.Instance().currentState).SelectFaction(c.args[0]);
+                break;
+            case "playground-hotseat":
+            {
+                var manager = g_GameManager;
+                if (!manager.IsPlayground) throw new InvalidOperationException("Hotseat check needs Playground");
+                var game = (CGameState)CStateManager.Instance().currentState;
+                if (manager.allCountry.Any(country => country.ai) || manager.GetCurCountry().ai || manager.AIAction)
+                    throw new InvalidOperationException("Playground lost player ownership: " + string.Join(",", manager.allCountry.Select(country => country.id + ":" + country.ai)) + "; automatic=" + manager.AIAction);
+                Log($"PASS Playground hotseat turn={manager.currentTurnNumMinusOne + 1} player={manager.GetCurCountry().id}");
+                if (c.args.Contains("cycle-all"))
+                {
+                    g_GameSettings.aiHosting = false;
+                    int until = manager.currentTurnNumMinusOne + 2, steps = 0;
+                    while (manager.currentTurnNumMinusOne < until)
+                    {
+                        manager.GetCurCountry().FinishAction();
+                        game.guiBegin.OnEvent(Event.Button(game.guiBegin.buttonOk));
+                        int previous = manager.currentCountryIndex;
+                        game.mainGameButtonRoundCheck(Event.Button(game.gameButtonRound));
+                        if (manager.currentCountryIndex == previous || manager.AIAction || manager.allCountry.Any(country => country.ai)
+                            || ++steps > manager.allCountry.Count * 3)
+                            throw new InvalidOperationException("All-player control changed during actual end-turn flow");
+                    }
+                    Log($"PASS all {manager.allCountry.Count} authored countries stay human over {steps} country turns and two full rounds");
+                }
+                if (c.args.Contains("end"))
+                {
+                    game.guiBegin.OnEvent(Event.Button(game.guiBegin.buttonOk));
+                    g_GameSettings.aiHosting = false;
+                    game.mainGameButtonRoundCheck(Event.Button(game.gameButtonRound));
+                }
+                if (c.args.Contains("reload"))
+                {
+                    manager.SaveGame("playground/hotseat.sav");
+                    manager.LoadGame("playground/hotseat.sav");
+                    manager.RealLoadGame("playground/hotseat.sav");
+                }
+                if (c.args.Contains("retry-conquest"))
+                {
+                    manager.gameMode = CGameManager.CONQUEST;
+                    manager.RetryGame();
+                    manager.InitBattle();
+                    manager.TurnBegin();
+                    if (manager.allCountry.Any(country => country.ai))
+                        throw new InvalidOperationException("Conquest-mode Playground retry replaced authored player ownership");
+                    Log("PASS conquest-mode Playground retry retains every authored human country");
+                }
+                break;
+            }
             case "playground-check":
             {
                 var manager=g_GameManager;

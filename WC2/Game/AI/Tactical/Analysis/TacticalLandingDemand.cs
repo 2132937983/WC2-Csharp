@@ -14,8 +14,14 @@ internal sealed class TacticalLandingDemand
 
     internal TacticalLandingDemand(TacticalSnapshot board, TacticalCampaignPlan campaign, CancellationToken token)
     {
-        var seen = new HashSet<int> { campaign.LandingGoal };
-        var queue = new Queue<(int Id, int Depth)>(); queue.Enqueue((campaign.LandingGoal, 0));
+        var seeds = (board.AdaptivePlanning ? board.LandingRegion?.Clusters?.SelectMany(c => c.Faces) ?? []
+                : board.LandingRegion?.Candidates.Select(c => c.Target) ?? [])
+            .Append(campaign.LandingGoal)
+            .Where(id => id >= 0 && id < board.Areas.Length)
+            .Distinct().ToArray();
+        var seen = seeds.ToHashSet();
+        var queue = new Queue<(int Id, int Depth)>();
+        foreach (var seed in seeds) queue.Enqueue((seed, 0));
         var region = new List<TacticalArea>();
         while (queue.TryDequeue(out var node))
         {
@@ -42,7 +48,7 @@ internal sealed class TacticalLandingDemand
         Need = TacticalPreferences.LandingNeed(assault, support, enemy, vacant);
         Seed = board.LandingCosts?.Where(c => Shores.Any(a => a.Id == c.Area && a.Units.Length == 0))
             .OrderBy(c => c.Money + c.Industry * 2d).ThenBy(c => c.Area).FirstOrDefault()
-            ?? board.LandingCosts?.FirstOrDefault(c => c.Area == campaign.LandingGoal);
+            ?? board.LandingCosts?.FirstOrDefault(c => seeds.Contains(c.Area));
 
         // Only domestic factories connected by legal own land to a useful
         // assembly coast receive the overseas recruit bonus.

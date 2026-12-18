@@ -400,6 +400,12 @@ public sealed class CEditState : CBaseState
         Log("Editor faction applied: " + settings.Id);
     }
 
+    public void DeleteFaction(string id)
+    {
+        Change(() => Document.DeleteFaction(id), "已删除势力及其驻军；原地块改为无主，建筑和开关保留，可撤销。");
+        Log("Editor faction deleted: " + id);
+    }
+
     public void UseTool(EditorTool tool)
     {
         if (tool == EditorTool.Unit && string.IsNullOrEmpty(SelectedUnit))

@@ -24,7 +24,9 @@ internal sealed class TacticalOperationalPlan
         Geography = new(board, pressure, token);
         Expansion = new(board, token);
         Demand = new double[board.Areas.Length];
-        var previous = board.CampaignState?.StrategicOperations ?? [];
+        var lifecycleState = AiLongTermLifecycle.ReviewOwnership(board.Campaign?.State ?? board.CampaignState ?? new(),
+            new TacticalPlanWorld(board)).State;
+        var previous = lifecycleState.StrategicOperations;
         var result = new List<TacticalStrategicOperation>();
         var allowance = new TacticalWorkBudget(board.Policy.OperationalPlanningNodes);
         foreach (var region in Geography.Regions.OrderByDescending(r => r.Members.Max(id => board.Areas[id].StrategicValue)).ThenBy(r => r.Id))
@@ -174,7 +176,8 @@ internal sealed class TacticalOperationalPlan
             );
         }
 
-        LandingTargets = [];
+        LandingTargets = board.AdaptivePlanning ? (board.LandingRegion?.Clusters ?? [])
+            .SelectMany(c => c.Faces).Distinct().Order().ToArray() : [];
         if (board.Campaign?.Landing is { } landing)
         {
             var islands = Geography.LandingIslands(board, landing.Target, token);
@@ -207,10 +210,7 @@ internal sealed class TacticalOperationalPlan
         }
 
         Operations = result.ToArray();
-        State = (board.Campaign?.State ?? board.CampaignState ?? new()) with
-        {
-            StrategicOperations = Operations
-        };
+        State = AiLongTermLifecycle.Publish(lifecycleState, Operations, regional: true, board.Turn);
         Signature = string.Join(
             ";",
             Operations
@@ -242,7 +242,7 @@ internal sealed class TacticalOperationalPlan
         var operation = ForArea(proposal.Source);
         // v4 maritime priorities/constraints remain in force. v5 replaces only
         // the old single land objective scoring with adaptive regional intent.
-        if (board.Campaign?.Landing != null
+        if ((board.Campaign?.Landing != null || board.LandingRegion?.Clusters?.Any(c => c.Faces.Length > 0) == true)
             && (board.Areas[proposal.Source].Sea || proposal.Sequence?.Commands.Any(c => c.Embarkation) == true || proposal.Card?.Deployment != null))
             proposal = board.Campaign.Score(proposal);
         if (operation == null)

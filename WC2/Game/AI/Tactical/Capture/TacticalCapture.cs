@@ -13,6 +13,7 @@ internal sealed partial class TacticalCapture : IDisposable
     private readonly TacticalCaptureContext context;
     private readonly List<TacticalCard> cards = new();
     private readonly List<TacticalCard> transports = new();
+    private readonly List<TacticalRecoveryOption> recoveryOptions = new();
     private TacticalExpeditionOptions expeditions;
     internal readonly Dictionary<int, CArmy> Bindings = new();
     private readonly TacticalArea[] areas;
@@ -123,6 +124,16 @@ internal sealed partial class TacticalCapture : IDisposable
             yield return 0;
         }
 
+        if (country.Ai.AdaptivePlanning && country.Ai.Policy.RecoveryPreparationWeight > 0)
+            foreach (var card in ownCards.Where(c => c.effects.Count == 1 && c.effects[0] is ArmyHealthEffectDef { Amount: > 0 }))
+            foreach (var area in areas.Where(a => a.Enabled && !a.Busy && a.Owner == owners[country] && a.Units.Length > 0))
+            {
+                var health = (ArmyHealthEffectDef)card.effects[0];
+                int slots = health.target == BuffArmyTarget.SELECTED ? area.Units.Length : 1;
+                for(int slot=0;slot<slots;slot++)
+                    if (PreviewRecovery(card,area,slot) is { } option) recoveryOptions.Add(option);
+                yield return 0;
+            }
         phase = "cards";
         // All executable opportunities are checked against the existing card rules
         // on the main thread. Retain a bounded selection across the whole map.
@@ -197,6 +208,9 @@ internal sealed partial class TacticalCapture : IDisposable
                 {
                     bool valid = buff != null ? country.CheckCardTargetArmy(card, a.Id, slot)
                         : country.CheckCardTargetArea(card, a.Id);
+                    if (!valid && country.Ai.AdaptivePlanning && card.effects.Count == 1
+                        && buff is ArmyHealthEffectDef { Amount: > 0 })
+                        valid = CanHealAfterDamage(card, scene.GetArea(a.Id), slot);
                     if (valid)
                     {
                         var gains = category == AiSpend.Construction
@@ -226,7 +240,10 @@ internal sealed partial class TacticalCapture : IDisposable
                                 ? PreviewLandingRecruitments(scene.GetArea(a.Id), def, ownCards) : null,
                             airborne != null && country.Ai.PostAttackPlanning
                                 ? PreviewFootholds(scene.GetArea(a.Id), def, ownCards) : null,
-                            Repeatable: RepeatableDraft(card));
+                            Repeatable: RepeatableDraft(card) || RepeatableStrike(card)
+                                || buff is ArmyHealthEffectDef && card.round <= 0 && !card.commanderCooldown,
+                            HealingProfile: card.effects.Count == 1 && buff is ArmyHealthEffectDef { Amount: > 0 } health
+                                ? new(health.Amount, health.IsPercent, health.target == BuffArmyTarget.ALL) : null);
                         int hostileNeighbors = a.Neighbors.Count(n => areas[n].Owner >= 0
                             && areas[n].Alliance != country.alliance);
                         double priority = TacticalPreferences.CardOpportunityPriority(a, category, hostileNeighbors,
@@ -300,6 +317,8 @@ internal sealed partial class TacticalCapture : IDisposable
         foreach (int step in CaptureExpansionSites(ownCards)) yield return step;
         phase = "countries";
         var countries = new List<TacticalCountry>();
+        // EndTurn walks this runtime list, including the player moved to index
+        // zero. Keep these indices as tactical IDs instead of original XML IDs.
         for (int id = 0; id < manager.allCountry.Count; id++)
         {
             var observed = manager.allCountry[id];
@@ -375,13 +394,12 @@ internal sealed partial class TacticalCapture : IDisposable
             transports.ToArray(), ResourceDemand: resourceDemand, MoneyIncome: moneyIncome, IndustryIncome: industryIncome,
             PostAttackPlanning: country.Ai.PostAttackPlanning, Expeditions: expeditions,
             PersistentPlanning: country.Ai.PersistentPlanning,
-            CampaignState: country.Ai.PersistentPlanning
-                ? country.AiCampaign with { Operations = country.AiCampaign.Operations.ToArray(),
-                    StrategicOperations = country.AiCampaign.StrategicOperations.Select(o => o.Copy()).ToArray() } : null,
+            CampaignState: country.Ai.PersistentPlanning ? country.AiCampaign.DetachedCopy() : null,
             LandingCosts: landingCosts.ToArray(), HarvestPreparations: harvestPreparations.ToArray(), CoverRecruits: coverRecruits.ToArray(),
             AdaptivePlanning: country.Ai.AdaptivePlanning, EnemyProduction: enemyProduction.ToArray(), ExpansionSites: expansionSites,
             LocalProductionSites: localProduction,
-            LandingArmorReferenceHp: TacticalLandingAccess.ArmorReference(CObjectDef.Instance().armyDefsById.Values));
+            LandingArmorReferenceHp: TacticalLandingAccess.ArmorReference(CObjectDef.Instance().armyDefsById.Values),
+            RecoveryOptions: recoveryOptions.ToArray());
         context.Previous = Snapshot;
     }
 
@@ -395,6 +413,9 @@ internal sealed partial class TacticalCapture : IDisposable
             && card.effects.Count == 1 && card.effects[0] is DraftArmyEffectDef draft
             && draft.conditions.All(Stable);
     }
+
+    internal static bool RepeatableStrike(CardDef card) => card.round <= 0 && !card.commanderCooldown
+        && card.effects.Count == 1 && card.effects[0] is StrategicStrikeEffectDef;
 
     private static IEnumerable<TacticalArea> ConstructionSites(TacticalArea[] board, int owner, int alliance,
         int limit, IEnumerable<TacticalArea> regular, Func<TacticalArea, bool> legal)

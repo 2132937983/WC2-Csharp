@@ -37,7 +37,9 @@ internal sealed class TacticalExpeditionPlanner(TacticalSnapshot board, double[]
                 var transport = carrier ? null : (board.TransportCards ?? []).Concat(board.Cards)
                     .FirstOrDefault(c => c.Area == source.Id && c.UnitKey == unit.Key && c.Buff == (int)CARRIER);
                 if (!carrier && (transport == null || source.Sea)) continue;
-                if (!source.Sea && TacticalTransportPlanner.HasLandObjective(rules, source, unit,
+                bool clusterDeparture = !source.Sea && board.LandingRegion?.ClusterAt(source.Id) is { } localCluster
+                    && (localCluster.DepartureLand.Contains(source.Id) || localCluster.LaunchLand.Contains(source.Id));
+                if (!source.Sea && !clusterDeparture && TacticalTransportPlanner.HasLandObjective(rules, source, unit,
                     TacticalTransportPlanner.LandSearchHorizon(TacticalUnitStrength.MaximumMovement(unit),
                         board.Policy.TransportLandSearchOffset))) continue;
                 var route = routes.FindPort(source, unit);
@@ -94,7 +96,7 @@ internal sealed class TacticalExpeditionPlanner(TacticalSnapshot board, double[]
             var orders = new List<TacticalCommand> { new(AiAction.Card, build.Area, build.Area, -1, Card: build) };
             orders.AddRange(deployment?.Sequence.Commands ?? [new(AiAction.Card, operation.Area, operation.Area, -1, Card: operation)]);
             yield return new(AiAction.Card, build.Area, build.Area, 0, -1, value,
-                "build airfield for verified overseas operation", build, Sequence: new(orders));
+                "build airfield for verified overseas operation", build, Sequence: new(orders), FootholdTarget: deployment?.FootholdTarget ?? -1);
         }
     }
 
@@ -133,8 +135,10 @@ internal sealed class TacticalExpeditionPlanner(TacticalSnapshot board, double[]
         if (forwardBase != null && forwardBase.Score > Math.Max(0, value)) return forwardBase;
         return value > 0 ? new(AiAction.Card, card.Area, card.Area, 0, -1, value,
             commands.Count > 1 ? "airborne foothold with immediate local reinforcement" : "remote deployment for access / encirclement / isolated defence",
-            card, Sequence: new(commands)) : null;
+            card, Sequence: new(commands), FootholdTarget: board.PersistentPlanning && card.Deployment.Capture
+                && board.Areas[card.Area].Owner != board.Country ? card.Area : -1) : null;
     }
+
 
     private TacticalCard Ship(int port, TacticalCard transport, AiBudgetState budget)
     {

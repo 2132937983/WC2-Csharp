@@ -31,5 +31,9 @@ internal sealed partial class TacticalCampaignPlan
         return field;
     }
 
-    internal int LandingDistance(int area) => Landing == null ? Unreachable : Field(Landing.Target, true)[area];
+    internal int LandingDistance(int area) => board.LandingRegion?.ClusterAt(area) is { Faces.Length: > 0 } cluster
+        ? cluster.FaceDepth[area] : Landing == null ? Unreachable : Field(Landing.Target, true)[area];
+    internal int LandingTime(int area) => Landing == null ? Unreachable
+        : board.LandingRegion?.Candidates.FirstOrDefault(c => c.Target == Landing.Target)?.EstablishmentTime
+            ?? LandingDistance(area);
 }

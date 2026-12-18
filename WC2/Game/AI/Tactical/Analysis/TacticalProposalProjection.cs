@@ -36,6 +36,14 @@ internal static class TacticalProposalProjection
                         Units = area.Units.Append(ready).ToArray()
                     };
                 }
+                else if (card.Strike != null || card.Category == AiSpend.Strike)
+                    current.Areas[area.Id] = TacticalStrikeProjection.Apply(area, card);
+                else if (card.HealingProfile is { } healing)
+                    current.Areas[area.Id] = area with
+                    {
+                        Units = area.Units.Select(u => healing.All || u.Key == command.UnitKey
+                        ? healing.Apply(u) : u).ToArray()
+                    };
                 else if (card.Improvement != null)
                     current.Areas[area.Id] = area with
                     {
@@ -62,8 +70,14 @@ internal static class TacticalProposalProjection
                 current = current with
                 {
                     Money = current.Money - card.Money,
-                    Industry = current.Industry - card.Industry
+                    Industry = current.Industry - card.Industry,
+                    RecoveryOptions = card.HealingProfile != null && !card.Repeatable
+                        ? current.RecoveryOptions?.Where(o => o.Card.Id != card.Id).ToArray() : current.RecoveryOptions
                 };
+                if (board.AdaptivePlanning && (area.Owner != current.Areas[area.Id].Owner
+                    || area.Sea && area.Units.Length > 0 && current.Areas[area.Id].Units.Length == 0))
+                    TacticalDefeatRules.Settle(current, current.Areas, area.Owner,
+                        current.Areas[area.Id].Owner == board.Country ? board.Country : -1);
                 continue;
             }
 
@@ -88,8 +102,13 @@ internal static class TacticalProposalProjection
                 {
                     Owner = board.Country,
                     Alliance = board.Alliance,
-                    Units = TacticalBattleProjection.Slots(target.Units.Append(actor with { Movement = route.Remaining }))
+                    Units = TacticalBattleProjection.Slots(target.Units.Append(actor with
+                    {
+                        Movement = route.Remaining
+                    }))
                 };
+                if (board.AdaptivePlanning && target.Owner != board.Country)
+                    TacticalDefeatRules.Settle(current, current.Areas, target.Owner, board.Country);
             }
             else if (command.Action == AiAction.Attack)
             {

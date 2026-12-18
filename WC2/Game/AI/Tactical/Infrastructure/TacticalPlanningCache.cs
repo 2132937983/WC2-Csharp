@@ -6,9 +6,11 @@ namespace WC2.AI;
 /// defeat opportunities and relevant purchase budget are unchanged.
 /// </summary>
 internal sealed class TacticalPlanningCache(Dictionary<string, TacticalSectorPlan> sectors,
-    Dictionary<(int Area, int Unit), TacticalThreatProjection> threats = null, TacticalTopologyIndex topology = null)
+    Dictionary<(int Area, int Unit), TacticalThreatProjection> threats = null, TacticalTopologyIndex topology = null,
+    TacticalLandingAccess landingAccess = null)
 {
     internal TacticalTopologyIndex Topology { get; } = topology;
+    internal TacticalLandingAccess LandingAccess { get; } = landingAccess;
     internal bool TryGet(string key, out TacticalSectorPlan plan) => sectors.TryGetValue(key, out plan);
     internal bool TryThreat(int area, int unit, out TacticalThreatProjection projection)
     {
@@ -64,6 +66,7 @@ internal sealed class TacticalSectorPlan
             || current.PostAttackPlanning != board.PostAttackPlanning
             || current.PersistentPlanning != board.PersistentPlanning
             || current.AdaptivePlanning != board.AdaptivePlanning
+            || current.RecoveryReserve?.Signature != board.RecoveryReserve?.Signature
             || current.Operational?.Signature != board.Operational?.Signature
             || current.Campaign?.Signature != board.Campaign?.Signature
             || current.Maritime?.Signature != board.Maritime?.Signature
@@ -81,7 +84,9 @@ internal sealed class TacticalSectorPlan
             || spending.Turn != budget.Turn || spending.OpeningMoney != budget.OpeningMoney
             || spending.OpeningIndustry != budget.OpeningIndustry
             || !spending.MoneySpent.SequenceEqual(budget.MoneySpent)
-            || !spending.IndustrySpent.SequenceEqual(budget.IndustrySpent))) return false;
+            || !spending.IndustrySpent.SequenceEqual(budget.IndustrySpent)
+            || spending.Strikes.Count != budget.Strikes.Count
+            || spending.Strikes.Any(p => budget.Strikes.GetValueOrDefault(p.Key, -1) != p.Value))) return false;
         foreach (int id in dependencies)
             if (!ReferenceEquals(current.Areas[id], board.Areas[id]) || danger[id] != pressure[id]
                 || enemyDistance[id] != distance[id] || demand[id] != reinforcement[id]) return false;
@@ -98,9 +103,13 @@ internal sealed class TacticalSectorPlan
     private static TacticalCard[] RelevantRecruits(TacticalSnapshot s, int[] members)
     {
         var owned = members.ToHashSet();
-        return s.Cards.Concat(s.TransportCards ?? []).Where(c => owned.Contains(c.Area) && (c.Recruit != null
+        return s.Cards.Concat(s.TransportCards ?? []).Where(c => s.AdaptivePlanning && s.Policy.CombatDepth > 0
+            && (c.Category == AiSpend.Strike || c.HealingProfile != null) || owned.Contains(c.Area) && (c.Recruit != null
             && s.Policy.CombatDepth > 0 && s.Policy.CombatRecruitCandidates > 0
-            || c.Category == AiSpend.Enhancement && c.Buff == (int)CARRIER)).ToArray();
+            || c.Category == AiSpend.Enhancement && c.Buff == (int)CARRIER))
+            .Concat(s.AdaptivePlanning && s.Policy.CombatDepth > 0
+                ? (s.Expeditions?.Airports ?? []).SelectMany(p => new[] { p.Build, p.Operation }) : [])
+            .ToArray();
     }
 
     private static int[] RelevantSupport(TacticalSnapshot board, int[] members)

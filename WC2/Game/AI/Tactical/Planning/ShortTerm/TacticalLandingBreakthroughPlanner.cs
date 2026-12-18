@@ -1,15 +1,41 @@
 namespace WC2.AI;
 
-/// <summary>Clear an overdue hostile sea obstruction using real attack/range
-/// rules, or recruit useful support. Friendly cells never enter this planner.</summary>
+/// <summary>Clear the next enemy on a selected cluster route. The legacy
+/// overdue-goal entry remains only when no cluster route exists.</summary>
 internal static class TacticalLandingBreakthroughPlanner
 {
     internal static IEnumerable<TacticalProposal> Plan(TacticalSnapshot board, AiBudgetState budget, CancellationToken token)
     {
-        if (board.Campaign?.Landing is not { RequiresBreakthrough: true, RouteBlocker: >= 0 } operation) yield break;
-        var rules = new TacticalRules(board, token, board.Policy.LandingRoutePlanningNodes);
-        var target = board.Areas[operation.RouteBlocker];
-        if (!rules.Hostile(target) || target.Units.Length == 0) yield break;
+        var routeTargets = (board.LandingRegion?.Clusters ?? []).SelectMany(cluster => cluster.Sea
+            .Where(id => board.Areas[id].Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
+            .Select(id => (Cluster: cluster, Target: cluster.Route(id).FirstOrDefault(n => board.Areas[n].Owner >= 0
+                && board.Areas[n].Alliance != board.Alliance && board.Areas[n].Units.Length > 0, -1))))
+            .Where(p => p.Target >= 0).GroupBy(p => p.Target)
+            .ToDictionary(g => g.Key, g => g.Select(p => p.Cluster).Distinct()
+                .SelectMany(c => c.Sea.Concat(c.DepartureLand)).Distinct().ToArray());
+        var selected = routeTargets.Keys.Order().ToArray();
+        if (selected.Length == 0 && board.LandingRegion?.Clusters?.Length is not > 0
+            && board.Campaign?.Landing is { RequiresBreakthrough: true, RouteBlocker: >= 0 } operation)
+            selected = [operation.RouteBlocker];
+        foreach (int blocker in selected)
+        {
+            int quota = Math.Max(128, board.Policy.LandingRoutePlanningNodes / selected.Length);
+            var rules = new TacticalRules(board, token, quota);
+            var target = board.Areas[blocker];
+            if (!rules.Hostile(target) || target.Units.Length == 0) continue;
+            if (routeTargets.TryGetValue(blocker, out var sources) && board.Policy.CombatDepth > 0
+                && TacticalCombatPlanner.Focus(board, sources, blocker, budget, quota, token) is { } coordinated)
+            {
+                yield return coordinated;
+                continue;
+            }
+            foreach (var proposal in DirectFireAndRecruitment(board, budget, rules, target)) yield return proposal;
+        }
+    }
+
+    private static IEnumerable<TacticalProposal> DirectFireAndRecruitment(TacticalSnapshot board,
+        AiBudgetState budget, TacticalRules rules, TacticalArea target)
+    {
         foreach (var source in board.Areas.Where(a => a.Enabled && a.Sea && !a.Busy && a.Owner == board.Country))
             foreach (var unit in source.Units.Where(u => u.Active && u.Movement > 0))
             {

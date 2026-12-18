@@ -119,6 +119,10 @@ internal static class AiExecutionIntegritySelfTest
                 { type = "strategic-strike", payload = COMBAT_AIRSTRIKE_PAYLOAD_BOMBER, armyTypeId = payloadId });
             var airborne = Card(991006, AIR_FORCE_TYPE_CARD, new AirborneDeployEffectDef
                 { type = "airborne-deploy", armyTypeId = armyId, capture = true });
+            var randomOutcomes = new Dictionary<int, (int ActorHp, int TargetHp, int Movement, int Experience, int TargetExperience, int CombatNext, int AiNext)>();
+            var randomDefinition = TacticalDefinitions.Copy(definition);
+            randomDefinition.id = 991020;
+            randomDefinition.minAttack = 2; randomDefinition.maxAttack = 6;
             foreach (string engine in new[] { "legacy", "tactical-v1", "tactical-v2", "tactical-v3", "tactical-v4", "tactical-v5" })
             foreach (var pacing in new[] { (Skip: false, Time: 1f / 60), (Skip: false, Time: 1f / 40),
                 (Skip: true, Time: 1f), (Skip: true, Time: 5f) })
@@ -227,6 +231,20 @@ internal static class AiExecutionIntegritySelfTest
                 Check(scene.GetArea(1).GetArmy(0).hp == 100 && owner.money == 0 && owner.industry == 500
                     && owner.GetCardTimes((int)strike.id) == 0,
                     label + ": a mission unable to pay at commitment produces no free damage");
+                foreach (int seed in new[] { 7, 921, 104729 })
+                {
+                    owner = Layout(engine, pacing.Skip);
+                    var randomActor = new CArmy(); randomActor.Init(randomDefinition, owner); randomActor.active = true;
+                    var randomTarget = new CArmy(); randomTarget.Init(randomDefinition, manager.allCountry[1]); randomTarget.active = true;
+                    scene.GetArea(0).AddArmy(randomActor, true); scene.GetArea(1).AddArmy(randomTarget, true);
+                    SetRandSeed(seed); SetAIRandSeed(seed + 4000);
+                    owner.Action(new CountryAction(CountryAction.ATTACK_ACTION, NO_CARD, 0, 1, 0));
+                    Drain(owner, pacing.Time);
+                    for (int tick = 0; tick < 100; tick++) Tick(owner, pacing.Time);
+                    var outcome = (randomActor.hp, randomTarget.hp, randomActor.movement, randomActor.exp, randomTarget.exp, GetRand(), GetAIRand());
+                    if (!randomOutcomes.TryGetValue(seed, out var expected)) randomOutcomes[seed] = expected = outcome;
+                    Check(outcome == expected, label + $": seed {seed} preserves randomized combat HP AP XP and both subsequent RNG streams");
+                }
             }
             var cancelled = Layout("tactical-v2", true);
             cancelled.actionWaitCamera = true;

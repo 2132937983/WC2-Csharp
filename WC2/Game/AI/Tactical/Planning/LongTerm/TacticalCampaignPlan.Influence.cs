@@ -11,7 +11,11 @@ internal sealed partial class TacticalCampaignPlan
     /// behind it. Equal-distance firing positions and real landing moves remain
     /// legal. A min-range retreat that actually fires on the objective is allowed.</summary>
     internal bool Allows(TacticalProposal proposal) =>
-        TacticalPlanConstraints.AllowsCampaign(board, Footholds, Landing, hasCoveringPassengers, LandingDistance, proposal)
+        SeaControl?.Allows(proposal) != false
+        && (Landing?.SecondFront != true || Commands(proposal).All(c => !c.Embarkation
+            || TacticalLandingAccess.Resolve(board).SecondFront?.Opens(Landing.Target, c.Source) == true))
+        && TacticalLandingBatches.Allows(board, Commands(proposal))
+        && TacticalPlanConstraints.AllowsCampaign(board, Footholds, Landing, hasCoveringPassengers, LandingDistance, proposal)
         && TacticalPlanConstraints.AllowsBridgeheadHold(board, Bridgeheads, proposal);
 
     internal TacticalProposal Score(TacticalProposal proposal)
@@ -43,14 +47,20 @@ internal sealed partial class TacticalCampaignPlan
                 if (field[command.Destination] < field[command.Source]) bonus = Math.Max(bonus, 25);
             }
         }
-        return proposal with { Score = proposal.Score + bonus, OperationPriority = priority };
+        return TacticalEliminationPlan.Influence(board, State.Operations.Where(o => o.Kind == AiOperationKind.Elimination),
+            proposal with { Score = proposal.Score + bonus, OperationPriority = priority });
     }
 
     private static IReadOnlyList<TacticalCommand> Commands(TacticalProposal proposal) => proposal.Sequence?.Commands
         ?? [new TacticalCommand(proposal.Action, proposal.Source, proposal.Target, proposal.UnitKey,
             proposal.Destination, Card: proposal.Card)];
 
-    internal Dictionary<int, int> AssemblyCoasts() => Landing == null ? null
+    internal Dictionary<int, int> AssemblyCoasts() => board.AdaptivePlanning
+        ? (board.LandingRegion?.Clusters ?? []).Where(c => c.Faces.Length > 0).SelectMany(c => c.DepartureLand.Concat(c.LaunchLand))
+            .Distinct().Where(id => board.Areas[id].Neighbors.Any(n => board.Areas[n].Sea))
+            .ToDictionary(id => id, id => board.Areas[id].Neighbors.Where(n => board.Areas[n].Sea)
+                .Select(n => LandingDistance(n)).DefaultIfEmpty(Unreachable).Min())
+        : Landing == null ? null
         : board.Areas.Where(a => OwnLand(a) && a.Neighbors.Any(n => board.Areas[n].Sea && Passable(board.Areas[n]))
             && LandingDistance(a.Id) < Unreachable).ToDictionary(a => a.Id, a => LandingDistance(a.Id));
 }

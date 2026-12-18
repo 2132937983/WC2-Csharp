@@ -33,6 +33,11 @@ internal sealed class TacticalAirbornePlanner(TacticalSnapshot board, double[] p
         bool emergency = friendly && pressure[target.Id] > 0
             && !board.Cards.Any(c => c.Area == target.Id && c.Deployment == null && c.Recruit != null
                 && c.Money <= board.Money && c.Industry <= board.Industry);
+        // Airborne capacity is scarce.  A safe home drop must not outrank an
+        // available foreign foothold simply because the home tile has higher
+        // static value.  Keep the home option only for a genuine local
+        // emergency or when no enemy/neutral empty land can be reached.
+        if (friendly && !emergency && HasForeignLanding(acquisition)) return 0;
         landDistance ??= LandDistances();
         int travel = landDistance[target.Id];
         // Do not pay for an aircraft to duplicate a readily reachable ordinary
@@ -50,6 +55,16 @@ internal sealed class TacticalAirbornePlanner(TacticalSnapshot board, double[] p
         bool eliminates = !friendly && rules.WouldEliminate(target, true);
         return TacticalPreferences.AirborneValue(board.Policy, unit, recruitValue, ring, risk.Damage,
             friendly, target.StrategicValue, travel, eliminates);
+    }
+
+    private bool HasForeignLanding(TacticalCard acquisition)
+    {
+        if (acquisition.Deployment?.Capture != true) return false;
+        landDistance ??= LandDistances();
+        return board.Areas.Any(a => a.Enabled && !a.Sea && !a.Busy && !a.Spectator
+            && a.Owner >= 0 && a.Alliance != board.Alliance && a.Units.Length == 0
+            && landDistance[a.Id] <= TacticalUnitStrength.MaximumMovement(acquisition.Recruit)
+                + board.Policy.AirborneLandSearchOffset);
     }
 
     /// <summary>One shared land-only field for all landing alternatives. Existing

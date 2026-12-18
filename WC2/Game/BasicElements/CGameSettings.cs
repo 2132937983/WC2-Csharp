@@ -32,7 +32,7 @@ public sealed class CGameSettings
         eq0 = 0;
         fullScreen = true;
         useNewConquestLoading = true;
-        aiHosting = true;
+        aiHosting = false;
     }
 
     public void LoadSettings()

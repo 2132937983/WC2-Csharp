@@ -272,3 +272,8 @@ by the regular build, so editing source XML and rebuilding updates the layout.
   a notch, and the touch router; "FAIL" lines are problems) and the audio self-test (`--test-audio`, every
   music file decoded and every effect ok), then flags `failed`/`xception` lines in a script log and a
   missing "Music playing" line.
+
+`editor_faction_delete.txt` checks cancellation, deleting selected factions down to an empty roster,
+and preview bindings. Model tests also cover undo/redo, retained buildings/switches and export/reload.
+`editor_playground_all_players.txt` makes every Europe 1955 faction human, checks two full rounds,
+save/load, and conquest-mode retry followed by two more rounds. Ordinary conquest selection remains single-player.

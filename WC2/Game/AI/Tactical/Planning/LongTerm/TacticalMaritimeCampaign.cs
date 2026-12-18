@@ -115,7 +115,9 @@ internal sealed class TacticalMaritimeCampaign
                 distance[previous] = distance[id] + 1; pending.Enqueue(previous);
             }
         }
-        bool hasOptionalLanding = board.Areas.Any(a => access.Allows(a.Id) && eligible.Contains(a.Owner));
+        var secondSources = access.SecondFront?.Sources(board) ?? [];
+        bool hasOptionalLanding = board.Areas.Any(a => eligible.Contains(a.Owner) && (access.Allows(a.Id)
+            || !a.Sea && a.Enabled && !a.Spectator && access.SecondFront?.AnyOpportunity(a.Id, secondSources) == true));
         var origins = safeOrigins.Concat(hasOptionalLanding ? starts : []);
         var coasts = origins.Distinct().Where(id => board.Areas[id].Neighbors.Any(distance.ContainsKey))
             .ToDictionary(id => id, id => board.Areas[id].Neighbors.Where(distance.ContainsKey).Min(n => distance[n]) + 1);

@@ -49,6 +49,7 @@ internal static partial class TacticalPlanConstraints
             if (!source.Sea || !board.Areas[move.Destination].Sea) continue;
             var unit = source.Units.FirstOrDefault(u => u.Key == move.UnitKey);
             if (unit == null) continue;
+            if (unit.Definition.IsNavy() && board.Campaign?.SeaControl?.Reserved(unit.Key) == true) continue;
             bool passenger = !unit.Definition.IsNavy();
             bool cover = !passenger && !TacticalAmphibiousRoles.PreferStandoff(unit)
                 && landingDistance(source.Id) <= 2 && hasCoveringPassengers;

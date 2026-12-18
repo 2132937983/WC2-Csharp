@@ -193,14 +193,18 @@ internal static class TacticalCombatSelfTest
         var armor = Unit(2, 4) with { Active = false, Movement = 0, Defence = 3 };
         var guardBoard = Board([[1], [0]], [0, 1],
             [rocket with { Active = false, Movement = 0 }, armor], [Unit(1, 6)]);
-        var defense = TacticalPlanner.Plan(guardBoard, new(), CancellationToken.None).Proposals.FirstOrDefault();
+        TacticalProposal FinalGuard(TacticalSnapshot board) => TacticalPositioning.Guard(
+            new(board, CancellationToken.None), board.Areas[0], []);
+        Check(!TacticalPlanner.Plan(guardBoard, new(), CancellationToken.None).Proposals.Any(p => p.Action == AiAction.Front),
+            "ordinary action planning never schedules end-of-turn stack sorting");
+        var defense = FinalGuard(guardBoard);
         Check(defense?.Action == AiAction.Front && defense.Slot == 1,
             "an inactive armored guard can replace a fragile ranged unit at the front of a stack");
 
         var quietGuard = Board([[1], [0]], [0, 0],
             [Unit(0, 100, hp: 25) with { Active = false, Movement = 0, Defence = 100 },
                 armor with { Hp = 95, MaxHp = 300, Defence = 0 }], []);
-        var quietDefense = TacticalPlanner.Plan(quietGuard, new(), CancellationToken.None).Proposals.FirstOrDefault();
+        var quietDefense = FinalGuard(quietGuard);
         Check(quietDefense?.Action == AiAction.Front && quietDefense.Slot == 1,
             "absolute remaining HP dominates counter output, HP percentage and extreme defence even on a quiet tile");
         var tiedGuard = quietGuard with
@@ -210,7 +214,7 @@ internal static class TacticalCombatSelfTest
                 Units = [armor with { Slot = 0, Defence = 0 }, armor with { Key = 4, Slot = 1, Defence = 2 }]
             } : a).ToArray()
         };
-        Check(TacticalPlanner.Plan(tiedGuard, new(), CancellationToken.None).Proposals.FirstOrDefault()?.Slot == 1,
+        Check(FinalGuard(tiedGuard)?.Slot == 1,
             "defence breaks a close HP contest for the defensive front");
         var settledGuard = tiedGuard with
         {
@@ -219,7 +223,7 @@ internal static class TacticalCombatSelfTest
                 Units = a.Units.Reverse().Select((u, slot) => u with { Slot = slot }).ToArray()
             } : a).ToArray()
         };
-        Check(!TacticalPlanner.Plan(settledGuard, new(), CancellationToken.None).Proposals.Any(),
+        Check(FinalGuard(settledGuard) == null,
             "an already sorted exhausted stack does not swap repeatedly");
 
         var expansion = Board([[1], [0, 2], [1, 3], [2]], [0, 1, 1, 1],
@@ -342,7 +346,7 @@ internal static class TacticalCombatSelfTest
         var unordered = Board([[1], [0]], [0, 0],
             [Unit(40, 3, hp: 100) with { Active = false }, Unit(41, 3, hp: 20) with { Active = false },
                 Unit(42, 3, hp: 70) with { Active = false }], []);
-        var sorting = TacticalPlanner.Plan(unordered, new(), CancellationToken.None).Proposals.First();
+        var sorting = FinalGuard(unordered);
         var sortedUnits = unordered.Areas[0].Units.ToList();
         foreach (var order in sorting.Sequence.Commands)
         {
@@ -703,6 +707,88 @@ internal static class TacticalCombatSelfTest
         Check(!TacticalCoastalEncirclement.Plan(new(embarkRing with { Money = 0 }, CancellationToken.None),
             [embarkRing.Areas[1]], new double[3], new(), []).Any(),
             "a coastal ring never invents transport when the paired purchase is unaffordable");
+        var airFront = Board([[1], [0]], [0, 1],
+            [Unit(410, 6, hp: 100, movement: 2)], [Unit(411, 18)]) with
+        { AdaptivePlanning = true, PostAttackPlanning = true, PersistentPlanning = false };
+        var sortie = new TacticalCard(975000, 1, 0, -1, AiSpend.Strike, 10, 0, -1, 30, -1, 0,
+            NO_CONSTRUCTION, NO_INSTALLATION, Strike: new(1, 6, 6));
+        airFront = airFront with { Cards = [sortie] };
+        TacticalProposal[] AirPlans(TacticalSnapshot input, AiBudgetState spending = null) =>
+            TacticalCombatPlanner.Plan(input, [0, 1], new double[2], spending ?? new(),
+                input.Policy.CombatPlanningNodes, CancellationToken.None)
+                .Where(p => p.Sequence?.Commands.Any(c => c.Card?.Strike != null) == true).ToArray();
+        var airPlans = AirPlans(airFront);
+        Check(airPlans.Any(p => p.Sequence.Commands.Count(c => c.Card?.Strike != null) == 2
+                && p.Sequence.Commands.Any(c => c.Action == AiAction.Attack && c.Target == 1)),
+            "two paid air sorties can suppress a dangerous front before same-target ground concentration");
+        Check(airPlans.All(p => p.Sequence.Commands.Where(c => c.Action == AiAction.Attack).All(c => c.Target == 1)),
+            "air preparation never borrows the payoff of an unrelated easy ground target");
+        Check(AirPlans(airFront with { Money = 10 }).All(p => p.Sequence.Commands.Count(c => c.Card?.Strike != null) <= 1)
+            && AirPlans(airFront with { Cards = [sortie with { Repeatable = false }] })
+                .All(p => p.Sequence.Commands.Count(c => c.Card?.Strike != null) <= 1)
+            && AirPlans(airFront, new() { Strikes = new() { [1] = 2 } }).Length == 0,
+            "air preparation shares actual funds, one-use availability and the existing per-target sortie limit");
+        var projectedAir = TacticalProposalProjection.Apply(airFront,
+            new(AiAction.Card, 1, 1, 0, -1, 0, "two sorties", sortie,
+                Sequence: new([new(AiAction.Card, 1, 1, -1, Card: sortie), new(AiAction.Card, 1, 1, -1, Card: sortie)])),
+            new(airFront, CancellationToken.None));
+        Check(projectedAir?.Money == airFront.Money - 20 && projectedAir.Areas[1].Units[0].Hp == 40
+            && airFront.Areas[1].Units[0].Hp == 100,
+            "air-support projection deducts both real prices and expected damage without mutating the original board");
+        var fresh = Unit(412, 12, movement: 2);
+        fresh.Definition.combat.attack.engagementMode = COMBAT_ENGAGEMENT_PROJECTILE;
+        var draft = new TacticalCard(975001, 0, 0, -1, AiSpend.Reinforcement, 20, 0, fresh.Definition.id,
+            100, -1, 0, NO_CONSTRUCTION, NO_INSTALLATION, Recruit: fresh);
+        var economical = airFront with { Cards = [sortie, draft] };
+        var choices = TacticalCombatPlanner.Plan(economical, [0, 1], new double[2], new(),
+            economical.Policy.CombatPlanningNodes, CancellationToken.None).ToArray();
+        var retainedRecruit = choices.FirstOrDefault(p => p.Card?.Recruit != null && p.Sequence?.Commands.Any(c => c.Action == AiAction.Attack) == true);
+        Check(retainedRecruit != null && choices.Where(p => p.Sequence?.Commands.Any(c => c.Card?.Strike != null) == true)
+                .All(p => p.Score < retainedRecruit.Score),
+            "at comparable output and price a low-loss recruit-and-fight plan beats consumable air suppression and retains the new army");
+        Check(TacticalStrategyAttackRules.Capabilities(draft).CreatesFriendlyUnits
+            && !TacticalStrategyAttackRules.Capabilities(sortie).CreatesFriendlyUnits,
+            "retained friendly armies are queried as an attack-method capability rather than guessed from a card name or ID");
+        var strategyField = new TacticalCard(975002, 0, 0, -1, AiSpend.Construction, 25, 0, -1, 0, -1, 0, AIRPORT, NO_INSTALLATION);
+        var distant = airFront with { Cards = [], Expeditions = new(new(), [new(strategyField, sortie)]) };
+        var preparedPlans = AirPlans(distant);
+        Check(preparedPlans.Any(p => p.Sequence.Commands[0].Card == strategyField
+                && p.Sequence.Commands.Count(c => c.Card?.Strike != null) == 2)
+            && AirPlans(distant with { Money = 20 }).Length == 0,
+            "an out-of-range strategic attack includes its verified airport preparation and full setup cost in the battle plan");
+        Check(preparedPlans.All(p => p.Sequence.Commands.Count(c => c.Card == strategyField) == 1
+                && p.Sequence.Commands.Where(c => c.Card != null).Sum(c => c.Card.Money) <= distant.Money),
+            "multiple strategic shots share one paid preparation instead of building an airport per shot or omitting its price");
+        var healActor = Unit(60, 10, hp: 4, movement: 3);
+        var healField = Board([[1], [0]], [0, 1], [healActor], [Unit(61, 1, hp: 160, counter: false, value: 500)])
+            with { AdaptivePlanning = true, PostAttackPlanning = true };
+        var combatHeal = new TacticalCard(976001, 0, 0, healActor.Key, AiSpend.Enhancement, 1, 0, -1, 0, -1, 96,
+            NO_CONSTRUCTION, NO_INSTALLATION, Repeatable: false, HealingProfile: new(96, false, true));
+        healField = healField with { Cards = [combatHeal] };
+        var healBattle = Best(healField, 0);
+        Check(healBattle?.Sequence.Commands[0].Card == combatHeal
+            && healBattle.Sequence.Commands.Skip(1).Any(c => c.Action == AiAction.Attack),
+            "combat search restores a wounded unit's damage dice before firing when that beats attacking without supply");
+        var healedResult = TacticalProposalProjection.Apply(healField, healBattle, new(healField, CancellationToken.None, 100000));
+        Check(healedResult != null && healedResult.Money == healField.Money - combatHeal.Money
+            && healField.Areas[0].Units[0].Hp == 4 && healField.Areas[0].Units[0].Movement == 3,
+            "heal-and-fire projection pays once and leaves the original board HP AP and treasury untouched");
+        Check(Best(healField with { Money = 0 }, 0).Sequence.Commands.All(c => c.Card != combatHeal),
+            "combat supply is unavailable when its real cost cannot be paid");
+        var spentHealer = healField with { Areas = healField.Areas.Select(a => a.Id == 0
+            ? a with { Units = [healActor with { Movement = 0 }] } : a).ToArray() };
+        Check(Best(spentHealer, 0) == null,
+            "healing cannot invent an attack after all action points have been spent");
+        var volley = Board([[1], [0]], [0, 1], [Unit(62, 12, movement: 3, value: 10)],
+            [Unit(63, 8, hp: 500, value: 1000)]) with { AdaptivePlanning = true, PostAttackPlanning = true,
+                Policy = healField.Policy with { CombatDepth = 4 } };
+        var midHeal = combatHeal with { UnitKey = 62 };
+        var volleyPlan = Best(volley with { Cards = [midHeal] }, 0);
+        var volleyOrders = volleyPlan.Sequence.Commands.ToArray();
+        int supplyIndex = Array.FindIndex(volleyOrders, c => c.Card == midHeal);
+        Check(supplyIndex > 0 && volleyOrders.Take(supplyIndex).Any(c => c.Action == AiAction.Attack)
+            && volleyOrders.Skip(supplyIndex + 1).Any(c => c.Action == AiAction.Attack),
+            "combat search can fire first then supply wounded attackers and resume firing in the same plan");
         return checks;
     }
 }

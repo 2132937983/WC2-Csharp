@@ -1,0 +1,18 @@
+#! --scenario-editor conquest_11.xml --width 1136 --height 640
+wait 9
+editor-widget configurationToggle
+editor-widget countryTab
+editor-document mark
+editor-widget factionDelete
+editor-widget confirmNo
+editor-document check
+editor-widget factionDelete
+editor-widget confirmYes
+editor-expect countries 1
+editor-expect runtime-bound true
+editor-widget factionDelete
+editor-widget confirmYes
+editor-expect countries 0
+editor-expect runtime-bound true
+shot faction-empty
+exit

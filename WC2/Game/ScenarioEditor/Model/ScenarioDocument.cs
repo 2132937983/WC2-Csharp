@@ -345,6 +345,27 @@ public sealed class ScenarioDocument
         });
     }
 
+    public void DeleteFaction(string id)
+    {
+        var country = Runtime.Country(id) ?? throw new InvalidDataException("待删除的势力不存在");
+        EditRuntime(() =>
+        {
+            foreach (var area in Runtime.Areas.Where(a => ReferenceEquals(a.Country, country)))
+            {
+                foreach (var army in area.Armies)
+                    Runtime.ArmyTemplates.Remove(army);
+                area.Armies.Clear();
+                area.Country = null;
+                area.Authored = true;
+            }
+            Runtime.Countries.Remove(country);
+            Runtime.CountryTemplates.Remove(country);
+            foreach (var element in new[] { template.Root }.Concat(Runtime.CountryTemplates.Values)
+                .Concat(Runtime.ArmyTemplates.Values).Concat(Runtime.Areas.Where(a => a.Template != null).Select(a => a.Template)))
+                element.DescendantsAndSelf().Attributes("country").Where(a => a.Value == id).Remove();
+        });
+    }
+
     // 势力重排序
     public void ReorderFactions(IEnumerable<string> prefix)
     {

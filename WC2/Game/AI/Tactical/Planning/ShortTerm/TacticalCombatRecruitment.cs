@@ -38,7 +38,7 @@ internal static partial class TacticalCombatPlanner
                 if (count < 2) continue;
                 var active = new HashSet<int>(keys);
                 active.UnionWith(recruits.Select(u => u.Key));
-                var battle = Search(projected, active, pressure, quota, token, reads);
+                var battle = Search(projected, active, pressure, quota, token, reads, budget: budget);
                 // No abstract army-count bonus: every planned purchase must
                 // actually participate in this proposed battle sequence.
                 if (battle.Orders == null || recruits.Any(u => !battle.Orders.Any(c => c.UnitKey == u.Key))) continue;

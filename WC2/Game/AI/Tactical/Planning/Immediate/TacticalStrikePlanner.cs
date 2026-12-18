@@ -27,18 +27,30 @@ internal static class TacticalStrikePlanner
 
         // Exact for ordinary small dice ranges; bounded stratified samples for
         // large modded ranges. Every stack layer shares the same damage roll.
-        long outcomes = Math.Max(1, (long)strike.MaxAttack - strike.MinAttack + 1);
-        int samples = (int)Math.Min(16, outcomes);
         double value = 0;
-        for (int sample = 0; sample < samples; sample++)
+        int samples = 0;
+        foreach (long roll in Rolls(strike))
         {
-            long roll = strike.MinAttack + (2L * sample + 1) * outcomes / (2 * samples);
-            long damage = target.Installation == ANTIAIRCRAFT ? 3 * roll / 2
-                : target.Installation == RADAR ? 5 * roll / 2 : 5 * roll;
             value += Value(target, strike.Payload,
-                i => Math.Max(0, damage + i * damage / -5), elimination);
+                i => Damage(target, roll, i), elimination);
+            samples++;
         }
         return value / samples;
+    }
+
+    internal static IEnumerable<long> Rolls(TacticalStrikeProfile profile)
+    {
+        long outcomes = Math.Max(1, (long)profile.MaxAttack - profile.MinAttack + 1);
+        int samples = (int)Math.Min(16, outcomes);
+        for (int sample = 0; sample < samples; sample++)
+            yield return profile.MinAttack + (2L * sample + 1) * outcomes / (2 * samples);
+    }
+
+    internal static long Damage(TacticalArea target, long roll, int layer)
+    {
+        long damage = target.Installation == ANTIAIRCRAFT ? 3 * roll / 2
+            : target.Installation == RADAR ? 5 * roll / 2 : 5 * roll;
+        return Math.Max(0, damage + layer * damage / -5);
     }
 
     /// <summary>Nuclear removal bypasses armour and HP, so value the force it

@@ -14,7 +14,7 @@ internal sealed partial class TacticalOrderBatch
     /// Occupation, escort and other targets remain in their original plan.</summary>
     private bool DropCompletedStep(TacticalCommand command)
     {
-        if (command.Action == AiAction.Attack && !HasDefender(command.Target)
+        if ((command.Action == AiAction.Attack || command.Card?.Category == AiSpend.Strike) && !HasDefender(command.Target)
             || command.Action == AiAction.Move && command.FiringTarget >= 0 && !HasDefender(command.FiringTarget))
         {
             commands.RemoveAt(0);

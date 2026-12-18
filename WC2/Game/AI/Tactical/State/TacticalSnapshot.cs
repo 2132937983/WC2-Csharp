@@ -1,7 +1,13 @@
 namespace WC2.AI;
 
-internal enum AiSpend { Reinforcement, Construction, Enhancement, Fortification, Strike }
-internal enum AiAction { Move, Attack, Front, Hold, Card }
+internal enum AiSpend
+{
+    Reinforcement, Construction, Enhancement, Fortification, Strike
+}
+internal enum AiAction
+{
+    Move, Attack, Front, Hold, Card
+}
 
 /// <summary>Worker-owned copied data. No live CArea/CArmy/CCountry, renderer or RNG
 /// is reachable from this graph. Definitions are deep copies shared read-only by workers.</summary>
@@ -22,7 +28,15 @@ internal sealed record TacticalCard(int Id, int Area, int Slot, int UnitKey, AiS
     TacticalStrikeProfile Strike = null, TacticalImprovement Improvement = null,
     TacticalDeploymentProfile Deployment = null, TacticalRecruitmentOptions RecruitmentOptions = null,
     TacticalRecruitmentOptions LandingRecruitments = null, TacticalFootholdOptions Footholds = null,
-    bool Repeatable = true);
+    bool Repeatable = true, TacticalHealingProfile HealingProfile = null);
+
+internal sealed record TacticalHealingProfile(int Amount, bool Percent, bool All)
+{
+    internal TacticalUnit Apply(TacticalUnit unit) => unit with
+    {
+        Hp = (int)Math.Min(unit.MaxHp, unit.Hp + (Percent ? (long)Amount * unit.MaxHp / 100 : Amount))
+    };
+}
 
 internal sealed record TacticalFootholdOption(int MoveDestination, int Site, TacticalCard Build, TacticalRecruitmentOptions Recruits,
     TacticalCard[] BuildChain = null, TacticalCard[] AirOperations = null, int ProjectedCity = -1,
@@ -39,7 +53,8 @@ internal sealed class TacticalFootholdOptions(IEnumerable<TacticalFootholdOption
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var option in Options) hash.Add(option);
+        foreach (var option in Options)
+            hash.Add(option);
         return hash.ToHashCode();
     }
 }
@@ -63,7 +78,8 @@ internal sealed class TacticalImprovement(IEnumerable<TacticalUnit> units) : IEq
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var unit in units) hash.Add(unit);
+        foreach (var unit in units)
+            hash.Add(unit);
         return hash.ToHashCode();
     }
 }
@@ -76,16 +92,23 @@ internal sealed record TacticalResourceDemand(double Money, double Industry);
 internal sealed record TacticalRecruitCost(int CardId, int ArmyId, int Money, int Industry, double Power,
     TacticalUnit Recruit = null, bool Repeatable = true);
 
-internal sealed class TacticalRecruitmentOptions(IEnumerable<TacticalRecruitCost> choices) : IEquatable<TacticalRecruitmentOptions>
+internal sealed class TacticalRecruitmentOptions : IEquatable<TacticalRecruitmentOptions>
 {
-    private readonly TacticalRecruitCost[] choices = choices.ToArray();
-    internal IReadOnlyList<TacticalRecruitCost> Choices => Array.AsReadOnly(choices);
+    private readonly TacticalRecruitCost[] choices;
+    private readonly IReadOnlyList<TacticalRecruitCost> view;
+    internal TacticalRecruitmentOptions(IEnumerable<TacticalRecruitCost> choices)
+    {
+        this.choices = choices.ToArray();
+        view = Array.AsReadOnly(this.choices);
+    }
+    internal IReadOnlyList<TacticalRecruitCost> Choices => view;
     public bool Equals(TacticalRecruitmentOptions other) => other != null && choices.SequenceEqual(other.choices);
     public override bool Equals(object obj) => obj is TacticalRecruitmentOptions other && Equals(other);
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var choice in choices) hash.Add(choice);
+        foreach (var choice in choices)
+            hash.Add(choice);
         return hash.ToHashCode();
     }
 }
@@ -107,13 +130,17 @@ internal sealed record TacticalSnapshot(int Country, int Alliance, int Turn, lon
     TacticalEnemyProduction[] EnemyProduction = null,
     Dictionary<int, TacticalFootholdOptions> ExpansionSites = null, TacticalTopologyIndex Topology = null,
     TacticalCard[] CoverRecruits = null, Dictionary<int, TacticalFootholdOptions> LocalProductionSites = null,
-    int LandingArmorReferenceHp = 130, TacticalLandingAccess LandingAccess = null);
+    int LandingArmorReferenceHp = 130, TacticalLandingAccess LandingAccess = null, TacticalMaritimeFunding MaritimeFunding = null,
+    TacticalRecoveryOption[] RecoveryOptions = null, TacticalRecoveryReserve RecoveryReserve = null,
+    TacticalLandingRegion LandingRegion = null);
+
+internal sealed record TacticalRecoveryOption(TacticalCard Card, int ReadyIn);
 
 internal sealed record TacticalProposal(AiAction Action, int Source, int Target, int Slot,
     int UnitKey, double Score, string Reason, TacticalCard Card = null, int Destination = -1,
     TacticalSequence Sequence = null, int EncirclementTarget = -1, bool ResolvesBlindSpot = false,
     bool MaritimePriority = false, int OperationPriority = 0, int ConvoyRendezvous = -1, bool CoordinatedConvoy = false,
-    int FootholdTarget = -1);
+    int FootholdTarget = -1, int NavalRegion = -1, bool PortOccupation = false);
 
 /// <summary>A small, detached executable plan. Unit identity survives stack changes;
 /// actual location, damage, movement and range are checked again after every action.</summary>
@@ -121,7 +148,7 @@ internal sealed record TacticalCommand(AiAction Action, int Source, int Target, 
     int Destination = -1, double ExpectedCounter = 0, double ExpectedDeath = 0, TacticalCard Card = null,
     bool Embarkation = false, int EncirclementTarget = -1, int ProducesUnitKey = -1,
     int ReviewRecruitTarget = -1, int FiringTarget = -1, bool RequiresSparseEnemyArea = false,
-    int LandingBypassTarget = -1);
+    int LandingBypassTarget = -1, bool RequiresEmbarkEscort = false);
 
 /// <summary>Immutable value equality keeps deterministic/cached plans comparable.</summary>
 internal sealed class TacticalSequence(IEnumerable<TacticalCommand> commands) : IEquatable<TacticalSequence>
@@ -133,14 +160,15 @@ internal sealed class TacticalSequence(IEnumerable<TacticalCommand> commands) : 
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        foreach (var command in commands) hash.Add(command);
+        foreach (var command in commands)
+            hash.Add(command);
         return hash.ToHashCode();
     }
 }
 
 internal sealed record TacticalPlan(TacticalProposal[] Proposals, int Zones, int Visited,
     double Milliseconds, TacticalPlanningCache Cache = null, int ReusedZones = 0, int ReusedThreats = 0,
-    AiCampaignState CampaignState = null);
+    AiCampaignState CampaignState = null, TacticalLandingRegion LandingRegion = null);
 
 internal static class TacticalDefinitions
 {
@@ -155,16 +183,27 @@ internal static class TacticalDefinitions
         var c = source.combat;
         return new ArmyDef
         {
-            id = source.id, name = source.name, unitType = source.unitType, armyType = source.armyType,
-            hp = source.hp, movement = source.movement, minAttack = source.minAttack, maxAttack = source.maxAttack,
-            weaponType = source.weaponType, armorType = source.armorType, isNavy = source.IsNavy(),
+            id = source.id,
+            name = source.name,
+            unitType = source.unitType,
+            armyType = source.armyType,
+            hp = source.hp,
+            movement = source.movement,
+            minAttack = source.minAttack,
+            maxAttack = source.maxAttack,
+            weaponType = source.weaponType,
+            armorType = source.armorType,
+            isNavy = source.IsNavy(),
             combat = new ArmyCombatRules
             {
-                attack = c.attack.Clone(), counter = c.counter.Clone(), traits = c.traits,
+                attack = c.attack.Clone(),
+                counter = c.counter.Clone(),
+                traits = c.traits,
                 movementRestoreAfterKill = c.movementRestoreAfterKill,
                 constructionLevelDegrade = c.constructionLevelDegrade,
                 constructionLevelDegradeChance = c.constructionLevelDegradeChance,
-                attackDamageRates = Rates(c.attackDamageRates), counterDamageRates = Rates(c.counterDamageRates),
+                attackDamageRates = Rates(c.attackDamageRates),
+                counterDamageRates = Rates(c.counterDamageRates),
                 receivedAttackDamageRates = Rates(c.receivedAttackDamageRates),
                 receivedCounterDamageRates = Rates(c.receivedCounterDamageRates)
             }

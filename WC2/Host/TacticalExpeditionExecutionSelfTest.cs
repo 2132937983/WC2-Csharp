@@ -213,8 +213,20 @@ internal static class TacticalExpeditionExecutionSelfTest
             var counterTroop = Army(992020, 1000); counterTroop.minAttack = counterTroop.maxAttack = 100;
             var counterDraft = new DraftArmyEffectDef { type = "draft-army", armyTypeId = counterTroop.id };
             counterDraft.conditions.Add(new TargetAreaLevelConditionDef
-                { kind = AreaLevelKind.INDUSTRY, operation = NumericConditionOperator.GREATER_THAN, value = 0 });
+            { kind = AreaLevelKind.INDUSTRY, operation = NumericConditionOperator.GREATER_THAN, value = 0 });
             var counterRecruit = Card(992021, 30, ARMY_TYPE_CARD, counterDraft);
+            var controlWeakNavy = Army(992030, 120, true); controlWeakNavy.minAttack = controlWeakNavy.maxAttack = 1;
+            var controlEnemyNavy = Army(992031, 200, true); controlEnemyNavy.minAttack = controlEnemyNavy.maxAttack = 20;
+            var controlStrongNavy = Army(992032, 1600, true); controlStrongNavy.minAttack = controlStrongNavy.maxAttack = 60;
+            var controlDraft = Card(992033, 120, NAVY_TYPE_CARD,
+                new DraftArmyEffectDef { type = "draft-army", armyTypeId = controlStrongNavy.id });
+            var strategyPayload = Army(992050, 100); strategyPayload.minAttack = strategyPayload.maxAttack = 5;
+            var strategyStrike = Card(992051, 10, AIR_FORCE_TYPE_CARD, new StrategicStrikeEffectDef
+            { type = "strategic-strike", armyTypeId = strategyPayload.id, payload = COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE });
+            var conquestArmy = Army(992052, 500); conquestArmy.minAttack = conquestArmy.maxAttack = 40;
+            var conquestDefender = Army(992053, 20); conquestDefender.minAttack = conquestDefender.maxAttack = 1;
+            var groupHeal = Card(992054, 10, DEVELOPMENT_TYPE_CARD, new ArmyHealthEffectDef
+            { type = "buff-army", target = BuffArmyTarget.ALL, packedAmount = 0x8064 });
             definitions.resolvedCardTabVariants[0] = [baselineCards, [], [], [], []];
             // v5 must price the opponent's capture -> upgrade -> newborn chain
             // through these same native conditions, not a fabricated cost table.
@@ -242,33 +254,151 @@ internal static class TacticalExpeditionExecutionSelfTest
             definitions.resolvedCardTabVariants[0] = [baselineCards, [], [], [], []];
             foreach (var pacing in new[] { (Skip: false, Time: 1 / 60f), (Skip: true, Time: 1f) })
             {
+                foreach (var defeat in new[] { DEFEAT_TYPE.LAND, DEFEAT_TYPE.CORE })
+                {
+                    var conqueror = Layout(false, pacing.Skip, conquestArmy);
+                    conqueror.Ai = new("tactical-v5", new());
+                    var loser = manager.allCountry[1]; loser.defeatType = defeat;
+                    scene.GetArea(2).info.areaType = NORMAL;
+                    if (defeat == DEFEAT_TYPE.LAND) { loser.RemoveArea(2); scene.GetArea(2).country = null; }
+                    scene.adjoin[0] = 2; scene.adjoin[1] = 1; scene.adjoin[2] = 3;
+                    scene.adjoin[3 * 17] = 2; scene.adjoin[3 * 17 + 1] = 0; scene.adjoin[3 * 17 + 2] = 2;
+                    scene.GetArea(3).ClearAllArmy();
+                    for (int index = 0; index < 2; index++)
+                    {
+                        var unit = new CArmy(); unit.Init(conquestDefender, loser); unit.active = true;
+                        scene.GetArea(3).AddArmy(unit, false);
+                    }
+                    var remoteShip = new CArmy(); remoteShip.Init(controlWeakNavy, loser); remoteShip.active = true;
+                    scene.GetArea(1).AddArmy(remoteShip, false);
+                    definitions.resolvedCardTabVariants[0] = [[], [], [], [], []];
+                    for (int shot = 0; shot < 2; shot++)
+                    {
+                        using var conquestCapture = Capture(conqueror);
+                        var unit = conquestCapture.Snapshot.Areas[0].Units[0];
+                        var proposal = new TacticalProposal(AiAction.Attack, 0, 3, 0, unit.Key, 1, "native conquest sequence",
+                            Sequence: new([new(AiAction.Attack, 0, 3, unit.Key)]));
+                        Check(Execute(conqueror, conquestCapture, proposal, pacing.Time) == 1,
+                            $"skip={pacing.Skip}, {defeat}, shot={shot}: conquest uses exactly one native attack per defender");
+                        if (shot == 0) Check(scene.GetArea(3).armyCount == 1 && scene.GetArea(1).armyCount == 1,
+                            $"skip={pacing.Skip}, {defeat}: the first real defender death does not defeat its country or erase the navy");
+                    }
+                    Check(scene.GetArea(3).country == conqueror && scene.GetArea(1).armyCount == 0 && scene.GetArea(1).country == null
+                        && (defeat != DEFEAT_TYPE.CORE || scene.GetArea(2).country == conqueror),
+                        $"skip={pacing.Skip}, {defeat}: real final occupation matches predicted navy removal and territory settlement");
+                }
+                foreach (bool earlyKill in new[] { false, true })
+                {
+                    var strategyOwner = Layout(false, pacing.Skip, troop);
+                    strategyOwner.Ai = new("tactical-v5", new());
+                    scene.GetArea(0).info.constructionType = AIRPORT;
+                    scene.GetArea(0).info.constructionLevel = 1;
+                    scene.GetArea(3).info.armyPos[0] = 200;
+                    var targetUnit = scene.GetArea(3).GetArmy(0);
+                    targetUnit.hp = earlyKill ? 20 : 120;
+                    int expectedHp = targetUnit.hp;
+                    definitions.resolvedCardTabVariants[0] = [[strategyStrike.id], [], [], [], []];
+                    using var strategyCapture = Capture(strategyOwner);
+                    var option = strategyCapture.Snapshot.Cards.First(c => c.Id == (int)strategyStrike.id);
+                    int money = strategyOwner.money;
+                    var proposal = new TacticalProposal(AiAction.Card, 3, 3, 0, -1, 0, "verified strategic attack sequence", option,
+                        Sequence: new([new(AiAction.Card, 3, 3, -1, Card: option), new(AiAction.Card, 3, 3, -1, Card: option)]));
+                    int executed = Execute(strategyOwner, strategyCapture, proposal, pacing.Time);
+                    int attacks = earlyKill ? 1 : 2;
+                    Check(executed == attacks && strategyOwner.money == money - attacks * option.Money
+                        && (earlyKill ? scene.GetArea(3).armyCount == 0 : targetUnit.hp == expectedHp - 50),
+                        $"skip={pacing.Skip}, earlyKill={earlyKill}: strategic attack sequences pay and damage exactly once per executed shot and retire obsolete shots");
+                }
+                definitions.resolvedCardTabVariants[0] = [baselineCards, [], [], [], []];
+                var navalOwner = Layout(true, pacing.Skip, troop);
+                navalOwner.Ai = new("tactical-v5", new() { SeaControlPlanningNodes = 65536 });
+                navalOwner.AiCampaign = new() { Operations = [new(AiOperationKind.Landing, 0, 3, 0, 0, 10, 0)] };
+                manager.allCountry[1].RemoveArea(1); navalOwner.AddArea(1); scene.GetArea(1).country = navalOwner;
+                scene.GetArea(2).info.sea = true;
+                scene.GetArea(2).info.areaType = NORMAL;
+                var coastalArmy = scene.GetArea(0).GetArmy(0); coastalArmy.AddCard(CARRIER);
+                var spareArmy = new CArmy(); spareArmy.Init(troop, navalOwner); spareArmy.active = true; spareArmy.AddCard(CARRIER);
+                scene.GetArea(0).AddArmy(spareArmy, true);
+                var weakNavy = new CArmy(); weakNavy.Init(controlWeakNavy, navalOwner); weakNavy.active = true;
+                scene.GetArea(1).AddArmy(weakNavy, true);
+                var hostileNavy = new CArmy(); hostileNavy.Init(controlEnemyNavy, manager.allCountry[1]); hostileNavy.active = true;
+                scene.GetArea(2).AddArmy(hostileNavy, true);
+                definitions.resolvedCardTabVariants[0] = [[controlDraft.id], [], [], [], []];
+                int navalCost = navalOwner.GetCardPrice(controlDraft), navalIndustry = navalOwner.GetCardIndustry(controlDraft);
+                using (var navalCapture = Capture(navalOwner))
+                {
+                    var planning = TacticalLongTermPlanning.Prepare(navalCapture.Snapshot, CancellationToken.None);
+                    Check(planning.Campaign.LandingGoal == 3 && !planning.Campaign.SeaControl.LandingReady,
+                        $"skip={pacing.Skip}: real naval inferiority defers an otherwise valid persistent landing");
+                    var draftNavy = TacticalSeaControlPlanner.Plan(planning, new(), CancellationToken.None).First(p => p.Card?.Id == (int)controlDraft.id);
+                    Check(Execute(navalOwner, navalCapture, draftNavy, pacing.Time) == 1
+                        && navalOwner.money == 1000 - navalCost && navalOwner.industry == 500 - navalIndustry
+                        && scene.GetArea(1).armyCount == 2 && navalOwner.GetCardTimes((int)controlDraft.id) == 1,
+                        $"skip={pacing.Skip}: a real matchup-selected fleet reinforcement pays native prices exactly once");
+                }
+                using (var navalCapture = Capture(navalOwner))
+                {
+                    var planning = TacticalLongTermPlanning.Prepare(navalCapture.Snapshot, CancellationToken.None);
+                    Check(planning.Campaign.SeaControl.LandingReady,
+                        $"skip={pacing.Skip}: only the actually spawned navy releases the naval superiority requirement");
+                    var attackNavy = TacticalSeaControlPlanner.Plan(planning, new(), CancellationToken.None)
+                        .First(p => p.Action == AiAction.Attack && p.Target == 2);
+                    Check(Execute(navalOwner, navalCapture, attackNavy, pacing.Time) == 1 && hostileNavy.hp <= 0
+                        && navalOwner.money == 1000 - navalCost && scene.GetArea(0).armyCount == 2,
+                        $"skip={pacing.Skip}: assigned naval fire uses the normal battle pipeline while invasion troops remain ashore");
+                }
+                using (var navalCapture = Capture(navalOwner))
+                {
+                    var planning = TacticalLongTermPlanning.Prepare(navalCapture.Snapshot, CancellationToken.None);
+                    planning = planning with { GarrisonReserved = [planning.Areas[0].Units.Last().Key] };
+                    var departure = TacticalMaritimeOffensive.Plan(new(planning, CancellationToken.None), new double[4], new());
+                    departure = planning.Campaign.SeaControl.Protect(departure);
+                    Check(departure != null && departure.Sequence.Commands.Any(c => c.Embarkation && c.RequiresEmbarkEscort)
+                        && planning.Campaign.Allows(departure) && Execute(navalOwner, navalCapture, departure, pacing.Time) == 1
+                        && scene.GetArea(0).armyCount == 1 && scene.GetArea(1).armyCount == 2,
+                        $"skip={pacing.Skip}: invasion embarks straight into existing naval cover after control is adequate");
+                }
+                var departureSpare = new CArmy(); departureSpare.Init(troop, navalOwner);
+                departureSpare.active = true; departureSpare.AddCard(CARRIER); scene.GetArea(0).AddArmy(departureSpare, true);
+                using (var navalCapture = Capture(navalOwner))
+                {
+                    var army = scene.GetArea(0).GetArmy(0);
+                    int key = navalCapture.Bindings.Single(p => ReferenceEquals(p.Value, army)).Key;
+                    var departure = new TacticalProposal(AiAction.Move, 0, 1, 0, key, 100, "promised escort departure", Destination: 1,
+                        Sequence: new([new(AiAction.Move, 0, 1, key, 1, Embarkation: true, RequiresEmbarkEscort: true)]));
+                    foreach (var navyUnit in Enumerable.Range(0, scene.GetArea(1).armyCount).Select(scene.GetArea(1).GetArmy).Where(u => u.IsNavy()).ToArray())
+                        scene.GetArea(1).RemoveArmy(navyUnit);
+                    Check(Execute(navalOwner, navalCapture, departure, pacing.Time) == 0 && scene.GetArea(0).armyCount == 2,
+                        $"skip={pacing.Skip}: missing promised naval cover cancels live embarkation instead of stranding a passenger offshore");
+                }
+                definitions.resolvedCardTabVariants[0] = [baselineCards, [], [], [], []];
                 foreach (int required in new[] { 2, 3 })
                 {
-                var stagedOwner = Layout(false, pacing.Skip, troop);
-                stagedOwner.Ai = new("tactical-v5", new());
-                scene.adjoin[0] = 1; scene.adjoin[1] = 3;
-                scene.adjoin[3 * 17] = 1; scene.adjoin[3 * 17 + 1] = 0;
-                scene.GetArea(3).GetArmy(0).hp = 1;
-                for (int index = 1; index < required; index++)
-                {
-                    var nextDefender = new CArmy(); nextDefender.Init(troop, manager.allCountry[1]); nextDefender.hp = 1;
-                    scene.GetArea(3).AddArmy(nextDefender, true);
-                }
-                using (var capture = Capture(stagedOwner))
-                {
-                    var preview = capture.PreviewDraft(recruit, troop, scene.GetArea(0), 1);
-                    var planned = Enumerable.Range(0, 3).Select(i => preview with { Key = -5000 + i }).ToArray();
-                    var purchase = new TacticalCard((int)recruit.id, 0, 0, -1, AiSpend.Reinforcement,
-                        stagedOwner.GetCardPrice(recruit), stagedOwner.GetCardIndustry(recruit), troop.id, 100, -1, 0,
-                        NO_CONSTRUCTION, NO_INSTALLATION, Recruit: preview);
-                    var shots = planned.Select(u => new TacticalCommand(AiAction.Attack, 0, 3, u.Key)).ToArray();
-                    var proposal = new TacticalProposal(AiAction.Card, 0, 0, 0, -1, 100, "staged production probe", purchase,
-                        Sequence: TacticalCombatPlanner.RecruitmentOrders([purchase, purchase, purchase], planned, shots, 2));
-                    int actions = Execute(stagedOwner, capture, proposal, pacing.Time);
-                    Check(actions == required * 2 && stagedOwner.GetCardTimes((int)recruit.id) == required
-                        && stagedOwner.money == 1000 - required * purchase.Money && scene.GetArea(3).country == stagedOwner,
-                        $"skip={pacing.Skip}: staged plan uses {required} real recruits and charges only the units still needed");
-                }
+                    var stagedOwner = Layout(false, pacing.Skip, troop);
+                    stagedOwner.Ai = new("tactical-v5", new());
+                    scene.adjoin[0] = 1; scene.adjoin[1] = 3;
+                    scene.adjoin[3 * 17] = 1; scene.adjoin[3 * 17 + 1] = 0;
+                    scene.GetArea(3).GetArmy(0).hp = 1;
+                    for (int index = 1; index < required; index++)
+                    {
+                        var nextDefender = new CArmy(); nextDefender.Init(troop, manager.allCountry[1]); nextDefender.hp = 1;
+                        scene.GetArea(3).AddArmy(nextDefender, true);
+                    }
+                    using (var capture = Capture(stagedOwner))
+                    {
+                        var preview = capture.PreviewDraft(recruit, troop, scene.GetArea(0), 1);
+                        var planned = Enumerable.Range(0, 3).Select(i => preview with { Key = -5000 + i }).ToArray();
+                        var purchase = new TacticalCard((int)recruit.id, 0, 0, -1, AiSpend.Reinforcement,
+                            stagedOwner.GetCardPrice(recruit), stagedOwner.GetCardIndustry(recruit), troop.id, 100, -1, 0,
+                            NO_CONSTRUCTION, NO_INSTALLATION, Recruit: preview);
+                        var shots = planned.Select(u => new TacticalCommand(AiAction.Attack, 0, 3, u.Key)).ToArray();
+                        var proposal = new TacticalProposal(AiAction.Card, 0, 0, 0, -1, 100, "staged production probe", purchase,
+                            Sequence: TacticalCombatPlanner.RecruitmentOrders([purchase, purchase, purchase], planned, shots, 2));
+                        int actions = Execute(stagedOwner, capture, proposal, pacing.Time);
+                        Check(actions == required * 2 && stagedOwner.GetCardTimes((int)recruit.id) == required
+                            && stagedOwner.money == 1000 - required * purchase.Money && scene.GetArea(3).country == stagedOwner,
+                            $"skip={pacing.Skip}: staged plan uses {required} real recruits and charges only the units still needed");
+                    }
                 }
                 var deterministicOwner = Layout(false, pacing.Skip, troop);
                 deterministicOwner.Ai = new("tactical-v5", new());
@@ -568,8 +698,12 @@ internal static class TacticalExpeditionExecutionSelfTest
                 {
                     var nation = id == 0 ? breakoutOwner : id == 4 ? neutralGoal : manager.allCountry[1];
                     nation.areaIdList.Add(id);
-                    scene.areaList.Add(new CArea { id = id, country = nation,
-                        info = new AreaInfo { enable = true, areaType = NORMAL, armyPos = [id * 100, 0], constructionPos = [id * 100, 0] } });
+                    scene.areaList.Add(new CArea
+                    {
+                        id = id,
+                        country = nation,
+                        info = new AreaInfo { enable = true, areaType = NORMAL, armyPos = [id * 100, 0], constructionPos = [id * 100, 0] }
+                    });
                     scene.adjoin[id * 17] = breakoutLinks[id].Length;
                     for (int edge = 0; edge < breakoutLinks[id].Length; edge++) scene.adjoin[id * 17 + edge + 1] = breakoutLinks[id][edge];
                 }
@@ -656,9 +790,18 @@ internal static class TacticalExpeditionExecutionSelfTest
                     for (int id = 0; id < 9; id++)
                     {
                         var nation = id == 0 ? relayOwner : id % 2 == 0 ? secondEnemy : manager.allCountry[1];
-                        var area = new CArea { id = id, country = nation,
-                            info = new AreaInfo { enable = true, areaType = id == 8 ? LARGE_CITY : NORMAL,
-                                armyPos = [id * 100, 0], constructionPos = [id * 100, 0] } };
+                        var area = new CArea
+                        {
+                            id = id,
+                            country = nation,
+                            info = new AreaInfo
+                            {
+                                enable = true,
+                                areaType = id == 8 ? LARGE_CITY : NORMAL,
+                                armyPos = [id * 100, 0],
+                                constructionPos = [id * 100, 0]
+                            }
+                        };
                         nation.areaIdList.Add(id); scene.areaList.Add(area);
                         int[] links = new[] { id - 1, id + 1 }.Where(n => n >= 0 && n < 9).ToArray();
                         scene.adjoin[id * 17] = links.Length;
@@ -686,9 +829,15 @@ internal static class TacticalExpeditionExecutionSelfTest
                                 $"skip={pacing.Skip}: changed live enemy density cancels relay production before spending or handing over a new factory");
                             continue;
                         }
-                        var noNewbornMoves = relayCapture.Snapshot with { ExpansionSites = relayCapture.Snapshot.ExpansionSites.ToDictionary(p => p.Key,
-                            p => new TacticalFootholdOptions(p.Value.Options.Select(o => o with { Recruits = new(o.Recruits.Choices.Select(c => c with
-                                { Recruit = c.Recruit with { Movement = 0, Active = false } })) }))) };
+                        var noNewbornMoves = relayCapture.Snapshot with
+                        {
+                            ExpansionSites = relayCapture.Snapshot.ExpansionSites.ToDictionary(p => p.Key,
+                            p => new TacticalFootholdOptions(p.Value.Options.Select(o => o with
+                            {
+                                Recruits = new(o.Recruits.Choices.Select(c => c with
+                                { Recruit = c.Recruit with { Movement = 0, Active = false } }))
+                            })))
+                        };
                         var blockedRelay = TacticalExpansionRelayPlanner.Plan(noNewbornMoves, new(), CancellationToken.None);
                         Check(blockedRelay == null || blockedRelay.Sequence.Commands.All(c => c.Card == null),
                             "relay plans never assume that a newborn unable to act can continue the route");
@@ -789,8 +938,13 @@ internal static class TacticalExpeditionExecutionSelfTest
                     scene.Update(0);
                     Check(scene.LastAnimationScanCount == 0, "a settled skip tick does not rescan idle areas");
                     var replacementDraft = new CArmy(); replacementDraft.Init(troop, animationOwner);
-                    var replacementArea = new CArea { id = 0, country = animationOwner,
-                        armyDrafting = replacementDraft, draftingArmyOffset = -1 };
+                    var replacementArea = new CArea
+                    {
+                        id = 0,
+                        country = animationOwner,
+                        armyDrafting = replacementDraft,
+                        draftingArmyOffset = -1
+                    };
                     scene.areaList[0] = replacementArea;
                     scene.Update(1);
                     Check(replacementArea.armyDrafting == null && replacementArea.GetArmyIdx(replacementDraft) >= 0,
@@ -825,8 +979,11 @@ internal static class TacticalExpeditionExecutionSelfTest
                     scene.GetArea(0).AddArmy(reserve, true);
                     using var bypassCapture = Capture(owner);
                     var bypassBoard = bypassCapture.Snapshot;
-                    bypassBoard = bypassBoard with { LandingAccess = TacticalLandingAccess.Resolve(bypassBoard),
-                        Maritime = TacticalMaritimeCampaign.Assess(bypassBoard, CancellationToken.None) };
+                    bypassBoard = bypassBoard with
+                    {
+                        LandingAccess = TacticalLandingAccess.Resolve(bypassBoard),
+                        Maritime = TacticalMaritimeCampaign.Assess(bypassBoard, CancellationToken.None)
+                    };
                     bypassBoard = bypassBoard with { Campaign = new(bypassBoard, CancellationToken.None) };
                     Check(bypassBoard.Campaign.LandingGoal == 2
                         && TacticalTransportPlanner.HasLandObjective(new(bypassBoard, CancellationToken.None),
@@ -921,8 +1078,10 @@ internal static class TacticalExpeditionExecutionSelfTest
                             }).ToArray()
                         }
                     };
-                    var proposal = new TacticalExpeditionPlanner(baseline, new double[4], CancellationToken.None)
+                    var proposal = new TacticalExpeditionPlanner(baseline with { PersistentPlanning = true }, new double[4], CancellationToken.None)
                         .Plan(new()).First(p => p.Reason.Contains("build airfield") && p.Sequence.Commands.Count == 3);
+                    Check(proposal.FootholdTarget == 2 && !TacticalAiController.CompleteReachedFoothold(owner, scene, 2, manager.currentTurnNumMinusOne),
+                        "airport-first airdrop carries the expansion target but cannot complete before actual deployment");
                     int airActions = Execute(owner, capture, proposal, pacing.Time);
                     Check(airActions == 3 && owner.GetNumAirport() == 1
                         && scene.GetArea(2).country == owner && scene.GetArea(2).armyCount == 2,
@@ -931,6 +1090,10 @@ internal static class TacticalExpeditionExecutionSelfTest
                         && owner.GetCardTimes((int)build.id) == 1 && owner.GetCardTimes((int)drop.id) == 1
                         && owner.GetCardTimes((int)recruit.id) == 1,
                         "airport, airlift and beachhead recruitment charge exactly their combined real prices");
+                    owner.Ai = new("tactical-v5", new());
+                    Check(TacticalAiController.CompleteReachedFoothold(owner, scene, proposal.FootholdTarget, manager.currentTurnNumMinusOne)
+                        && owner.AiCampaign.Operations.Any(o => o.Kind == AiOperationKind.BridgeheadExpansion && o.Target == 2),
+                        "actual airport-first airborne capture creates the same persistent expansion task as a sea landing");
                 }
                 owner = Layout(true, pacing.Skip, troop);
                 scene.GetArea(0).info.areaType = NORMAL;
@@ -1381,9 +1544,9 @@ internal static class TacticalExpeditionExecutionSelfTest
                 using (var refreshed = Capture(owner))
                 {
                     var next = TacticalPlanner.Plan(refreshed.Snapshot, new(), CancellationToken.None);
-                    Check(!next.CampaignState.Operations.Any(o => o.Kind == AiOperationKind.Landing)
+                    Check(next.CampaignState.Operations.Where(o => o.Kind == AiOperationKind.Landing).All(o => o.SecondFront && o.Origin == 0)
                         && next.CampaignState.Operations.Any(o => o.Kind == AiOperationKind.BridgeheadExpansion && o.Target == 2),
-                        $"skip={pacing.Skip}: an open direct land front suppresses a redundant new landing while the third-party bridgehead develops independently");
+                        $"skip={pacing.Skip}: a direct land front suppresses ordinary redundant voyages while a separate safe island may open a verified second front");
                 }
                 owner = Foothold(CITY);
                 definitions.resolvedCardTabVariants[0] = [[city.id, cityRecruit.id, recruit.id], [], [], [], []];
@@ -1439,6 +1602,79 @@ internal static class TacticalExpeditionExecutionSelfTest
                         && scene.GetArea(5).country == owner && scene.GetArea(5).armyCount > 0
                         && owner.money == 1000 - money && owner.industry == 500 - industry && owner.GetCardTimes((int)drop.id) == 1,
                         $"skip={pacing.Skip}: a real sea capture immediately operates its captured airport and continues the airborne foothold chain");
+                }
+                owner = Layout(false, pacing.Skip, troop);
+                owner.Ai = new("tactical-v5", new());
+                definitions.resolvedCardTabVariants[0] = [[recruit.id], [], [], [], []];
+                scene.GetArea(0).ClearAllArmy();
+                foreach (int id in new[] { 1, 2 })
+                {
+                    manager.allCountry[1].RemoveArea(id); owner.AddArea(id); scene.GetArea(id).country = owner;
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    var passenger = new CArmy(); passenger.Init(troop, owner); passenger.AddCard(CARRIER); passenger.active = true;
+                    scene.GetArea(1).AddArmy(passenger, true);
+                }
+                using (var capture = Capture(owner))
+                {
+                    var passengers = capture.Snapshot.Areas[1].Units;
+                    var commands = passengers.Select(u => new TacticalCommand(AiAction.Move, 1, 2, u.Key, 2)).ToArray();
+                    var proposal = new TacticalProposal(AiAction.Move, 1, 2, 0, passengers[0].Key, 1, "native batch bound",
+                        Destination: 2, Sequence: new(commands));
+                    Check(Execute(owner, capture, proposal, pacing.Time) == 2 && scene.GetArea(2).armyCount == 2
+                        && scene.GetArea(1).armyCount == 1, $"skip={pacing.Skip}: native landing execution stops at the configured batch size");
+                }
+                using (var capture = Capture(owner))
+                {
+                    var passenger = capture.Snapshot.Areas[1].Units.Single();
+                    var proposal = new TacticalProposal(AiAction.Move, 1, 2, 0, passenger.Key, 1, "native next batch",
+                        Destination: 2, Sequence: new([new(AiAction.Move, 1, 2, passenger.Key, 2)]));
+                    Check(Execute(owner, capture, proposal, pacing.Time) == 1 && scene.GetArea(2).armyCount == 3
+                        && owner.CheckCardTargetArea(recruit, 2),
+                        "a later native batch lands again during the same turn and retains an immediately usable recruit slot");
+                }
+                owner = Layout(false, pacing.Skip, troop);
+                owner.Ai = new("tactical-v5", new());
+                definitions.resolvedCardTabVariants[0] = [[groupHeal.id], [], [], [], []];
+                scene.GetArea(0).GetArmy(0).hp = 20;
+                manager.allCountry[1].RemoveArea(1); owner.AddArea(1); scene.GetArea(1).country = owner;
+                scene.GetArea(1).info.sea = false;
+                var woundedNeighbor = new CArmy(); woundedNeighbor.Init(troop, owner); woundedNeighbor.hp = 20; woundedNeighbor.active = true;
+                var healthyGuard = new CArmy(); healthyGuard.Init(troop, owner); healthyGuard.active = true;
+                scene.GetArea(1).AddArmy(woundedNeighbor, true); scene.GetArea(1).AddArmy(healthyGuard, true);
+                using (var capture = Capture(owner))
+                {
+                    var snapshot = capture.Snapshot;
+                    var pressure = new double[4];
+                    var proposal = TacticalHealingGatherPlanner.Plan(snapshot, pressure, new(),
+                        new(snapshot, pressure, CancellationToken.None), CancellationToken.None).First();
+                    Check(Execute(owner, capture, proposal, pacing.Time) == 2 && scene.GetArea(0).armyCount == 2
+                        && scene.GetArea(0).GetArmy(0).hp == troop.hp && woundedNeighbor.hp == woundedNeighbor.maxHp
+                        && scene.GetArea(1).armyCount == 1 && scene.GetArea(1).GetArmy(0) == healthyGuard
+                        && owner.money == 990 && owner.GetCardTimes((int)groupHeal.id) == 1,
+                        $"skip={pacing.Skip}: native movement gathers wounded troops before a single fully charged group heal");
+                }
+                owner = Layout(false, pacing.Skip, troop);
+                owner.Ai = new("tactical-v5", new());
+                scene.GetArea(0).GetArmy(0).AddCard(CARRIER);
+                scene.GetArea(2).info.sea = true;
+                var coastThreat = new CArmy(); coastThreat.Init(controlEnemyNavy, manager.allCountry[1]); coastThreat.active = true;
+                scene.GetArea(2).AddArmy(coastThreat, true);
+                using (var capture = Capture(owner))
+                {
+                    var actor = capture.Snapshot.Areas[0].Units.Single();
+                    var proposal = new TacticalProposal(AiAction.Move, 0, 1, 0, actor.Key, 1, "unsafe native coast approach",
+                        Destination: 1, Sequence: new([new(AiAction.Move, 0, 1, actor.Key, 1, Embarkation: true)]));
+                    Check(Execute(owner, capture, proposal, pacing.Time) == 0 && scene.GetArea(0).armyCount == 1
+                        && scene.GetArea(1).armyCount == 0 && owner.money == 1000,
+                        $"skip={pacing.Skip}: live execution refuses an unescorted transport stop under actual coastal fire");
+                    var reservedBoard = capture.Snapshot with { MaritimeFunding = new(990, 0, true) };
+                    var liveBudget = new TacticalLiveBoard(manager, scene, reservedBoard, capture.Bindings);
+                    var paidTransport = new TacticalCard((int)transport.id, 0, 0, actor.Key, AiSpend.Enhancement,
+                        20, 0, 0, 0, (int)CARRIER, 0, NO_CONSTRUCTION, NO_INSTALLATION);
+                    Check(!liveBudget.AllowsMaritimePurchase(paidTransport, owner) && owner.money == 1000,
+                        "live preparation cannot spend the land battle reserve even when the native card is affordable");
                 }
                 definitions.resolvedCardTabVariants[0] = [baselineCards, [], [], [], []];
             }

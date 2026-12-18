@@ -16,6 +16,26 @@ internal static class ScenarioRuntimeSelfTest
         check(rosterDoc.Runtime.Countries.Select(c=>c.id).SequenceEqual(new[]{"green","red","blue"})&&ReferenceEquals(originalBlue,rosterDoc.Runtime.Country("blue")),"faction multi-selection moves the ordered prefix without replacing runtime factions");
         check(rosterDoc.Undo()&&rosterDoc.Runtime.Countries.Select(c=>c.id).SequenceEqual(new[]{"blue","red","green"})&&rosterDoc.Redo()&&rosterDoc.Runtime.Countries[0].id=="green","faction roster application is one reversible editor command");
         var units=CObjectDef.Instance().armyDefsById.Values.OrderBy(a=>a.id).Take(2).ToArray();
+        var deletion = ScenarioDocument.New("maps/d-day-detailed.xml", 3);
+        deletion.AddCountry("blue", "a", "de"); deletion.AddCountry("red", "b", "am");
+        deletion.AddArmy(0, "red", units[0].name); deletion.AddArmy(1, "blue", units[1].name);
+        deletion.EditRuntime(() => { deletion.Runtime.Areas[0].Construction = INDUSTRY; deletion.Runtime.Areas[0].ConstructionLevel = 2; });
+        deletion.SetEnabled(0, false);
+        string deletionBefore = deletion.ExportXml().ToString();
+        deletion.DeleteFaction("red");
+        check(deletion.Runtime.Country("red") == null && deletion.Runtime.Areas[0].Country == null
+            && deletion.Runtime.Areas[0].Armies.Count == 0 && deletion.Runtime.Areas[1].Armies.Count == 1
+            && deletion.Runtime.Areas[0].Construction == INDUSTRY && deletion.Runtime.Areas[0].ConstructionLevel == 2 && !deletion.Enabled[0],
+            "deleting a faction removes only its ownership and garrisons, preserving buildings, switches and other factions");
+        string deletionAfter = deletion.ExportXml().ToString();
+        check(deletion.Undo() && deletion.ExportXml().ToString() == deletionBefore && deletion.Redo()
+            && deletion.ExportXml().ToString() == deletionAfter, "faction deletion, all its garrisons and ownership form one undo/redo command");
+        string deletionPath = deletion.Save("faction-deleted");
+        check(ScenarioDocument.Load(deletionPath, 3).Runtime.Country("red") == null,
+            "a deleted faction exports and reloads without dangling owned armies");
+        deletion.DeleteFaction("blue");
+        check(deletion.Runtime.Countries.Count == 0 && deletion.Runtime.Areas.All(a => a.Country == null && a.Armies.Count == 0),
+            "deleting the last faction leaves an editable empty roster");
         doc.AddArmy(0,"blue",units[0].name);doc.AddArmy(0,"blue",units[1].name);
         var army=doc.Runtime.Areas[0].Armies[0];var country=doc.Runtime.Country("blue");
         ScenarioDeployment.Apply(doc,0,EditorTool.LevelUp,"blue","",0,ARMY_CARD.ASSAULT);

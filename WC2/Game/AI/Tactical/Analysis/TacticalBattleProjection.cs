@@ -22,6 +22,19 @@ internal static class TacticalBattleProjection
         var source = areas[sourceId];
         var origin = areas[originId];
         var target = areas[targetId];
+        if (board.AdaptivePlanning && originId != sourceId && origin.Owner != board.Country)
+        {
+            areas[originId] = origin with { Owner = board.Country, Alliance = board.Alliance };
+            TacticalDefeatRules.Settle(board, areas, origin.Owner, board.Country);
+            target = areas[targetId];
+            if (target.Owner == board.Country || target.Units.Length == 0)
+            {
+                var arrived = actor with { Movement = remaining };
+                areas[sourceId] = areas[sourceId] with { Units = Slots(areas[sourceId].Units.Where(u => u.Key != actor.Key)) };
+                areas[originId] = areas[originId] with { Units = Slots(areas[originId].Units.Where(u => u.Key != actor.Key).Prepend(arrived)) };
+                return new(board with { Areas = areas }, arrived, false, false, false);
+            }
+        }
         var defender = target.Units[0];
         bool killed = forecast.KillChance >= .8;
         bool died = forecast.DeathChance >= .8;
@@ -72,6 +85,15 @@ internal static class TacticalBattleProjection
                 Alliance = board.Alliance,
                 Units = Slots([survivor])
             };
+        if (board.AdaptivePlanning)
+        {
+            if (originId != sourceId && origin.Owner != board.Country)
+                TacticalDefeatRules.Settle(board, areas, origin.Owner, board.Country);
+            if (occupy || target.Sea && killed && areas[targetId].Units.Length == 0)
+                TacticalDefeatRules.Settle(board, areas, target.Owner, occupy ? board.Country : -1);
+            if (died && source.Sea && areas[sourceId].Units.Length == 0)
+                TacticalDefeatRules.Settle(board, areas, source.Owner, -1);
+        }
         return new(board with { Areas = areas }, survivor, killed, died, occupy);
     }
 

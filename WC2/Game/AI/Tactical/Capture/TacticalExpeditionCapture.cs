@@ -69,7 +69,8 @@ internal sealed partial class TacticalCapture
                     Strike: strike == null ? null : new((int)strike.payload, army.minAttack + bonus, army.maxAttack + bonus),
                     Deployment: deploy == null ? null : new(deploy.capture),
                     LandingRecruitments: deploy == null ? null : PreviewLandingRecruitments(scene.GetArea(target.Id), army, available),
-                    Footholds: deploy == null ? null : PreviewFootholds(scene.GetArea(target.Id), army, available));
+                    Footholds: deploy == null ? null : PreviewFootholds(scene.GetArea(target.Id), army, available),
+                    Repeatable: RepeatableDraft(airCard) || RepeatableStrike(airCard));
                 airports.Add(new(build, operation));
             }
         }

@@ -10,13 +10,22 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     Func<bool> parentWork = null)
 {
     private int remainingWork = workLimit;
-    internal int WorkUsed { get; private set; }
+    internal int WorkUsed
+    {
+        get; private set;
+    }
     private readonly Dictionary<(int Source, int Key, ArmyDef Definition, float Radius), int[]> targetCache = new();
     private readonly Dictionary<(int Source, TacticalUnit Unit, bool NextTurn), Dictionary<int, (int Remaining, int First)>> routeCache = new();
     private readonly Dictionary<(TacticalArea Source, TacticalArea Target, TacticalUnit Actor, TacticalUnit Defender), CombatForecast> forecastCache = new();
     private readonly Dictionary<(int Target, int Origin), SiegeForces> siegeCache = new();
     private readonly Dictionary<int, TacticalSiegeFacts> siegeFacts = new();
     private TacticalObjectives objectives;
+    private TacticalDefeatIndex defeatIndex;
+    private TacticalAttackOpportunity attackOpportunity;
+    internal double AttackOpportunity(TacticalArea target, CombatForecast forecast, bool occupied = false) =>
+        (attackOpportunity ??= new(this)).Value(target, forecast, occupied);
+    internal TacticalAttackComparison CompareAttack(TacticalArea target, CombatForecast forecast, bool occupied = false) =>
+        (attackOpportunity ??= new(this)).Compare(target, forecast, occupied);
     private TacticalTopologyIndex topology;
     internal bool SoleLandObjective(TacticalArea target) => target.Id == (objectives ??=
         snapshot.Objectives is { } saved && saved.Matches(snapshot) ? saved : new(snapshot)).SoleLandTarget;
@@ -28,9 +37,11 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     internal SiegeForces Siege(TacticalArea target, int attackingFrom = -1)
     {
         var key = (target.Id, attackingFrom);
-        if (siegeCache.TryGetValue(key, out var saved)) return saved;
+        if (siegeCache.TryGetValue(key, out var saved))
+            return saved;
         var result = TacticalSiege.Assess(this, target, attackingFrom);
-        if (!Exhausted) siegeCache[key] = result;
+        if (!Exhausted)
+            siegeCache[key] = result;
         return result;
     }
     internal bool Exhausted => remainingWork <= 0 || sharedBudget?.Exhausted == true;
@@ -49,9 +60,11 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     internal CancellationToken Cancellation => cancellation;
     internal TacticalSiegeFacts SiegeFacts(TacticalArea target)
     {
-        if (siegeFacts.TryGetValue(target.Id, out var facts)) return facts;
+        if (siegeFacts.TryGetValue(target.Id, out var facts))
+            return facts;
         facts = TacticalSiege.BuildFacts(this, target);
-        if (facts.Complete) siegeFacts[target.Id] = facts;
+        if (facts.Complete)
+            siegeFacts[target.Id] = facts;
         return facts;
     }
     /// <summary>Only the root threat-budget owner may charge a cached result.
@@ -59,7 +72,8 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     internal bool ChargeCachedWork(int count)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (sharedBudget != null || parentWork != null || count < 0 || remainingWork < count) return false;
+        if (sharedBudget != null || parentWork != null || count < 0 || remainingWork < count)
+            return false;
         remainingWork -= count;
         WorkUsed += count;
         return true;
@@ -87,9 +101,11 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         int visited = 0;
         while (queue.TryDequeue(out var node) && visited++ < snapshot.Policy.SearchNodes)
         {
-            if (!Step()) yield break;
+            if (!Step())
+                yield break;
             yield return node;
-            if (node.Depth >= maxDepth) continue;
+            if (node.Depth >= maxDepth)
+                continue;
             reads?.Map(node.Id);
             foreach (int next in snapshot.Areas[node.Id].Neighbors)
             {
@@ -98,46 +114,56 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
                 {
                     reads?.Area(node.Id);
                     reads?.Area(next);
-                    if (snapshot.Areas[node.Id].Sea != snapshot.Areas[next].Sea) continue;
+                    if (snapshot.Areas[node.Id].Sea != snapshot.Areas[next].Sea)
+                        continue;
                 }
-                if ((within == null || within.Contains(next)) && snapshot.Areas[next].Enabled && seen.Add(next)) queue.Enqueue((next, node.Depth + 1));
+                if ((within == null || within.Contains(next)) && snapshot.Areas[next].Enabled && seen.Add(next))
+                    queue.Enqueue((next, node.Depth + 1));
             }
         }
     }
 
-    internal IEnumerable<int> Targets(int source, TacticalUnit unit, IReadOnlySet<int> within = null)
+    internal IEnumerable<int> Targets(int source, TacticalUnit unit, IReadOnlySet<int> within = null, int[] orderedWithin = null)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (within != null) return EnumerateTargets(source, unit, within);
+        if (within != null)
+            return EnumerateTargets(source, unit, within, orderedWithin);
         var key = (source, unit.Key, unit.Definition, unit.AirRadius);
-        if (targetCache.TryGetValue(key, out var saved)) return saved;
+        if (targetCache.TryGetValue(key, out var saved))
+            return saved;
         var targets = EnumerateTargets(source, unit, null).ToArray();
         // Never memoize an incomplete range scan as a full target set.
-        if (!Exhausted) targetCache[key] = targets;
+        if (!Exhausted)
+            targetCache[key] = targets;
         return targets;
     }
 
-    private IEnumerable<int> EnumerateTargets(int source, TacticalUnit unit, IReadOnlySet<int> within)
+    private IEnumerable<int> EnumerateTargets(int source, TacticalUnit unit, IReadOnlySet<int> within, int[] orderedWithin = null)
     {
         var range = unit.Definition.combat.attack.range;
         if (range.shape == COMBAT_RANGE_CIRCLE)
         {
             var a = snapshot.Areas[source];
             reads?.Map(source);
-            foreach (var target in within == null ? snapshot.Areas.AsEnumerable() : within.Order().Select(id => snapshot.Areas[id]))
+            foreach (var target in within == null ? snapshot.Areas.AsEnumerable()
+                : (orderedWithin?.AsEnumerable() ?? within.Order()).Select(id => snapshot.Areas[id]))
             {
-                if (!Step()) yield break;
+                if (!Step())
+                    yield break;
                 reads?.Map(target.Id);
-                if (CircleHits(a, target, unit)) yield return target.Id;
+                if (CircleHits(a, target, unit))
+                    yield return target.Id;
             }
         }
         else
         {
             int min = (int)Math.Ceiling(range.minRange / 1000d);
             int max = (int)Math.Ceiling(range.maxRange / 1000d);
-            if (!range.maxInclusive && max >= range.maxRange / 1000d && max > 0) max--;
+            if (!range.maxInclusive && max >= range.maxRange / 1000d && max > 0)
+                max--;
             foreach (var (id, depth) in Distances(source, max, within))
-                if (depth > 0 && depth >= min) yield return id;
+                if (depth > 0 && depth >= min)
+                    yield return id;
         }
     }
 
@@ -154,21 +180,27 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     /// Avoid a full-map circle scan for each strategic recruitment path node.</summary>
     internal bool CanTarget(int source, TacticalUnit unit, int target)
     {
-        if (unit.Definition.combat.attack.range.shape != COMBAT_RANGE_CIRCLE) return Targets(source, unit).Contains(target);
-        if (!Step()) return false;
-        reads?.Map(source); reads?.Map(target);
+        if (unit.Definition.combat.attack.range.shape != COMBAT_RANGE_CIRCLE)
+            return Targets(source, unit).Contains(target);
+        if (!Step())
+            return false;
+        reads?.Map(source);
+        reads?.Map(target);
         return CircleHits(snapshot.Areas[source], snapshot.Areas[target], unit);
     }
 
     internal bool CanEnter(TacticalArea target, TacticalUnit unit, int owner, int alliance)
     {
         reads?.Area(target.Id);
-        if (!target.Enabled || target.Busy || target.Spectator || (target.Owner != owner && target.Units.Length > 0)) return false;
-        // Stronger than the legacy player-hosting distinction: this AI never annexes
-        // allied land, whether controlling a computer country or a hosted player.
-        if (target.Owner >= 0 && target.Owner != owner && target.Alliance == alliance && !target.Sea) return false;
+        if (!target.Enabled || target.Busy || target.Spectator || (target.Owner != owner && target.Units.Length > 0))
+            return false;
+        // AI action preference, currently always enabled; not a universal game
+        // rule. Keep its behaviour here until the action-policy adapter is split.
+        if (target.Owner >= 0 && target.Owner != owner && target.Alliance == alliance && !target.Sea)
+            return false;
         bool navy = unit.Definition.IsNavy();
-        if ((!target.Sea && navy) || (target.Sea && !navy && (unit.Cards & (1 << (int)CARRIER)) == 0)) return false;
+        if ((!target.Sea && navy) || (target.Sea && !navy && (unit.Cards & (1 << (int)CARRIER)) == 0))
+            return false;
         int navies = target.Units.Count(u => u.Definition.IsNavy()) + (navy ? 1 : 0);
         int troops = target.Units.Length + 1 - navies;
         return target.Units.Length < AREA_RENDER_ARMY_LIMIT && navies <= AREA_NAVY_LIMIT
@@ -183,23 +215,30 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         var range = unit.Definition.combat.attack.range;
         if (range.shape == COMBAT_RANGE_CIRCLE)
         {
-            foreach (int id in Targets(target, unit)) yield return id;
+            foreach (int id in Targets(target, unit))
+                yield return id;
             yield break;
         }
         int min = (int)Math.Ceiling(range.minRange / 1000d);
         int max = (int)Math.Ceiling(range.maxRange / 1000d);
-        if (!range.maxInclusive && max >= range.maxRange / 1000d && max > 0) max--;
+        if (!range.maxInclusive && max >= range.maxRange / 1000d && max > 0)
+            max--;
         var incoming = (topology ??= TacticalTopologyIndex.Resolve(snapshot, cancellation)).Incoming;
         var queue = new Queue<(int Id, int Depth)>();
-        var seen = new HashSet<int> { target }; queue.Enqueue((target, 0));
+        var seen = new HashSet<int> { target };
+        queue.Enqueue((target, 0));
         int visited = 0;
         while (queue.TryDequeue(out var node) && visited++ < snapshot.Policy.SearchNodes)
         {
-            if (!Step()) yield break;
-            if (node.Depth > 0 && node.Depth >= min) yield return node.Id;
-            if (node.Depth >= max) continue;
+            if (!Step())
+                yield break;
+            if (node.Depth > 0 && node.Depth >= min)
+                yield return node.Id;
+            if (node.Depth >= max)
+                continue;
             foreach (int previous in incoming[node.Id])
-                if (snapshot.Areas[previous].Enabled && seen.Add(previous)) queue.Enqueue((previous, node.Depth + 1));
+                if (snapshot.Areas[previous].Enabled && seen.Add(previous))
+                    queue.Enqueue((previous, node.Depth + 1));
         }
     }
 
@@ -207,11 +246,14 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         IReadOnlySet<int> within = null)
     {
         cancellation.ThrowIfCancellationRequested();
-        if (within != null) return CalculateReachable(source, unit, nextTurn, within);
+        if (within != null)
+            return CalculateReachable(source, unit, nextTurn, within);
         var key = (source.Id, unit, nextTurn);
-        if (routeCache.TryGetValue(key, out var saved)) return saved;
+        if (routeCache.TryGetValue(key, out var saved))
+            return saved;
         var routes = CalculateReachable(source, unit, nextTurn, null);
-        if (!Exhausted) routeCache[key] = routes;
+        if (!Exhausted)
+            routeCache[key] = routes;
         return routes;
     }
 
@@ -226,17 +268,23 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         int visited = 0;
         while (queue.TryDequeue(out int id, out int cost) && visited++ < snapshot.Policy.SearchNodes)
         {
-            if (!Step()) break;
-            if (result[id].Remaining != -cost || cost >= 0) continue;
+            if (!Step())
+                break;
+            if (result[id].Remaining != -cost || cost >= 0)
+                continue;
             foreach (int next in snapshot.Areas[id].Neighbors)
             {
-                if (within != null && !within.Contains(next)) continue;
+                if (within != null && !within.Contains(next))
+                    continue;
                 var target = snapshot.Areas[next];
-                if (!CanEnter(target, unit, source.Owner, source.Alliance)) continue;
+                if (!CanEnter(target, unit, source.Owner, source.Alliance))
+                    continue;
                 int remaining = snapshot.Areas[id].Sea || target.Sea ? 0 : -cost - 1;
-                if (result.TryGetValue(next, out var old) && old.Remaining >= remaining) continue;
+                if (result.TryGetValue(next, out var old) && old.Remaining >= remaining)
+                    continue;
                 result[next] = (remaining, id == source.Id ? next : result[id].First);
-                if (remaining > 0) queue.Enqueue(next, -remaining);
+                if (remaining > 0)
+                    queue.Enqueue(next, -remaining);
             }
         }
         return result;
@@ -253,10 +301,12 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     private bool Counter(TacticalArea source, TacticalArea target, TacticalUnit actor, TacticalUnit defender)
     {
         var attack = actor.Definition.combat.attack;
-        if (attack.mode == COMBAT_ATTACK_AIRSTRIKE) return false;
+        if (attack.mode == COMBAT_ATTACK_AIRSTRIKE)
+            return false;
         var range = defender.Definition.combat.counter.range;
         double min = range.minRange, max = range.maxRange;
-        if (target.Installation == FORT) max = Math.Max(1000, max);
+        if (target.Installation == FORT)
+            max = Math.Max(1000, max);
         double distance = 0;
         if (range.shape == COMBAT_RANGE_CIRCLE)
         {
@@ -270,7 +320,8 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
             int depth = source.Neighbors.Contains(target.Id) ? 1
                 : Distances(source.Id, snapshot.Policy.SearchNodes)
                     .FirstOrDefault(p => p.Id == target.Id, (Id: -1, Depth: -1)).Depth;
-            if (depth < 0) return false;
+            if (depth < 0)
+                return false;
             distance = depth * 1000d;
             if (attack.range.shape != COMBAT_RANGE_CIRCLE)
                 distance = Math.Min(distance, attack.range.radiusFromCountry ? actor.AirRadius * 10 : attack.range.maxRange);
@@ -289,7 +340,8 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     private static (double Damage, double Kill) Estimate(TacticalUnit source, TacticalUnit target,
         int defence, double rate, bool radar)
     {
-        if (double.IsPositiveInfinity(rate)) return (target.Hp, 1);
+        if (double.IsPositiveInfinity(rate))
+            return (target.Hp, 1);
         int dice = Dice(source.Hp, source.MaxHp);
         int receiverDice = Dice(target.Hp, target.MaxHp);
         double mean = dice * (source.Definition.minAttack + source.Definition.maxAttack) * .5;
@@ -301,10 +353,12 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
             double raw = Math.Clamp(Math.Round(mean + Math.Sqrt(Math.Max(0, variance)) * quantile),
                 dice * source.Definition.minAttack, dice * source.Definition.maxAttack);
             int damage = (int)raw + dice * source.AttackBonus - receiverDice * defence;
-            if (radar) damage /= 2;
+            if (radar)
+                damage /= 2;
             damage = Math.Max(1, (int)(damage * rate));
             sum += Math.Min(target.Hp, damage);
-            if (damage >= target.Hp) kills++;
+            if (damage >= target.Hp)
+                kills++;
         }
         return (sum / quantiles.Length, kills / quantiles.Length);
     }
@@ -315,9 +369,11 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         reads?.Area(source.Id);
         reads?.Area(target.Id);
         var key = (source, target, actor, defender);
-        if (forecastCache.TryGetValue(key, out var saved)) return saved;
+        if (forecastCache.TryGetValue(key, out var saved))
+            return saved;
         var forecast = CalculateForecast(source, target, actor, defender);
-        if (!Exhausted) forecastCache[key] = forecast;
+        if (!Exhausted)
+            forecastCache[key] = forecast;
         return forecast;
     }
 
@@ -328,8 +384,10 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         var attack = actor.Definition.combat.attack;
         if (attack.mode == COMBAT_ATTACK_AIRSTRIKE)
         {
-            if (actor.Payload == null) return new(0, 0, 0, 0, false);
-            if (actor.Payload.armyType == "nuclearbomb") return new(defender.Hp, 0, 1, 0, false);
+            if (actor.Payload == null)
+                return new(0, 0, 0, 0, false);
+            if (actor.Payload.armyType == "nuclearbomb")
+                return new(defender.Hp, 0, 1, 0, false);
             double factor = target.Installation == ANTIAIRCRAFT ? 1.5 : target.Installation == RADAR ? 2.5 : 5;
             double min = (actor.Payload.minAttack + actor.AirBonus) * factor;
             double max = (actor.Payload.maxAttack + actor.AirBonus) * factor;
@@ -349,8 +407,14 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
             && (actor.Definition.combat.traits & ARMY_COMBAT_TRAIT_RECV_FORT_SECOND_COUNTER) != 0
             && dealt.Kill < 1 && received.Kill < 1)
         {
-            var remainingActor = actor with { Hp = Math.Max(1, actor.Hp - (int)Math.Round(received.Damage)) };
-            var remainingDefender = defender with { Hp = Math.Max(1, defender.Hp - (int)Math.Round(dealt.Damage)) };
+            var remainingActor = actor with
+            {
+                Hp = Math.Max(1, actor.Hp - (int)Math.Round(received.Damage))
+            };
+            var remainingDefender = defender with
+            {
+                Hp = Math.Max(1, defender.Hp - (int)Math.Round(dealt.Damage))
+            };
             var extra = Estimate(remainingDefender, remainingActor, Defence(source, actor),
                 Rate(defender, actor, COMBAT_DAMAGE_COUNTER), false);
             double survives = (1 - dealt.Kill) * (1 - received.Kill);
@@ -362,18 +426,6 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
 
     internal bool WouldEliminate(TacticalArea target, bool occupied)
     {
-        if (target.Owner < 0) return false;
-        var country = snapshot.Countries[target.Owner];
-        return country.Defeat switch
-        {
-            DEFEAT_TYPE.LAND => occupied && !target.Sea
-                && !snapshot.Areas.Any(a => a.Owner == target.Owner && !a.Sea && a.Id != target.Id),
-            DEFEAT_TYPE.CORE => occupied && !target.Sea && target.Type != NORMAL
-                && !snapshot.Areas.Any(a => a.Owner == target.Owner && !a.Sea && a.Type != NORMAL && a.Id != target.Id),
-            DEFEAT_TYPE.ARMY => !snapshot.Areas.Any(a => a.Owner == target.Owner && !a.Sea
-                    && (!occupied || a.Id != target.Id))
-                && !snapshot.Areas.Any(a => a.Owner == target.Owner && a.Id != target.Id && a.Units.Length > 0),
-            _ => false
-        };
+        return (defeatIndex ??= new(snapshot)).AfterClear(target, occupied);
     }
 }

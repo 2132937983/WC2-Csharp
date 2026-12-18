@@ -29,6 +29,9 @@ internal static class PlaygroundSelfTest
         document.Undo();check(document.Xml.ToString()==before&&dirty==false,"snapshot creation never inserts an undo step into the editor draft");
 
         var manager=new CGameManager();manager.NewPlayground(uri);
+        manager.gameMode = CGameManager.CONQUEST;
+        check(!manager.UsesConquestPlayerOverride, "conquest-mode Playground inputs and retries preserve every authored player instead of selecting only one");
+        manager.gameMode = CGameManager.CAMPAIGN;
         int medals=g_Commander.medal,stars=g_Commander.GetNumBattleStars(0,0);
         manager.resultWin=true;manager.BattleVictory();
         check(g_Commander.medal==medals&&g_Commander.GetNumBattleStars(0,0)==stars&&manager.campaignRewardMedal==0,"Playground victories award neither medals nor campaign stars");
@@ -42,6 +45,7 @@ internal static class PlaygroundSelfTest
         check(manager.IsPlayground&&manager.battleFileName==uri&&!manager.isNewGame,"loading a Playground slot restores the sandbox context");
         manager.RetryGame();check(manager.IsPlayground&&manager.isNewGame&&manager.battleFileName==uri,"Playground retry uses its own original snapshot");
         manager.NewGame((int)CGameManager.CONQUEST,0,0,0);
+        check(manager.UsesConquestPlayerOverride, "normal conquests retain the original single-player country override");
         check(!manager.IsPlayground&&manager.SaveSlotPath("game0.sav")=="game0.sav","starting a normal game restores ordinary save routing");
     }
 }

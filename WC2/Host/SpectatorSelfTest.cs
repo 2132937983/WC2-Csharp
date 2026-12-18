@@ -49,6 +49,18 @@ internal static class SpectatorSelfTest
         BattleScenario.GetBattleBelligerentList("conquest_2.xml", pacificCountries, true);
         Check(pacificCountries.Count(c => c.id == "obs") == 1 && pacificCountries.Any(c => c.id == "gb"),
             "Pacific 1942 offers the observer alongside its original playable factions");
+        var america = XDocument.Load(GetPath("conquest_5.xml"));
+        var americaRuntime = new ScenarioRuntime(america, count);
+        var americaMask = File.ReadAllBytes(GetPath("conquest_5.bin"));
+        int mexicoNeighbors = BinaryPrimitives.ReadInt32LittleEndian(originalMap.AsSpan(4 + 1592 * 68));
+        var americaCountries = new List<Belligerent>();
+        BattleScenario.GetBattleBelligerentList("conquest_5.xml", americaCountries, true);
+        Check(americaRuntime.Country("obs").IsSpectator && americaRuntime.Country("obs").name == "es"
+            && americaRuntime.Area(1592).Country.id == "obs" && americaMask[4 + 1592] == 1
+            && americaCountries.Count(c => c.id == "obs") == 1 && americaCountries.Any(c => c.id == "am")
+            && Enumerable.Range(0, mexicoNeighbors).All(i => americaMask[4 + BinaryPrimitives.ReadInt32LittleEndian(
+                originalMap.AsSpan(8 + 1592 * 68 + i * 4))] == 0),
+            "North America 1945 offers a Spanish observer at isolated Mexico City without opening neighboring land");
 
         var targetOwner = g_Scene.GetArea(1).country;
         targetOwner.IsSpectator = true;

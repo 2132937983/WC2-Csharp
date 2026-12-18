@@ -10,9 +10,14 @@ internal sealed class TacticalSupportIndex
     private readonly TacticalSnapshot board;
     private readonly (int Area, TacticalUnit Unit)[] candidates;
     private readonly ConcurrentDictionary<(int Area, ArmyCombatRange Range, float Radius), (int[] Targets, int Work)> ranges = new();
+    private readonly ConcurrentDictionary<string, ((int Area, TacticalUnit Unit)[] Roster, int Work)> rosters = new();
     private int rangeComputations, rangeHits;
+    private int queryComputations, queryHits;
+    private int rosterEntries;
     internal int RangeComputations => rangeComputations;
     internal int RangeHits => rangeHits;
+    internal int QueryComputations => queryComputations;
+    internal int QueryHits => queryHits;
 
     internal TacticalSupportIndex(TacticalSnapshot board)
     {
@@ -24,10 +29,33 @@ internal sealed class TacticalSupportIndex
 
     internal (int Area, TacticalUnit Unit)[] Query(int[] targets) => Query(targets, out _);
 
-    internal (int Area, TacticalUnit Unit)[] Query(int[] targets, out int workUsed, bool reuseRanges = true)
+    internal (int Area, TacticalUnit Unit)[] Query(int[] targets, out int workUsed, bool reuseRanges = true, bool reuseResults = true)
     {
         workUsed = 0;
-        if (!board.PostAttackPlanning || targets.Length == 0) return [];
+        if (!board.PostAttackPlanning || targets.Length == 0)
+            return [];
+        // One index belongs to one immutable snapshot. Identical goal sets have
+        // identical rosters and independent logical work limits, even across
+        // sector workers. Returned rosters are read-only planning data.
+        string key = reuseRanges && reuseResults ? string.Join(',', targets.Distinct().Order()) : null;
+        if (key != null && rosters.TryGetValue(key, out var cached))
+        {
+            Interlocked.Increment(ref queryHits);
+            workUsed = cached.Work;
+            return cached.Roster;
+        }
+        Interlocked.Increment(ref queryComputations);
+        (int Area, TacticalUnit Unit)[] Complete((int Area, TacticalUnit Unit)[] roster, int work)
+        {
+            if (key != null)
+            {
+                if (Interlocked.Increment(ref rosterEntries) > 64)
+                    Interlocked.Decrement(ref rosterEntries);
+                else if (!rosters.TryAdd(key, (roster, work)))
+                    Interlocked.Decrement(ref rosterEntries);
+            }
+            return roster;
+        }
         var rules = new TacticalRules(board, CancellationToken.None, Math.Max(128, board.Policy.PlanningNodes / 4));
         var targetSet = targets.ToHashSet();
         var result = new List<(int Area, TacticalUnit Unit)>();
@@ -49,8 +77,8 @@ internal sealed class TacticalSupportIndex
             }
             else
             {
-                var key = (candidate.Area, range, candidate.Unit.AirRadius);
-                if (reuseRanges && ranges.TryGetValue(key, out var saved) && rules.ChargeCachedWork(saved.Work))
+                var rangeKey = (candidate.Area, range, candidate.Unit.AirRadius);
+                if (reuseRanges && ranges.TryGetValue(rangeKey, out var saved) && rules.ChargeCachedWork(saved.Work))
                 {
                     Interlocked.Increment(ref rangeHits);
                     hits = saved.Targets.Any(targetSet.Contains);
@@ -60,14 +88,17 @@ internal sealed class TacticalSupportIndex
                     int before = rules.WorkUsed;
                     var actual = rules.Targets(candidate.Area, candidate.Unit).ToArray();
                     Interlocked.Increment(ref rangeComputations);
-                    if (reuseRanges && !rules.Exhausted) ranges.TryAdd(key, (actual, rules.WorkUsed - before));
+                    if (reuseRanges && !rules.Exhausted)
+                        ranges.TryAdd(rangeKey, (actual, rules.WorkUsed - before));
                     hits = actual.Any(targetSet.Contains);
                 }
             }
             workUsed = rules.WorkUsed;
-            if (rules.Exhausted) return candidates; // same conservative incomplete result
-            if (hits) result.Add(candidate);
+            if (rules.Exhausted)
+                return Complete(candidates, workUsed); // same conservative incomplete result
+            if (hits)
+                result.Add(candidate);
         }
-        return result.ToArray();
+        return Complete(result.ToArray(), workUsed);
     }
 }

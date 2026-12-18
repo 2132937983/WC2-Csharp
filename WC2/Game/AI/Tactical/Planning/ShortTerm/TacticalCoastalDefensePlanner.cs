@@ -5,6 +5,11 @@ internal static class TacticalCoastalDefensePlanner
     internal static IEnumerable<TacticalProposal> Plan(TacticalSnapshot board, AiBudgetState budget, CancellationToken token)
     {
         if (!board.AdaptivePlanning || board.Campaign == null) yield break;
+        if (board.Campaign.SeaControl != null)
+        {
+            foreach (var proposal in TacticalSeaControlPlanner.Plan(board, budget, token)) yield return proposal;
+            yield break;
+        }
         var rules = new TacticalRules(board, token, board.Policy.CoastalDefensePlanningNodes);
         var incoming = TacticalTopologyIndex.Resolve(board, token).Incoming;
         foreach (var operation in board.Campaign.CoastalDefense)

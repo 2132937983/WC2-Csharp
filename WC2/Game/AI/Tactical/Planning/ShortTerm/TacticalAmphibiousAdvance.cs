@@ -23,7 +23,10 @@ internal static class TacticalAmphibiousAdvance
         var landing = new List<TacticalCommand>();
         foreach (var candidate in candidates)
         {
+            if (board.AdaptivePlanning && (landing.Count >= board.Policy.LandingBatchSize
+                || !TacticalLandingBatches.HasRoom(board with { Areas = areas }, areas[targetId]))) break;
             if (!rules.TryWork()) return afterHit;
+            if (!TacticalLandingBatches.CanLeaveSea(board, areas[candidate.Area], candidate.Unit.Key)) continue;
             projected = rules.Project(board with { Areas = areas });
             if (!areas[candidate.Area].Neighbors.Contains(targetId)
                 || !projected.CanEnter(areas[targetId], candidate.Unit, board.Country, board.Alliance)) continue;
@@ -35,6 +38,8 @@ internal static class TacticalAmphibiousAdvance
             landing.Add(new(AiAction.Move, source.Id, targetId, candidate.Unit.Key, targetId));
         }
         if (landing.Count == 0) return afterHit;
+        if (board.AdaptivePlanning && target.Owner != board.Country)
+            TacticalDefeatRules.Settle(board, areas, target.Owner, board.Country);
         var lead = areas[targetId].Units[0];
         var risk = TacticalOccupation.Assess(rules.Project(board with { Areas = areas }), areas[targetId], areas[targetId], lead);
         if (!risk.Complete || lead.Hp < lead.MaxHp * .4

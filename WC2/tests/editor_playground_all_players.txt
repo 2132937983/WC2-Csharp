@@ -1,0 +1,14 @@
+#! --scenario-editor conquest_7.xml --width 1136 --height 640
+wait 9
+editor-hotseat-fixture
+editor-widget playground
+editor-widget loadCurrent
+wait 12
+playground-hotseat cycle-all
+playground-hotseat reload
+wait 3
+playground-hotseat cycle-all
+playground-hotseat retry-conquest
+wait 3
+playground-hotseat cycle-all
+exit

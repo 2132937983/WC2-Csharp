@@ -72,6 +72,31 @@ internal static class TacticalAiSelfTest
             "worker snapshot remains detached after live units and definitions change");
         world.Actor.hp = 100;
         world.Actor.basicAbilities.combat.attack.range.maxRange = 1000;
+        var conditionalHeal = new CardDef { id = (CARD_ID)976002, price = 1, round = 3, tech = 0 };
+        conditionalHeal.effects.Add(new ArmyHealthEffectDef { type = "buff-army", target = BuffArmyTarget.ALL,
+            packedAmount = 0x8064 });
+        int healingMoney = world.Owner.money;
+        world.Owner.money = 100;
+        Check(capture.CanHealAfterDamage(conditionalHeal, g_Scene.GetArea(0), 0) && world.Actor.hp == 100,
+            "a currently ready supply capability can be retained for damage later in a plan without wounding a live unit");
+        world.Owner.SetCardRound((int)conditionalHeal.id, 1);
+        Check(!capture.CanHealAfterDamage(conditionalHeal, g_Scene.GetArea(0), 0),
+            "native supply cooldown prevents a conditional combat-heal capability from being captured");
+        world.Owner.SetCardRound((int)conditionalHeal.id, 0);
+        world.Owner.money = 0;
+        Check(!capture.CanHealAfterDamage(conditionalHeal, g_Scene.GetArea(0), 0),
+            "supply availability is queried again after a live treasury change rather than cached as a turn-wide boolean");
+        world.Actor.hp = 20;
+        world.Owner.SetCardRound((int)conditionalHeal.id,1);
+        var woundedArea = snapshot.Areas[0] with { Units=[snapshot.Areas[0].Units[0] with { Hp=20 }] };
+        Check(capture.PreviewRecovery(conditionalHeal,woundedArea,0) is { ReadyIn:1 },
+            "native recovery preparation can quote a near-ready capability without pretending it is executable or affordable now");
+        world.Owner.SetCardRound((int)conditionalHeal.id,2);
+        Check(capture.PreviewRecovery(conditionalHeal,woundedArea,0)==null,
+            "native recovery quotes respect the configured preparation horizon instead of using a hardcoded supply turn");
+        world.Owner.SetCardRound((int)conditionalHeal.id,0);
+        world.Actor.hp = 100;
+        world.Owner.money = healingMoney;
         world.Owner.AiBudget.Begin(0, world.Owner);
         var budget = world.Owner.AiBudget.Copy();
         SetRandSeed(1024); int expectedCombat = GetRand(); SetRandSeed(1024);
@@ -181,6 +206,7 @@ internal static class TacticalAiSelfTest
         using (var file = new ecFile()) { file.Open(path, "wb"); file.WriteInt32(42); AiPersistence.Write(file, g_GameManager); }
         Check(new FileInfo(path).Length == 4, "legacy-only saves retain the old layout without AI metadata");
         checks += TacticalCombatSelfTest.Run(snapshot);
+        checks += TacticalRecoveryReserveSelfTest.Run(snapshot);
         checks += TacticalRetreatFireSelfTest.Run(snapshot);
         checks += TacticalForwardSupportSelfTest.Run(snapshot);
         checks += TacticalEconomySelfTest.Run(snapshot);
@@ -196,10 +222,15 @@ internal static class TacticalAiSelfTest
         checks += TacticalExpeditionSelfTest.Run(snapshot);
         checks += TacticalMaritimeCampaignSelfTest.Run(snapshot);
         checks += TacticalLandingAccessSelfTest.Run(snapshot);
+        checks += TacticalLandingClusterSelfTest.Run(snapshot);
+        checks += TacticalLandingSupportSelfTest.Run(snapshot);
         checks += TacticalCampaignSelfTest.Run(snapshot);
         checks += TacticalMaritimePlansSelfTest.Run(snapshot);
         checks += TacticalOperationalSelfTest.Run(snapshot);
         checks += TacticalOperationalAssaultSelfTest.Run(snapshot);
+        checks += TacticalLongTermPlansSelfTest.Run(snapshot);
+        checks += TacticalSeaControlSelfTest.Run(snapshot);
+        checks += TacticalConquestPlanSelfTest.Run(snapshot);
         checks += TacticalProductionPlanningSelfTest.Run(snapshot);
         checks += ActionOutcomeSelfTest.Run();
         TacticalPerformanceProbe.Run(snapshot);

@@ -40,15 +40,24 @@ internal sealed partial class TacticalCampaignPlan
             || !OwnLand(board.Areas[previous.Origin])) return null;
         var target = board.Areas[previous.Target];
         if (target.Sea || !Hostile(target)) return null;
-        if (previous.Kind == AiOperationKind.Land && Field(previous.Target, false)[previous.Origin] >= Unreachable) return null;
         int distance = BestDistance(previous.Kind, previous.Target);
-        if (distance >= Unreachable) return null;
         int hp = Hp(target);
-        bool progress = distance < previous.BestDistance || hp < previous.TargetHp;
-        int lastProgress = progress ? board.Turn : previous.LastProgressTurn;
-        if (board.Turn - lastProgress >= board.Policy.OperationStallTurns) return null;
-        return previous with { LastProgressTurn = lastProgress,
-            BestDistance = Math.Min(distance, previous.BestDistance), TargetHp = hp };
+        bool connected = previous.Kind != AiOperationKind.Land || Field(previous.Target, false)[previous.Origin] < Unreachable;
+        var review = AiLongTermLifecycle.RetainObjective(previous, board.Turn, distance, hp,
+            board.Policy.OperationStallTurns, Unreachable, connected);
+        if (review.Outcome != AiPlanOutcome.Continue)
+            lifecycleState = AiLongTermLifecycle.Record(lifecycleState, previous, review.Outcome, board.Turn, review.Reason);
+        return (AiOperation)review.After;
+    }
+
+    private AiOperation ReviewLocalBase(AiOperation operation)
+    {
+        var review = TacticalBridgeheadLifecycle.Review(operation, board);
+        if (review == null)
+            lifecycleState = AiLongTermLifecycle.Record(lifecycleState, operation,
+                OwnLand(board.Areas[operation.Target]) ? AiPlanOutcome.Completed : AiPlanOutcome.Failed,
+                board.Turn, OwnLand(board.Areas[operation.Target]) ? "expansion ring held for required duration" : "local base lost");
+        return review;
     }
 
 }

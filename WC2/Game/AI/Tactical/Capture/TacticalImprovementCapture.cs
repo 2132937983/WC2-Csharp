@@ -11,17 +11,7 @@ internal sealed partial class TacticalCapture
             && ReferenceEquals(saved.Source, before)) return saved.Result;
         if (card.effects.Count == 0 || card.effects.Any(e => e is not UnitBuffEffectDef
             && e is not ArmyLevelEffectDef && e is not ArmyHealthEffectDef { Amount: > 0 })) return null;
-        var area = new CArea { id = source.id, country = country, info = source.info.Clone(),
-            installationType = source.installationType, armyCount = source.armyCount,
-            army = new CArmy[source.army.Length] };
-        for (int i = 0; i < source.armyCount; i++)
-        {
-            var u = source.GetArmy(i);
-            area.army[i] = new CArmy { basicAbilities = u.basicAbilities, country = u.country,
-                hp = u.hp, maxHp = u.maxHp, movement = u.movement, cards = u.cards, level = u.level,
-                exp = u.exp, morale = u.morale, moraleUpTurn = u.moraleUpTurn, active = u.active,
-                direction = u.direction };
-        }
+        var area = CopyImprovementArea(source);
         var effectContext = new CardEffectContext { sourceCountry = country, targetArea = area,
             targetAreaId = area.id, targetArmyIndex = selected, card = card };
         foreach (var effect in card.effects)
@@ -57,6 +47,36 @@ internal sealed partial class TacticalCapture
         TacticalImprovement result = changes.Count == 0 ? null : new(changes);
         context.ImprovementPreviews[cacheKey] = (before, result);
         return result;
+    }
+
+    // Keep a conditional heal even at full HP, so a projected counter-hit can
+    // make it useful later. Native rule checks still reject wrong supply turns,
+    // cooldowns and other conditions; no live unit is wounded by this query.
+    internal bool CanHealAfterDamage(CardDef card, CArea source, int selected)
+    {
+        if (!country.CanBuyCard(card) || source.country != country || selected < 0 || selected >= source.armyCount) return false;
+        var area = CopyImprovementArea(source);
+        var unit = area.GetArmy(selected);
+        if (unit.hp <= 1) return false;
+        unit.hp--;
+        return CardEffectExecutor.CanApply(new CardEffectContext { sourceCountry = country, targetArea = area,
+            targetAreaId = area.id, targetArmyIndex = selected, card = card }, out _);
+    }
+
+    private static CArea CopyImprovementArea(CArea source)
+    {
+        var area = new CArea { id = source.id, country = source.country, info = source.info.Clone(),
+            installationType = source.installationType, armyCount = source.armyCount,
+            army = new CArmy[source.army.Length] };
+        for (int i = 0; i < source.armyCount; i++)
+        {
+            var unit = source.GetArmy(i);
+            area.army[i] = new CArmy { basicAbilities = unit.basicAbilities, country = unit.country,
+                hp = unit.hp, maxHp = unit.maxHp, movement = unit.movement, cards = unit.cards, level = unit.level,
+                exp = unit.exp, morale = unit.morale, moraleUpTurn = unit.moraleUpTurn, active = unit.active,
+                direction = unit.direction };
+        }
+        return area;
     }
 
     private static int IntrinsicRecovery(CArmy unit) => Math.Max(GetArmyAbility(unit.level).turnRecovery,

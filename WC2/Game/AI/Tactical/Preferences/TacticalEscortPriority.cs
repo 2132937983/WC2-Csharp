@@ -7,15 +7,16 @@ internal static class TacticalEscortPriority
 {
     internal static bool CanOperateUnescorted(TacticalUnit unit, TacticalUnit escort, double exposure) =>
         TacticalAmphibiousRoles.FireSupport(unit) && unit.Hp > 0 && escort.Hp > 0
-        && exposure <= 0 && unit.Hp >= escort.Hp * .6;
+        && exposure <= 0 && unit.Hp >= 120 && unit.Hp >= escort.Hp * .6;
 
     internal static double Need(TacticalUnit unit, double exposure = 0)
     {
         if (unit.Hp <= 0) return 0;
         double durability = Math.Max(1, TacticalUnitStrength.Evaluate(unit).Durability);
-        double need = 1000 / (20 + durability)
-            + (1 - Math.Clamp(unit.Hp / (double)Math.Max(1, unit.MaxHp), 0, 1)) * 12
+        double need = 1000 / (20 + unit.Hp)
+            + (1 - Math.Clamp(unit.Hp / (double)Math.Max(1, unit.MaxHp), 0, 1)) * 3
             + Math.Clamp(exposure / durability, 0, 4) * 60;
+        if (!HasCloseCounter(unit) && unit.Hp < 120) need += 80;
         return HasCloseCounter(unit) ? need : need * 1.5;
     }
 

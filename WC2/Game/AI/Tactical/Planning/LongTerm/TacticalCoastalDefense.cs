@@ -24,8 +24,10 @@ internal static class TacticalCoastalDefense
                     {
                         var coast = board.Areas[coastId];
                         if (!coast.Enabled || coast.Sea || coast.Spectator || coast.Owner != board.Country) continue;
+                        bool landingTransport = wave.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy());
                         double value = TacticalPreferences.ProtectedAreaValue(coast, board.Policy)
-                            + wave.Units.Sum(TacticalUnitStrength.EvaluatePower) - node.Depth * 8;
+                            + wave.Units.Sum(TacticalUnitStrength.EvaluatePower)
+                            + (landingTransport ? 80 : 0) - node.Depth * 8;
                         var previous = board.CampaignState?.Operations.FirstOrDefault(o => o.Kind == AiOperationKind.CoastalDefense
                             && o.Origin == coastId && o.ThreatArea == wave.Id);
                         var operation = new AiOperation(AiOperationKind.CoastalDefense, coastId, node.Id,

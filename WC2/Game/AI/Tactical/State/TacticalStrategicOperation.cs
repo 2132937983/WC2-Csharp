@@ -42,7 +42,7 @@ public sealed record TacticalStrategicOperation(
     double RegionalProgressValue = -1,
     int[] ProgressAreas = null,
     bool NeedsSiegeReinforcement = false
-)
+) : AiLongTermPlan(Target, StartedTurn, LastProgressTurn)
 {
     internal TacticalStrategicOperation Copy() => this with
     {

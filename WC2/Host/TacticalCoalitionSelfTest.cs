@@ -38,6 +38,20 @@ internal static class TacticalCoalitionSelfTest
             Policy = template.Policy with { Workers = 1, CombatDepth = 0, ExtinctionBonus = 0 }
         };
         SiegeForces Forces(TacticalSnapshot s) => new TacticalRules(s, CancellationToken.None).Siege(s.Areas[0]);
+        var wideCoalition = board with { Countries = Enumerable.Range(0, 66)
+            .Select(id => new TacticalCountry(id, "country-" + id, id == 0 || id == 2 ? 1 : 2, DEFEAT_TYPE.LAND)).ToArray(),
+            Policy = board.Policy with { AlliedSupportWeight = .75, AlliedEarlierSupportWeight = .5 },
+            Areas = board.Areas.Append(board.Areas[0] with { Id = 3, Owner = 65 }).ToArray() };
+        Check(TacticalCoalition.WeightAgainst(wideCoalition, wideCoalition.Areas[2], [0, 0, 3, 3]) == .5
+            && TacticalCoalition.WeightAgainst(wideCoalition, wideCoalition.Areas[2], []) == .75,
+            "pooled ally weights retain duplicate-country semantics and support country IDs beyond the allocation-free bit mask");
+        var playerFirst = board with { Country = 2,
+            Countries = [new(0, "player", 1, DEFEAT_TYPE.LAND), new(1, "enemy", 2, DEFEAT_TYPE.LAND),
+                new(2, "current", 1, DEFEAT_TYPE.LAND), new(3, "later-enemy", 2, DEFEAT_TYPE.LAND)] };
+        var playerArea = board.Areas[2] with { Owner = 0 };
+        Check(TacticalCoalition.Weight(playerFirst, playerArea, 1) == .85
+            && TacticalCoalition.Weight(playerFirst, playerArea, 3) == .75,
+            "the player acts first after round wrap: before an already-acted target, after a target still due this round");
         var together = Forces(board);
         var alone = board with { Areas = board.Areas.Select(a => a.Id == 2 ? a with { Units = [] } : a).ToArray() };
         Check(together.Overwhelming && together.AlliedFront > 0 && !Forces(alone).Overwhelming,

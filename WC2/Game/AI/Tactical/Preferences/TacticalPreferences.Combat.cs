@@ -2,6 +2,19 @@ namespace WC2.AI;
 
 internal static partial class TacticalPreferences
 {
+    internal static double ComparedAttackValue(AiPolicy policy, TacticalUnit actor, CombatForecast forecast,
+        TacticalAttackComparison comparison, double exchange)
+    {
+        if (!comparison.Complete || comparison.Before <= 0 || forecast.Damage <= 0 || forecast.DeathChance >= .8)
+            return exchange;
+        double counter = forecast.Counter / Math.Max(1, actor.MaxHp) * actor.Value * policy.LossWeight
+            + forecast.DeathChance * actor.Value * .6;
+        double margin = comparison.Before * policy.AttackRiskAcceptanceRatio - comparison.After - counter;
+        // An acceptable preventive attack competes as a complete shot/sequence;
+        // lower combined loss gives more credit, never a blanket target veto.
+        return margin > 0 ? Math.Max(exchange, margin * .25) : exchange;
+    }
+
     /// <summary>The same exchange preference serves a single shot and each
     /// simulated shot inside a short plan. Legality and combat forecasts are
     /// supplied by their shared query layer, never recreated as score weights.</summary>
@@ -38,7 +51,7 @@ internal static partial class TacticalPreferences
         }
         score += initiative;
         score -= contactRisk;
-        if (eliminates) score += forecast.KillChance * policy.ExtinctionBonus;
+        if (eliminates) score += forecast.KillChance * policy.ExtinctionBonus * (target.Sea ? 1 : 1 - forecast.DeathChance);
         if (actor.Definition.combat.movementRestoreAfterKill > 0) score += forecast.KillChance * 30;
         if (exhausts) score -= Math.Max(0, actor.Movement - 1) * 12;
         return score;

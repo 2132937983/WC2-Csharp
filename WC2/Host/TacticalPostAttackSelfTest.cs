@@ -15,8 +15,15 @@ internal static class TacticalPostAttackSelfTest
         }
         TacticalUnit Unit(int key, int attack, int hp = 100, int value = 100)
         {
-            var def = new ArmyDef { id = 83000 + key, name = "post-shot-" + key, hp = hp,
-                movement = 3, minAttack = attack, maxAttack = attack };
+            var def = new ArmyDef
+            {
+                id = 83000 + key,
+                name = "post-shot-" + key,
+                hp = hp,
+                movement = 3,
+                minAttack = attack,
+                maxAttack = attack
+            };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);
             def.combat.attack.range.maxRange = 1000;
@@ -28,7 +35,11 @@ internal static class TacticalPostAttackSelfTest
         var defender = Unit(2, 20);
         var board = template with
         {
-            Country = 0, Alliance = 1, Cards = [], TransportCards = [], PostAttackPlanning = true,
+            Country = 0,
+            Alliance = 1,
+            Cards = [],
+            TransportCards = [],
+            PostAttackPlanning = true,
             Areas = [new(0, 0, 1, true, false, false, 0, 0, NORMAL, NO_INSTALLATION, 3, 0, 0, [1], [actor]),
                 new(1, 1, 2, true, false, false, 100, 0, NORMAL, NO_INSTALLATION, 3, 0, 0, [0, 2], []),
                 new(2, 1, 2, true, false, false, 200, 0, NORMAL, NO_INSTALLATION, 3, 0, 0, [1], [defender])],
@@ -41,6 +52,34 @@ internal static class TacticalPostAttackSelfTest
         var after = TacticalAttackAdvance.AfterShot(rules, board.Areas[0], board.Areas[1], board.Areas[2], actor, forecast);
         Check(before.Damage == 100 && after.Complete && after.Damage == 60 && forecast.Damage == 80,
             "moving then suppressing an enemy below a dice tier reduces its subsequent threat");
+        var opportunityBoard = board with { AdaptivePlanning = true };
+        var opportunity = new TacticalRules(opportunityBoard, CancellationToken.None);
+        double prevented = opportunity.AttackOpportunity(board.Areas[2], forecast);
+        Check(prevented > 0 && opportunity.AttackOpportunity(board.Areas[2], forecast with { Damage = 1 }) == 0,
+            "leaving a dangerous enemy intact has a cost, but damage that removes no output tier invents no prevention benefit");
+        Check(opportunity.AttackOpportunity(board.Areas[2], forecast with { Damage = 100, KillChance = 1 }) > prevented,
+            "removing an enemy's entire next-turn attack offers more prevention benefit than partial suppression");
+        Check(opportunity.WorkUsed == 0 && opportunity.AttackOpportunity(board.Areas[2], forecast) == prevented,
+            "cached before-after threat comparisons do not consume the original attack search allowance");
+        var comparison = opportunity.CompareAttack(board.Areas[2], forecast);
+        var accepted = forecast with { Counter = 20, DeathChance = 0 };
+        double safe = TacticalPreferences.ComparedAttackValue(board.Policy, actor, accepted, comparison, -10);
+        Check(safe > 0 && TacticalPreferences.ComparedAttackValue(board.Policy, actor,
+                accepted with { Counter = 25 }, comparison, -10) < safe,
+            "a preventive attack within the idle-threat tolerance remains eligible and lower combined loss ranks higher");
+        Check(TacticalPreferences.ComparedAttackValue(board.Policy with { AttackRiskAcceptanceRatio = 0 }, actor,
+                accepted, comparison, -10) == -10,
+            "the configurable preventive-attack ratio changes willingness without overriding existing profitable attacks");
+        var harmless = defender with { Definition = TacticalDefinitions.Copy(defender.Definition) };
+        harmless.Definition.combat.attack.range.minRange = 10000;
+        harmless.Definition.combat.attack.range.maxRange = 11000;
+        var noHit = opportunityBoard with { Areas = board.Areas.Select(a => a.Id == 2 ? a with { Units = [harmless] } : a).ToArray() };
+        Check(new TacticalRules(noHit, CancellationToken.None).AttackOpportunity(noHit.Areas[2], forecast) == 0,
+            "a nearby enemy unable to reach a legal damaging shot provides no invented preventive-attack reward");
+        Check(new TacticalRules(board, CancellationToken.None).AttackOpportunity(board.Areas[2], forecast) == 0
+            && new TacticalRules(opportunityBoard with { Policy = board.Policy with { AttackOpportunityNodes = 0 } },
+                CancellationToken.None).AttackOpportunity(board.Areas[2], forecast) == 0,
+            "legacy planning and exhausted optional threat queries retain their original exchange scores");
         Check(board.Areas[0].Units[0].Hp == 100 && board.Areas[2].Units[0].Hp == 100 && board.Areas[1].Units.Length == 0,
             "post-shot assessment never mutates live or previously published unit positions and HP");
         var plan = TacticalPlanner.Plan(board, new(), CancellationToken.None);
@@ -54,9 +93,12 @@ internal static class TacticalPostAttackSelfTest
             && TacticalAttackAdvance.RiskCost(board, weak, weakForecast, unsafeAfter)
                 > TacticalAttackAdvance.RiskCost(board, actor, forecast, after),
             "an ineffective first shot does not invent the same protection as meaningful suppression");
-        var reserveBoard = board with { Areas = board.Areas.Append(new TacticalArea(3, 1, 2, true, false, false,
+        var reserveBoard = board with
+        {
+            Areas = board.Areas.Append(new TacticalArea(3, 1, 2, true, false, false,
             100, 100, NORMAL, NO_INSTALLATION, 3, 0, 0, [1], [Unit(3, 20)]))
-            .Select(a => a.Id == 1 ? a with { Neighbors = [0, 2, 3] } : a).ToArray() };
+            .Select(a => a.Id == 1 ? a with { Neighbors = [0, 2, 3] } : a).ToArray()
+        };
         var reserveRisk = TacticalAttackAdvance.AfterShot(new(reserveBoard, CancellationToken.None), reserveBoard.Areas[0],
             reserveBoard.Areas[1], reserveBoard.Areas[2], actor, forecast);
         Check(reserveRisk.Damage > after.Damage,
@@ -69,8 +111,11 @@ internal static class TacticalPostAttackSelfTest
         var kill = new CombatForecast(100, 0, 1, 0, false);
         Check(TacticalAttackAdvance.AfterShot(rules, board.Areas[0], board.Areas[1], board.Areas[2], bomber, kill).Damage == 0,
             "destroying the last enemy unit removes its future threat without assuming occupation by a nonoccupying weapon");
-        var stacked = board with { Areas = board.Areas.Select(a => a.Id == 2 ? a with
-            { Units = [defender, defender with { Key = 4, Slot = 1 }] } : a).ToArray() };
+        var stacked = board with
+        {
+            Areas = board.Areas.Select(a => a.Id == 2 ? a with
+            { Units = [defender, defender with { Key = 4, Slot = 1 }] } : a).ToArray()
+        };
         Check(TacticalAttackAdvance.AfterShot(new(stacked, CancellationToken.None), stacked.Areas[0], stacked.Areas[1],
             stacked.Areas[2], actor, kill).Damage > 0,
             "killing the first defender does not remove the rest of the enemy stack from threat assessment");

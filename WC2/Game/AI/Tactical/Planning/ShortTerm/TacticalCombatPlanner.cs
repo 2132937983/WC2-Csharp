@@ -9,12 +9,25 @@ internal static partial class TacticalCombatPlanner
 {
     private sealed record Position(TacticalSnapshot Board, TacticalProposal First,
         double Utility, int Hits, int Harvests, bool SupportOpening = false,
-        TacticalCommand[] Orders = null, int Focus = -1);
+        TacticalCommand[] Orders = null, int Focus = -1, bool HealingOpening = false);
 
     private sealed record Shot(int Source, int Origin, int Target, int FirstStep,
         int Remaining, TacticalUnit Actor, CombatForecast Forecast, double Utility);
 
     internal static double Strength(TacticalUnit unit) => TacticalUnitStrength.Evaluate(unit).Power;
+
+    internal static TacticalProposal Focus(TacticalSnapshot board, IEnumerable<int> sources, int target,
+        AiBudgetState budget, int workLimit, CancellationToken token)
+    {
+        var keys = sources.Distinct().SelectMany(id => board.Areas[id].Units)
+            .Where(u => u.Hp > 0 && u.Active && ActionMovementRules.CanAttack(u.Definition.combat.attack, u.Movement))
+            .OrderByDescending(u => u.Definition.combat.movementRestoreAfterKill > 0)
+            .ThenByDescending(Strength).ThenBy(u => u.Key).Take(board.Policy.CombatUnits).Select(u => u.Key).ToHashSet();
+        var best = Search(board, keys, new double[board.Areas.Length], workLimit, token, null,
+            allowedTargets: new HashSet<int> { target }, budget: budget);
+        return best.First == null ? null : best.First with { Score = best.Utility, Sequence = new(best.Orders),
+            Reason = "joint fire clears the selected landing route", OperationPriority = 3 };
+    }
 
     /// <summary>
     /// Refine the current zone's combat proposals and compare a bounded number of
@@ -59,7 +72,7 @@ internal static partial class TacticalCombatPlanner
             .GroupBy(c => c.ArmyId).Select(g => g.First())
             .Take(board.Policy.CombatRecruitCandidates).ToArray();
         int quota = Math.Max(1, workLimit / (1 + recruits.Length));
-        var best = Search(board, keys, pressure, quota, token, reads);
+        var best = Search(board, keys, pressure, quota, token, reads, budget: budget);
         if (best.First != null)
             yield return best.First with
             {
@@ -67,6 +80,7 @@ internal static partial class TacticalCombatPlanner
                 Sequence = new(best.Orders),
                 Reason = $"combat sequence: {best.Hits} hits, {best.Harvests} harvests"
             };
+        var groundPurchases = new List<GroundAlternative>();
         for (int i = 0; i < recruits.Length; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -76,20 +90,25 @@ internal static partial class TacticalCombatPlanner
             var recruit = card.Recruit with { Key = board.AdaptivePlanning ? -4000000 + i * board.Policy.CombatRecruitBatch : -i - 1, Slot = area.Units.Length };
             var areas = (TacticalArea[])board.Areas.Clone();
             areas[area.Id] = area with { Units = Slots(area.Units.Append(recruit)) };
-            var virtualBoard = board with { Areas = areas };
+            var virtualBoard = board with { Areas = areas, Money = board.Money - card.Money, Industry = board.Industry - card.Industry };
             var recruitedKeys = new HashSet<int>(keys) { recruit.Key };
-            var withRecruit = Search(virtualBoard, recruitedKeys, pressure, quota, token, reads);
+            var withRecruit = Search(virtualBoard, recruitedKeys, pressure, quota, token, reads, budget: budget);
             double improvement = withRecruit.Utility - best.Utility;
             if (improvement <= 0) continue;
             double localDanger = pressure[area.Id];
             double baseScore = procurement.RecruitValue(card)
                 - (card.Money + card.Industry * 2) * board.Policy.CostWeight * budget.Pressure(card, board.Policy);
-            yield return new(AiAction.Card, area.Id, area.Id, card.Slot, -1,
+            var proposal = new TacticalProposal(AiAction.Card, area.Id, area.Id, card.Slot, -1,
                 baseScore + improvement * .8,
                 $"recruit for combat: +{improvement:0.0} output, {withRecruit.Harvests} harvests", card,
                 Sequence: board.AdaptivePlanning ? RecruitmentOrders([card], [recruit], withRecruit.Orders,
                     board.Policy.ProductionStep) : null);
+            groundPurchases.Add(new(proposal, withRecruit.Board, recruit));
+            yield return proposal;
         }
+        if (board.AdaptivePlanning)
+            foreach (var proposal in StrategySupportedBattles(board, keys, localAreas, best, pressure, budget, groundPurchases, token, reads))
+                yield return proposal;
         if (board.AdaptivePlanning)
             foreach (var proposal in RecruitBatches(board, keys, recruits, best, pressure, budget, procurement, workLimit, token, reads))
                 yield return proposal;
@@ -97,7 +116,7 @@ internal static partial class TacticalCombatPlanner
 
     private static Position Search(TacticalSnapshot board, HashSet<int> keys, double[] pressure,
         int quota, CancellationToken token, TacticalReadSet reads, IReadOnlySet<int> allowedTargets = null,
-        TacticalWorkBudget shared = null)
+        TacticalWorkBudget shared = null, AiBudgetState budget = null)
     {
         var allowance = shared ?? new TacticalWorkBudget(quota);
         var initial = new Position(board, null, 0, 0, 0);
@@ -135,6 +154,9 @@ internal static partial class TacticalCombatPlanner
                     next.Add(child);
                     if (Better(child, best)) best = child;
                 }
+                if (board.AdaptivePlanning && budget != null && depth + 1 < board.Policy.CombatDepth)
+                    foreach (var healed in HealingBranches(position, keys, budget, depth, rules, allowedTargets))
+                        next.Add(healed);
                 if (allowance.Exhausted) break;
             }
             // Preserve a low-retaliation opening alongside the best immediate line:
@@ -145,6 +167,9 @@ internal static partial class TacticalCombatPlanner
             var supported = next.Where(p => p.SupportOpening).OrderByDescending(p => p.Utility)
                 .ThenBy(p => p.First.Source).ThenBy(p => p.First.Target).FirstOrDefault();
             if (supported != null && beam.Count > 1 && !beam.Contains(supported)) beam[^1] = supported;
+            var healing = next.Where(p => p.HealingOpening).OrderByDescending(p => p.Utility)
+                .ThenBy(p => p.First.Source).ThenBy(p => p.First.Target).FirstOrDefault();
+            if (healing != null && beam.Count > 2 && !beam.Contains(healing)) beam[^2] = healing;
             if (beam.Count == 0) break;
         }
         return best;
@@ -242,8 +267,14 @@ internal static partial class TacticalCombatPlanner
         double contactRisk = TacticalPositioning.ContactRisk(rules, origin, actor);
         bool eliminates = target.Units.Length == 1 && rules.WouldEliminate(target, CanOccupy(origin, target, actor));
         bool exhausts = ActionMovementRules.ExhaustsNormalAttack(target.Installation, actor.Definition.combat.traits);
-        return TacticalPreferences.HitValue(board.Policy, target, actor, forecast, siege,
-            initiative, contactRisk, eliminates, exhausts);
+        bool occupies = target.Units.Length == 1 && CanOccupy(origin, target, actor)
+            && forecast.KillChance >= .8 && forecast.DeathChance < .8;
+        double exchange = TacticalPreferences.HitValue(board.Policy, target, actor, forecast, siege,
+            initiative, contactRisk, eliminates, exhausts) + rules.AttackOpportunity(target, forecast, occupies);
+        return TacticalPreferences.ComparedAttackValue(board.Policy, actor, forecast,
+            rules.CompareAttack(target, forecast, occupies), exchange)
+            - (board.AdaptivePlanning ? board.RecoveryReserve?.AtRiskValue(actor) ?? 0 : 0)
+                * forecast.DeathChance * board.Policy.RecoveryPreservationWeight;
     }
 
     /// <summary>Convert a ready local concentration into pressure, rather than
@@ -328,6 +359,6 @@ internal static partial class TacticalCombatPlanner
             parent.Utility + Math.Pow(.8, depth) * (shot.Utility + encirclement + landingValue), parent.Hits + 1,
             parent.Harvests + (killed && combat.movementRestoreAfterKill > 0 ? 1 : 0),
             parent.First == null ? IsSupport(shot) : parent.SupportOpening, orders.ToArray(),
-            HasFocus(parent) ? parent.Focus : shot.Target);
+            HasFocus(parent) ? parent.Focus : shot.Target, parent.HealingOpening);
     }
 }

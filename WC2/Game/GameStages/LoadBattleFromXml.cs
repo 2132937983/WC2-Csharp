@@ -420,7 +420,7 @@ public sealed partial class CGameManager
                             country.g = (byte)G;
                             country.b = (byte)B;
                             // conquest: every faction is AI except the player's
-                            if (gameMode == CONQUEST)
+                            if (UsesConquestPlayerOverride)
                             {
                                 country.ai = country.id != conquestPlayerCountryId;
                             }
@@ -577,7 +577,7 @@ public sealed partial class CGameManager
             country.g = (byte)countryData.g;
             country.b = (byte)countryData.b;
 
-            if (gameMode == CONQUEST)
+            if (UsesConquestPlayerOverride)
             {
                 country.ai = country.id != conquestPlayerCountryId;
             }

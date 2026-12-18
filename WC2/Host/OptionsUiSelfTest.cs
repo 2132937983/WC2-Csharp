@@ -65,6 +65,8 @@ internal static class OptionsUiSelfTest
         var begin = Event.Info.TouchInfo.BEGIN; var move = Event.Info.TouchInfo.MOVE; var end = Event.Info.TouchInfo.END;
         try
         {
+            var freshSettings = new CGameSettings(); freshSettings.LoadSettings();
+            Check(!freshSettings.aiHosting, "a fresh profile starts with AI hosting disabled");
             Check(newer.childCount == 1 && newer.scrollMusicVolume.parent == null, "only native surface receives control touches");
             Check(Find<LegacyCheckBox>("battleAnimation").IsChecked && Find<LegacyCheckBox>("newConquestLoading").IsChecked, "saved checkbox values reach native controls");
             for (int page = 0; page < 2; page++)
@@ -155,6 +157,10 @@ internal static class OptionsUiSelfTest
                     && legacy.musicVolume == loaded.musicVolume,
                     "older " + size + "-byte settings preserve old movement data without forcing an AI override");
             }
+            BitConverter.GetBytes(1).CopyTo(settings, 36);
+            File.WriteAllBytes(settingsPath, settings);
+            var savedHosting = new CGameSettings(); savedHosting.LoadSettings();
+            Check(savedHosting.aiHosting, "an existing saved hosting preference overrides the fresh-install default");
         }
         finally
         {

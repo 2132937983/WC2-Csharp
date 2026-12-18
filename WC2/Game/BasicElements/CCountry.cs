@@ -243,10 +243,10 @@ public sealed partial class CCountry
     /// <summary>Whether the country is defeated (more rules may be added later).</summary>
     public bool IsConquested()
     {
-        if (defeatType == CORE) return IfAllLandNormal();
-        // original: an ARMY country survives while it owns land or keeps units in its sea areas
-        if (defeatType == ARMY) return !IfExistLand() && !IfExistArmy();
-        return !IfExistLand();
+        bool land = defeatType != CORE && IfExistLand();
+        return CountryDefeatRules.IsConquered(defeatType, land,
+            defeatType == CORE && !IfAllLandNormal(),
+            defeatType == ARMY && !land && IfExistArmy());
     }
 
     /// <summary>Whether the country still owns land.</summary>

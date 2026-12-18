@@ -35,6 +35,17 @@ internal static class TacticalSupportIndexSelfTest
                 $"quota={nodes}: support range sharing preserves the exact roster and work debit including incomplete cutoffs");
             Check(coldComputations < areas.Sum(a => a.Units.Length) && index.RangeHits > 0,
                 $"quota={nodes}: repeated same-range stack members and sector checks reuse completed topology walks");
+            int beforeQueries = index.QueryComputations;
+            var sameGoals = index.Query([100, 31, 64, 31], out int sameWork);
+            Check(index.QueryComputations == beforeQueries && index.QueryHits > 0
+                && sameGoals.SequenceEqual(legacy) && sameWork == legacyWork,
+                $"quota={nodes}: equivalent goal sets reuse the whole dense roster and retain the exact logical work");
+            var changed = board with { Areas = areas.Select(a => a.Id == 31 ? a with
+                { Units = a.Units.Select(u => u with { Active = false, Movement = 0 }).ToArray() } : a).ToArray() };
+            var fresh = new TacticalSupportIndex(changed);
+            Check(fresh.Query(targets).SequenceEqual(fresh.Query(targets, out _, reuseRanges: false))
+                && !fresh.Query(targets).Any(p => p.Area == 31),
+                $"quota={nodes}: a changed snapshot rebuilds support availability instead of reusing an obsolete roster");
             var errors = new System.Collections.Concurrent.ConcurrentBag<string>();
             Parallel.For(0, 8, i =>
             {
