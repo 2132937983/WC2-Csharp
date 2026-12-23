@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Main-thread local observation for an executing order. Refresh only the
 /// shooter and target stacks; no dice rolls, full-map capture or worker wait.</summary>
@@ -6,14 +6,16 @@ internal sealed class TacticalLiveBoard
 {
     private readonly CGameManager manager;
     private readonly CScene scene;
-    private readonly Dictionary<int, CArmy> bindings;
-    private readonly Dictionary<CArmy, int> keys;
-    private readonly Dictionary<int, TacticalUnit> templates;
-    private readonly Dictionary<int, int> positions = new();
+    private readonly Dictionary<long, CArmy> bindings;
+    private readonly Dictionary<CArmy, long> keys;
+    private readonly Dictionary<long, TacticalUnit> templates;
+    private readonly Dictionary<long, int> positions = new();
     private readonly Dictionary<ForecastState, CombatForecast> forecasts = new();
     private long forecastRevision = -1;
     private readonly CFight calculator = new();
     private TacticalSnapshot board;
+    private long landObservationRevision = -1;
+    private TacticalSnapshot landObservation;
     internal int ForecastComputations
     {
         get; private set;
@@ -42,7 +44,7 @@ internal sealed class TacticalLiveBoard
         AREA_TYPE SourceType, AREA_TYPE TargetType, ArmyState Attacker, ArmyState Defender);
 
     internal TacticalLiveBoard(CGameManager manager, CScene scene, TacticalSnapshot snapshot,
-        Dictionary<int, CArmy> bindings)
+        Dictionary<long, CArmy> bindings)
     {
         this.manager = manager;
         this.scene = scene;
@@ -56,13 +58,14 @@ internal sealed class TacticalLiveBoard
         };
     }
 
-    internal CArmy Unit(int key) => bindings.GetValueOrDefault(key);
+    internal CArmy Unit(long key) => bindings.GetValueOrDefault(key);
 
-    internal bool IsLandingDeparture(int area)
-        => board.LandingRegion?.ClusterAt(area) is { } cluster
-            && (cluster.DepartureLand.Contains(area) || cluster.LaunchLand.Contains(area));
+    internal bool IsLandingDeparture(int area, CArmy unit = null, int objective = -1)
+        => board.LandingRegion?.ClusterAt(area) is { } cluster && cluster.DepartureLand.Contains(area)
+            && TacticalLandingAccess.Resolve(ObserveLand()).Departure?.Normal(area, unit?.basicAbilities.movement ?? -1) == true
+            && (objective < 0 || TacticalLandingAccess.Resolve(ObserveLand()).Departure.NormalTarget(area, objective));
 
-    internal bool AllowsVoyageMove(int source, int destination, int key)
+    internal bool AllowsVoyageMove(int source, int destination, long key)
     {
         if (!board.AdaptivePlanning || !scene.GetArea(destination).info.sea || Unit(key)?.IsNavy() == true)
             return true;
@@ -121,7 +124,7 @@ internal sealed class TacticalLiveBoard
             preserveSeed: card.Buff == (int)CARRIER);
     }
 
-    internal bool AllowsLandingSpace(int source, int target, int key, CCountry owner)
+    internal bool AllowsLandingSpace(int source, int target, long key, CCountry owner)
     {
         if (!Refresh(source) || !Refresh(target))
             return false;
@@ -152,6 +155,13 @@ internal sealed class TacticalLiveBoard
     {
         if (target < 0 || target >= scene.areaList.Count)
             return false;
+        var observed = ObserveLand();
+        return TacticalLandingAccess.BypassTarget(observed, target, source) >= 0;
+    }
+
+    private TacticalSnapshot ObserveLand()
+    {
+        if (landObservation != null && landObservationRevision == manager.ActionRevision) return landObservation;
         var areas = (TacticalArea[])board.Areas.Clone();
         for (int id = 0; id < areas.Length; id++)
         {
@@ -179,10 +189,8 @@ internal sealed class TacticalLiveBoard
         {
             LandingAccess = access
         };
-        var operation = board.CampaignState?.Operations.FirstOrDefault(o => o.Kind == AiOperationKind.Landing && o.Target == target);
-        if (operation?.SecondFront == true)
-            return source >= 0 && access.SecondFront?.Opens(target, source) == true;
-        return access.Allows(target) && access.BarrierHp(target) > access.Threshold;
+        landObservationRevision = manager.ActionRevision;
+        return landObservation = observed with { LandingAccess = access };
     }
 
     internal bool AllowsCoverDeparture(IReadOnlyList<TacticalCommand> commands)
@@ -221,7 +229,7 @@ internal sealed class TacticalLiveBoard
         return TacticalCoverGuard.Allows(board, commands, CancellationToken.None);
     }
 
-    internal bool BindProduced(int key, CArmy army, TacticalUnit template, int area = -1)
+    internal bool BindProduced(long key, CArmy army, TacticalUnit template, int area = -1)
     {
         if (key >= -1 || army == null || template == null || bindings.ContainsKey(key) || keys.ContainsKey(army)
             || army.basicAbilities.id != template.Definition.id)
@@ -237,7 +245,7 @@ internal sealed class TacticalLiveBoard
         return true;
     }
 
-    internal bool Locate(int key, int hint, out int area, out int slot)
+    internal bool Locate(long key, int hint, out int area, out int slot)
     {
         area = slot = -1;
         var unit = Unit(key);
@@ -276,7 +284,7 @@ internal sealed class TacticalLiveBoard
         for (int slot = 0; slot < area.armyCount; slot++)
         {
             var unit = area.GetArmy(slot);
-            if (!keys.TryGetValue(unit, out int key) || !templates.TryGetValue(key, out var template))
+            if (!keys.TryGetValue(unit, out long key) || !templates.TryGetValue(key, out var template))
                 return false;
             if (template.Definition.id != unit.basicAbilities.id)
                 return false;

@@ -35,6 +35,24 @@ internal sealed class TacticalLandingTimeEstimator(TacticalSnapshot board, int[]
         }
         if (shooters.Count == 0) return new(TacticalLandingClusters.Far, true);
         var defenders = target.Units.Where(u => u.Hp > 0).ToList();
+        // Count an already available generic strike as route-clearing work.
+        // A blocker that takes one or two attacks should be comparable to an
+        // equally long empty route; this is only an estimate, not execution.
+        if (target.Sea && defenders.Count > 0)
+        {
+            var methodRules = new TacticalRules(board, token, workLimit, sharedBudget: work);
+            foreach (var method in TacticalStrategyAttackRules.Methods(board)
+                .Where(m => m.Money <= board.Money && m.Industry <= board.Industry)
+                .OrderByDescending(m => TacticalStrategyAttackRules.Value(m.Operation, target with { Units = defenders.ToArray() }, methodRules)))
+            {
+                if (!methodRules.TryWork()) return new(TacticalLandingClusters.Far, false);
+                var projected = TacticalStrategyAttackRules.Project(method.Operation, target with { Units = defenders.ToArray() });
+                if (projected.Units.Sum(u => u.Hp) >= defenders.Sum(u => u.Hp)
+                    && projected.Units.Length >= defenders.Count) continue;
+                defenders = projected.Units.Where(u => u.Hp > 0).ToList();
+                break;
+            }
+        }
         var actors = shooters.Select(s => s.Unit).ToArray();
         int first = shooters.Min(s => s.Arrival);
         for (int round = first; round < first + ForecastRounds; round++)

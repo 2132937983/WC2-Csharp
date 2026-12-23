@@ -17,6 +17,7 @@ internal static class TacticalExecutionSelfTest
         bool localHost = manager.localHost;
         bool skipMode = manager.SkipMode;
         var selection = owner.Ai;
+        var forceCampaign = owner.AiCampaign;
         var countryAreas = manager.allCountry.ToDictionary(c => c, c => c.areaIdList.ToArray());
         int checks = 0;
         void Check(bool condition, string message)
@@ -76,6 +77,148 @@ internal static class TacticalExecutionSelfTest
             owner.ai = true;
             manager.localHost = true;
             owner.Ai = new("tactical-v2", selection.Policy);
+            Layout([[1], [0]], [0, 0]);
+            var identified = Unit(owner, 10);
+            identified.instanceId = (long)int.MaxValue + 123456;
+            scene.GetArea(0).AddArmy(identified, true);
+            using (var identityCapture = Capture())
+            {
+                Check(identityCapture.Snapshot.Areas[0].Units[0].Key == identified.instanceId
+                    && identityCapture.Bindings.ContainsKey(identified.instanceId),
+                    "capture binds a unit ID above Int32 directly without remapping or truncation");
+                var identityBatch = new TacticalOrderBatch(manager, scene, owner, identityCapture.Snapshot,
+                    identityCapture.Bindings, [new(AiAction.Move, 0, 1, identified.instanceId, 1)], followCamera: false);
+                Check(Poll(identityBatch)?.Action is { actionType: ActionNode.MOVE_NODE, armyIndex: 0 },
+                    "a long instance ID resolves to the native integer stack slot at dispatch");
+            }
+            owner.FinishAction();
+            owner.Ai = new("tactical-v6", selection.Policy);
+            owner.AiCampaign = new() { Forces = new() { NextId = 2, Clusters = [new(1, AiForceRole.Garrison,
+                0, 0, 0, "", 0, 0, [identified.instanceId], "native authority test")] } };
+            using (var organizedCapture = Capture())
+            {
+                Check(organizedCapture.Snapshot.OrganizedPlanning, "v6 capture enables live persistent command organization");
+                var unauthorized = new TacticalOrderBatch(manager, scene, owner, organizedCapture.Snapshot,
+                    organizedCapture.Bindings, [new(AiAction.Move, 0, 1, identified.instanceId, 1, ClusterId: 2)], followCamera: false);
+                Check(Poll(unauthorized) == null, "native dispatch rejects an order issued by a different command for the same unit ID");
+                var authorized = new TacticalOrderBatch(manager, scene, owner, organizedCapture.Snapshot,
+                    organizedCapture.Bindings, [new(AiAction.Move, 0, 1, identified.instanceId, 1, ClusterId: 1)], followCamera: false);
+                Check(Poll(authorized)?.Action is { actionType: ActionNode.MOVE_NODE },
+                    "native dispatch accepts a unit's actual command without changing movement rules");
+                owner.FinishAction();
+                var invalidated = new TacticalOrderBatch(manager, scene, owner, organizedCapture.Snapshot,
+                    organizedCapture.Bindings, [new(AiAction.Move, 0, 1, identified.instanceId, 1, ClusterId: 1)], followCamera: false);
+                owner.AiCampaign = owner.AiCampaign with { Forces = owner.AiCampaign.Forces.Copy() };
+                Check(Poll(invalidated) == null, "a command ownership update invalidates already submitted stale orders");
+            }
+            scene.UnselectArea();
+            Check(scene.ForceOverlayInfo().Count == 0, "force debugging shows no faction or command before a unit is selected");
+            var otherCommandUnit = Unit(owner, 10);
+            scene.GetArea(0).AddArmy(otherCommandUnit, true);
+            owner.AiCampaign = owner.AiCampaign with { Forces = owner.AiCampaign.Forces with { NextId = 3,
+                Clusters = owner.AiCampaign.Forces.Clusters.Append(new(2, AiForceRole.Attack, 0, 0, 1,
+                    "separate-task", 0, 0, [otherCommandUnit.instanceId], "inspection fixture")).ToArray() } };
+            scene.SelectArea(0);
+            Check(scene.ForceOverlayInfo()[0].Contains("集群 1", StringComparison.Ordinal)
+                && scene.ForceOverlayInfo().All(row => !row.Contains("separate-task", StringComparison.Ordinal)),
+                "the inspector displays only the selected army's command even when another command shares its stack");
+            scene.InspectSelectedArmy(1);
+            Check(scene.ForceOverlayInfo()[0].Contains("集群 2", StringComparison.Ordinal)
+                && scene.ForceOverlayInfo().Any(row => row.Contains("separate-task", StringComparison.Ordinal)),
+                "changing inspected stack slot immediately changes the command and its task details");
+            var defensive = new TacticalStrategicOperation(0, 0, 1, StrategicGoal.Protect, StrategicApproach.Hold,
+                0, 0, 100, 100, 0, 500, [0,1], [1], [0], "display protected area");
+            owner.AiCampaign = owner.AiCampaign with { Plans = [defensive], Forces = owner.AiCampaign.Forces with
+                { Clusters = owner.AiCampaign.Forces.Clusters.Select(c => c.Id == 1 ? c with
+                    { Task = defensive.PlanKey, ProtectedAreas = [1], PlanKeys = [defensive.PlanKey] } : c).ToArray() } };
+            scene.InspectSelectedArmy(0);
+            Check(scene.ForceOverlayInfo().Any(row => row.StartsWith("主目标：防守：", StringComparison.Ordinal)
+                && row.Contains("地区 1", StringComparison.Ordinal)),
+                "defense inspection names the protected area instead of showing only a generic defense label");
+            var supportingCapture = defensive with { Region = 1, Anchor = 1, Target = 0, Goal = StrategicGoal.Capture };
+            owner.AiCampaign = owner.AiCampaign with { Plans = [defensive, supportingCapture], Forces = owner.AiCampaign.Forces with
+                { Clusters = owner.AiCampaign.Forces.Clusters.Select(c => c.Id == 1 ? c with
+                    { SupportingTasks = [supportingCapture.PlanKey], PlanKeys = [defensive.PlanKey, supportingCapture.PlanKey] } : c).ToArray() } };
+            var goalRows = scene.ForceOverlayInfo();
+            Check(goalRows.Any(row => row.StartsWith("主目标：防守：", StringComparison.Ordinal) && row.Contains("地区 1", StringComparison.Ordinal)
+                    && !row.Contains("地区 0", StringComparison.Ordinal))
+                && goalRows.Any(row => row.StartsWith("协同目标 1：", StringComparison.Ordinal) && row.Contains("地区 0", StringComparison.Ordinal))
+                && goalRows.Any(row => row.Contains("主目标实线", StringComparison.Ordinal)),
+                "the inspector labels main and supporting objectives separately without mixing their protected areas");
+            owner.AiCampaign = owner.AiCampaign with { Forces = owner.AiCampaign.Forces with
+                { Clusters = owner.AiCampaign.Forces.Clusters.Select(c => c.Id == 1 ? c with
+                    { SupportingTasks = [], PlanKeys = [defensive.PlanKey, supportingCapture.PlanKey] } : c).ToArray() } };
+            Check(scene.ForceOverlayInfo().Any(row => row.StartsWith("协同目标 1：", StringComparison.Ordinal)
+                    && row.Contains("地区 0", StringComparison.Ordinal)),
+                "a plan stored in the command registry remains visible as a supporting objective even without a legacy task list: "
+                    + string.Join(" | ", scene.ForceOverlayInfo()));
+            var enemy = manager.allCountry.First(c => c != owner);
+            var oldDefeat = enemy.defeatType; var oldSea = scene.GetArea(1).info.sea;
+            var oldType = scene.GetArea(1).info.areaType; var oldCountry = scene.GetArea(1).country;
+            try
+            {
+                enemy.defeatType = DEFEAT_TYPE.LAND;
+                scene.GetArea(1).country = enemy;
+                var elimination = new AiOperation(AiOperationKind.Elimination, 0, 1, 0, 0, 1, 0,
+                    Elimination: new(enemy.id, enemy.defeatType, [1]));
+                owner.AiCampaign = owner.AiCampaign with { Plans = [elimination], Forces = owner.AiCampaign.Forces with
+                    { Clusters = owner.AiCampaign.Forces.Clusters.Select(c => c.Id == 1 ? c with
+                        { Task = elimination.PlanKey, ProtectedAreas = [], PlanKeys = [elimination.PlanKey] } : c).ToArray() } };
+                Check(scene.ForceOverlayInfo().Any(row => row.Contains("灭国 " + enemy.id, StringComparison.Ordinal)
+                    && row.Contains("地区 1", StringComparison.Ordinal)),
+                    "elimination inspection names its enemy and the current rule-critical territory");
+                scene.GetArea(1).info.sea = true; manager.ActionRevision++;
+                Check(scene.ForceOverlayInfo().Any(row => row.Contains("已无战败关键地块", StringComparison.Ordinal)),
+                    "a LAND elimination display removes sea cells immediately when the world changes");
+                scene.GetArea(1).info.sea = false; scene.GetArea(1).info.areaType = AREA_TYPE.NORMAL;
+                enemy.defeatType = DEFEAT_TYPE.CORE; manager.ActionRevision++;
+                Check(scene.ForceOverlayInfo().Any(row => row.Contains("已无战败关键地块", StringComparison.Ordinal)),
+                    "a CORE elimination display excludes ordinary land instead of hardcoding the old target");
+            }
+            finally
+            {
+                enemy.defeatType = oldDefeat; scene.GetArea(1).info.sea = oldSea;
+                scene.GetArea(1).info.areaType = oldType; scene.GetArea(1).country = oldCountry;
+                manager.ActionRevision++;
+            }
+            scene.UnselectArea();
+            Check(scene.ForceOverlayInfo().Count == 0, "clearing the map selection immediately hides command details");
+            scene.GetArea(0).ClearAllArmy(); scene.GetArea(0).AddArmy(identified, false);
+            owner.Ai = new("tactical-v2", selection.Policy);
+            owner.AiCampaign = forceCampaign;
+            var savedIdentity = new SaveArmyInfo();
+            identified.SaveArmy(savedIdentity);
+            var identityPath = Path.GetTempFileName();
+            try
+            {
+                using (var file = new ecFile())
+                {
+                    Check(file.Open(identityPath, "wb") && SaveIO.WriteSaveArmyInfo(file, savedIdentity)
+                        && file.GetCurPos() == SaveIO.SAVE_ARMY_INFO_SIZE,
+                        "unit save record includes the complete signed 64-bit ID");
+                }
+                var restoredIdentity = new SaveArmyInfo();
+                using (var file = new ecFile())
+                    Check(file.Open(identityPath, "rb") && SaveIO.ReadSaveArmyInfo(file, restoredIdentity)
+                        && restoredIdentity.instanceId == identified.instanceId,
+                        "unit save roundtrip preserves IDs beyond the integer range");
+                var savedIdentityArea = new SaveAreaInfo();
+                scene.GetArea(0).SaveAera(savedIdentityArea);
+                using (var file = new ecFile())
+                    Check(file.Open(identityPath, "wb") && SaveIO.WriteSaveAreaInfo(file, savedIdentityArea)
+                        && file.GetCurPos() == SaveIO.SAVE_AREA_INFO_SIZE,
+                        "area save size includes all four expanded unit records");
+                var restoredIdentityArea = new SaveAreaInfo();
+                using (var file = new ecFile())
+                    Check(file.Open(identityPath, "rb") && SaveIO.ReadSaveAreaInfo(file, restoredIdentityArea)
+                        && restoredIdentityArea.army[0].instanceId == identified.instanceId,
+                        "area save roundtrip preserves the long unit identity");
+            }
+            finally { File.Delete(identityPath); }
+            Move(identified, 0, 1);
+            using (var movedIdentityCapture = Capture())
+                Check(movedIdentityCapture.Snapshot.Areas[1].Units[0].Key == identified.instanceId,
+                    "a fresh capture after movement retains the same instance ID");
             Layout([[3], [3, 6], [3, 7], [0, 1, 2, 4, 5, 6, 7], [3, 6], [3, 7], [1, 3, 4], [2, 3, 5]],
                 [0, 0, 0, 1, 1, 1, 1, 1]);
             owner.Ai = new("tactical-v3", selection.Policy);
@@ -161,8 +304,8 @@ internal static class TacticalExecutionSelfTest
             scene.GetArea(2).AddArmy(defender, false);
             using (var capture = Capture())
             {
-                int supportKey = capture.Snapshot.Areas[0].Units[0].Key;
-                int harvestKey = capture.Snapshot.Areas[1].Units[0].Key;
+                long supportKey = capture.Snapshot.Areas[0].Units[0].Key;
+                long harvestKey = capture.Snapshot.Areas[1].Units[0].Key;
                 TacticalCommand[] orders = [new(AiAction.Attack, 0, 2, supportKey),
                     new(AiAction.Attack, 0, 2, supportKey), new(AiAction.Attack, 1, 2, harvestKey)];
                 var batch = new TacticalOrderBatch(manager, scene, owner, capture.Snapshot, capture.Bindings, orders);
@@ -181,7 +324,7 @@ internal static class TacticalExecutionSelfTest
             var reserve = Unit(owner, 4); scene.GetArea(0).AddArmy(reserve, false);
             using (var capture = Capture())
             {
-                int key = capture.Snapshot.Areas[0].Units[0].Key;
+                long key = capture.Snapshot.Areas[0].Units[0].Key;
                 var batch = new TacticalOrderBatch(manager, scene, owner, capture.Snapshot, capture.Bindings,
                     [new(AiAction.Move, 0, 1, key, 2)]);
                 Check(Poll(batch)?.Action?.targetAreaId == 1, "support route submits the first legal player-style hop");
@@ -584,6 +727,7 @@ internal static class TacticalExecutionSelfTest
         {
             owner.FinishAction(); owner.ai = ai;
             owner.Ai = selection; manager.AIAction = hosting;
+            owner.AiCampaign = forceCampaign;
             manager.localHost = localHost;
             manager.SkipMode = skipMode;
             manager.ActionRevision = revision;

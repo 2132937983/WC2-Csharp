@@ -363,7 +363,7 @@ public sealed class GUICommander : GUIElement
             AddChild(guiUpgradeButton, true);
 
             guiCommanderMedal = new GUICommanderMedal();
-            controlRect = new GUIRect(504f, 454f, 100f, 160f);
+            controlRect = new GUIRect(544f, 454f, 100f, 160f);
             guiCommanderMedal.Init(controlRect, g_Commander.level);
             AddChild(guiCommanderMedal, true);
 
@@ -372,7 +372,7 @@ public sealed class GUICommander : GUIElement
                 int row = medalIndex / 3;
                 int column = medalIndex % 3;
                 controlRect = new GUIRect(
-                        column * 104f + 648f + row * 52f,
+                        column * 104f + 688f + row * 52f,
                         row * 100f + 430f,
                         62f,
                         96f);
@@ -435,7 +435,7 @@ public sealed class GUICommander : GUIElement
             AddChild(guiUpgradeButton, true);
 
             guiCommanderMedal = new GUICommanderMedal();
-            controlRect = new GUIRect(xBase0_625 + 220f, 192f, 50f, 80f);
+            controlRect = new GUIRect(xBase0_625 + 270f, 192f, 50f, 80f);
             guiCommanderMedal.Init(controlRect, g_Commander.level);
             AddChild(guiCommanderMedal, true);
 
@@ -444,7 +444,7 @@ public sealed class GUICommander : GUIElement
                 int row = medalIndex / 3;
                 int column = medalIndex % 3;
                 controlRect = new GUIRect(
-                        xBase0_625 + 292f + column * 52f + row * 26f,
+                        xBase0_625 + 342f + column * 52f + row * 26f,
                         row * 50f + 178f,
                         31f,
                         48f);

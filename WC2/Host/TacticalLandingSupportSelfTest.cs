@@ -42,7 +42,7 @@ internal static class TacticalLandingSupportSelfTest
             Countries = [new(0, "own", 1, DEFEAT_TYPE.LAND)],
             GarrisonReserved = []
         };
-        TacticalCommand Land(int key) => new(AiAction.Move, 0, 1, key, 1);
+        TacticalCommand Land(long key) => new(AiAction.Move, 0, 1, key, 1);
         Check(TacticalLandingBatches.Allows(board, [Land(1), Land(2)])
             && !TacticalLandingBatches.Allows(board, [Land(1), Land(2), Land(3)]),
             "one proposed landing batch is bounded without changing native stack capacity");

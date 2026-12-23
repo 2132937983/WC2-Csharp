@@ -12,9 +12,9 @@ internal static class TacticalForwardSupportSelfTest
             if (!condition) throw new InvalidOperationException("Forward support: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int attack, bool navy = false)
+        TacticalUnit Unit(long key, int hp, int attack, bool navy = false)
         {
-            var def = new ArmyDef { id = 89000 + key, name = "forward-" + key, hp = hp,
+            var def = new ArmyDef { id = 89000 + checked((int)key), name = "forward-" + key, hp = hp,
                 minAttack = attack, maxAttack = attack, movement = 3, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);

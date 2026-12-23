@@ -123,7 +123,7 @@ internal static class AiExecutionIntegritySelfTest
             var randomDefinition = TacticalDefinitions.Copy(definition);
             randomDefinition.id = 991020;
             randomDefinition.minAttack = 2; randomDefinition.maxAttack = 6;
-            foreach (string engine in new[] { "legacy", "tactical-v1", "tactical-v2", "tactical-v3", "tactical-v4", "tactical-v5" })
+            foreach (string engine in new[] { "legacy", "tactical-v1", "tactical-v2", "tactical-v3", "tactical-v4", "tactical-v5", "tactical-v6" })
             foreach (var pacing in new[] { (Skip: false, Time: 1f / 60), (Skip: false, Time: 1f / 40),
                 (Skip: true, Time: 1f), (Skip: true, Time: 5f) })
             {

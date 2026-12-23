@@ -5,7 +5,7 @@ internal static partial class TacticalCombatPlanner
     /// <summary>Healing is an optional step inside the existing bounded battle
     /// search. Re-evaluate actual wounded states after each hit; restoring HP
     /// never restores movement. Damage gains are scored by subsequent shots.</summary>
-    private static IEnumerable<Position> HealingBranches(Position parent, HashSet<int> keys,
+    private static IEnumerable<Position> HealingBranches(Position parent, HashSet<long> keys,
         AiBudgetState budget, int depth, TacticalRules rules, IReadOnlySet<int> targets)
     {
         var board = parent.Board;

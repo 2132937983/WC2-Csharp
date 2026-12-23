@@ -13,12 +13,15 @@ public sealed class CGameSettings
     public bool aiHosting;
     public bool enhancedMovement;
     // -1 preserves scenario AI until the user explicitly chooses a global mode.
-    // 0 = ordinary, 1 = advanced (tactical-v5).
+    // 0 = ordinary, 1 = advanced (tactical-v6).
     public int allAiMode = -1;
+    public bool aiForceDebug;
+    public bool skipAiNotices;
+    public bool AiForceDebugEnabled => aiForceDebug || Environment.GetEnvironmentVariable("WC2_AI_FORCE_OVERLAY") == "1";
 
-    // SettingsFile layout, twelve little endian ints:
+    // SettingsFile layout, thirteen little endian ints:
     // magic, version, musicVolume, seVolume, speed, battleAnimation, eq0, fullScreen,
-    // useNewConquestLoading, aiHosting, enhancedMovement, allAiMode (optional extension fields)
+    // useNewConquestLoading, aiHosting, enhancedMovement, allAiMode, aiForceDebug (optional extensions)
     private const int SETTINGS_MAGIC = 1161909081;
     private const int SETTINGS_VERSION = 1;
     private const int LEGACY_SIZE = 32;
@@ -33,6 +36,7 @@ public sealed class CGameSettings
         fullScreen = true;
         useNewConquestLoading = true;
         aiHosting = false;
+        skipAiNotices = false;
     }
 
     public void LoadSettings()
@@ -66,6 +70,8 @@ public sealed class CGameSettings
         else savedAiHosting = aiHosting ? 1 : 0;
         bool savedEnhancedMovement = file.Read(ext, 0, 4) ? BitConverter.ToInt32(ext, 0) != 0 : enhancedMovement;
         int savedAllAiMode = file.Read(ext, 0, 4) ? BitConverter.ToInt32(ext, 0) : -1;
+        bool savedAiForceDebug = file.Read(ext, 0, 4) && BitConverter.ToInt32(ext, 0) != 0;
+        bool savedSkipAiNotices = file.Read(ext, 0, 4) && BitConverter.ToInt32(ext, 0) != 0;
         file.Close();
 
         if (savedMagic != SETTINGS_MAGIC || savedVersion != SETTINGS_VERSION) return;
@@ -90,6 +96,8 @@ public sealed class CGameSettings
         aiHosting = savedAiHosting != 0;
         enhancedMovement = savedEnhancedMovement;
         allAiMode = savedAllAiMode is 0 or 1 ? savedAllAiMode : -1;
+        aiForceDebug = savedAiForceDebug;
+        skipAiNotices = savedSkipAiNotices;
     }
 
     public void SaveSettings()
@@ -109,6 +117,8 @@ public sealed class CGameSettings
         file.WriteInt32(aiHosting ? 1 : 0);
         file.WriteInt32(enhancedMovement ? 1 : 0);
         file.WriteInt32(allAiMode);
+        file.WriteInt32(aiForceDebug ? 1 : 0);
+        file.WriteInt32(skipAiNotices ? 1 : 0);
         file.Close();
     }
 }

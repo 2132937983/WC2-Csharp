@@ -1,12 +1,12 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Capture/airdrop -> reposition -> optional building -> recruit ->
 /// fresh unit action. Future units are bound to real spawned objects by the
 /// executor; previews grant neither ownership, money nor action points.</summary>
 internal static class TacticalForwardBasePlanner
 {
-    internal const int ActorKey = -1000000;
-    private const int RecruitKey = -1000001;
+    internal const long ActorKey = -1000000;
+    private const long RecruitKey = -1000001;
 
     internal static TacticalProposal Airborne(TacticalSnapshot board, TacticalCard drop, double[] pressure,
         AiBudgetState budget, CancellationToken token)

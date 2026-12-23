@@ -36,7 +36,7 @@ internal static class TacticalEncirclementPlanner
             if (rules.Exhausted) yield break;
             if (options.Any(p => p.Options.Length == 0)) continue;
             var areas = (TacticalArea[])board.Areas.Clone();
-            var used = new HashSet<int>();
+            var used = new HashSet<long>();
             var orders = new List<TacticalCommand>();
             double exposure = 0;
             TacticalProposal first = null;

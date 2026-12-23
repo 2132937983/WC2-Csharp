@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Recruit an actual replacement before releasing the last screen.
 /// This only adds a prefix to the original action; budgets, capacity, product
@@ -29,7 +29,7 @@ internal sealed class TacticalCoverReliefPlanner(TacticalSnapshot board, AiBudge
                 if (!rules.TryWork()) return proposal;
                 if (!budget.Allows(card, projected, true)) continue;
                 const int keyBase = -3300000;
-                int key = keyBase - source;
+                long key = keyBase - source;
                 var recruit = card.Recruit with { Key = key };
                 if (!rules.Project(projected).CanEnter(area, recruit, board.Country, board.Alliance)) continue;
                 var prefix = new TacticalCommand[] { new(AiAction.Card, source, source, -1, Card: card, ProducesUnitKey: key),

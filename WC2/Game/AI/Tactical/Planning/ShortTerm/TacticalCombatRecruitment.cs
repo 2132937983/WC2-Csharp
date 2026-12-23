@@ -5,7 +5,7 @@ internal static partial class TacticalCombatPlanner
     /// <summary>Additional bounded alternatives; the original baseline/single
     /// recruit quota is unchanged. Reserve the full force in the hypothetical
     /// battle, but execute later purchases only when their first action is due.</summary>
-    private static IEnumerable<TacticalProposal> RecruitBatches(TacticalSnapshot board, HashSet<int> keys,
+    private static IEnumerable<TacticalProposal> RecruitBatches(TacticalSnapshot board, HashSet<long> keys,
         TacticalCard[] cards, Position baseline, double[] pressure, AiBudgetState budget, TacticalProcurement procurement, int workLimit,
         CancellationToken token, TacticalReadSet reads)
     {
@@ -36,7 +36,7 @@ internal static partial class TacticalCombatPlanner
                 };
                 projected = projected with { Money = projected.Money - card.Money, Industry = projected.Industry - card.Industry };
                 if (count < 2) continue;
-                var active = new HashSet<int>(keys);
+                var active = new HashSet<long>(keys);
                 active.UnionWith(recruits.Select(u => u.Key));
                 var battle = Search(projected, active, pressure, quota, token, reads, budget: budget);
                 // No abstract army-count bonus: every planned purchase must
@@ -51,10 +51,14 @@ internal static partial class TacticalCombatPlanner
                 // Compare against the single-recruit proposal on the same
                 // scale. Mission context is credited once, never per head.
                 yield return new(AiAction.Card, area.Id, area.Id, 0, -1, context + improvement * .8 - (cost - firstCost),
-                    $"staged recruitment and combat: {count} recruits, {battle.Hits} planned hits", card, Sequence: sequence);
+                    $"staged recruitment and combat: {count} recruits, {battle.Hits} planned hits", card, Sequence: sequence,
+                    CombatFunding: FundingFamily(card, sequence));
             }
         }
     }
+
+    private static TacticalCombatFunding FundingFamily(TacticalCard card, TacticalSequence sequence)
+        => TacticalCombatFunding.Describe($"combat/{card.Area}/{card.Id}", sequence);
 
     internal static TacticalSequence RecruitmentOrders(IReadOnlyList<TacticalCard> purchases,
         IReadOnlyList<TacticalUnit> recruits, IReadOnlyList<TacticalCommand> actions, int step)

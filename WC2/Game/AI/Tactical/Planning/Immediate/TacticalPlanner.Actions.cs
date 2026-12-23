@@ -16,6 +16,18 @@ internal static partial class TacticalPlanner
             yield break;
         }
         double recovery = Math.Min(unit.MaxHp - unit.Hp, source.Recovery) * s.Policy.RecoveryWeight;
+        bool assignedActiveTask = s.Organization?.State.Clusters.Any(c =>
+            c.Task.Length > 0 && c.Units.Contains(unit.Key)) == true;
+        // A lone unit on a safe island/coast is not a continental garrison
+        // obligation. It may join an assigned operation, while inland lone
+        // guards keep the ordinary breakthrough protection.
+        bool safeIsolatedCoast = source.Sea == false
+            && source.Neighbors.Any(id => s.Areas[id].Sea)
+            && pressure[source.Id] <= 0
+            && !TacticalFrontline.Contact(s, source)
+            && !source.Neighbors.Select(id => s.Areas[id]).Where(a => a.Sea
+                    && a.Owner >= 0 && a.Alliance != s.Alliance)
+                .SelectMany(a => a.Units).Any(u => u.Hp > 0 && u.Definition.IsNavy());
         var enemies = TacticalPositioning.ContactEnemies(rules, source);
         bool favorableFire = false;
         var sourceTargets = rules.Targets(source.Id, unit).ToHashSet();
@@ -41,6 +53,20 @@ internal static partial class TacticalPlanner
             bool openFront = false;
             bool opensFire = false;
             bool safeAdjacentCapture = false;
+            // A regional attack is also a territorial objective. When its
+            // selected hostile tile is empty, the normal contact heuristic
+            // used to reject the move because it did not immediately open a
+            // firing lane. Let the assigned operation authorize that direct
+            // occupation, subject to the same endpoint risk forecast.
+            var regional = s.AdaptivePlanning
+                ? s.Operational?.ForArea(source.Id)
+                    ?? s.Operational?.Operations.FirstOrDefault(o => !o.Maritime
+                        && o.Goal is StrategicGoal.Capture or StrategicGoal.ExpandAdvantage
+                        && o.Target == origin && o.Members.Contains(source.Id))
+                : null;
+            bool regionalAdvance = capture
+                && regional is { Goal: StrategicGoal.Capture or StrategicGoal.ExpandAdvantage }
+                && regional.Target == origin;
             OccupationRisk risk = default;
             if (capture)
             {
@@ -55,9 +81,19 @@ internal static partial class TacticalPlanner
                 opensFire = openFront;
                 bool adjacentLand = s.PersistentPlanning && !source.Sea && !position.Sea
                     && source.Neighbors.Contains(origin) && position.Units.Length == 0;
-                if (openFront || adjacentLand) risk = TacticalOccupation.Assess(rules, source, position,
+                // A multi-step move may cross a ranged firing band and finish
+                // inside its minimum range. Assess the endpoint, not its first hop.
+                // The forecast still includes an enemy retreat-and-fire if legal.
+                bool blindSpotApproach = s.AdaptivePlanning && !position.Sea && position.Neighbors
+                    .Select(rules.ReadArea).Any(a => rules.Hostile(a) && a.Units.Any(u =>
+                        u.Definition.combat.attack.range.minRange > 0
+                        && !rules.CanTarget(a.Id, u with { Active = true,
+                            Movement = TacticalUnitStrength.MaximumMovement(u) }, position.Id)));
+                if (openFront || adjacentLand || blindSpotApproach || regionalAdvance) risk = TacticalOccupation.Assess(rules, source, position,
                     unit with { Movement = path.Remaining });
                 safeAdjacentCapture = adjacentLand && risk.Complete
+                    && risk.Damage < unit.Hp * s.Policy.AdvanceLossTolerance;
+                regionalAdvance &= (position.Units.Length == 0 || risk.Complete)
                     && risk.Damage < unit.Hp * s.Policy.AdvanceLossTolerance;
                 openFront &= risk.Complete && risk.Damage < unit.Hp * .7
                     && risk.Power < TacticalUnitStrength.Evaluate(unit).Power * 1.5;
@@ -65,24 +101,28 @@ internal static partial class TacticalPlanner
             // Ordinary reinforcement belongs to unengaged reserves. Occupation
             // during contact must serve the local battle (closing the ring);
             // leaving another guard is not a reason to abandon a useful attacker.
-            bool localDuty = enemies.Length == 0 || encirclement > 0 || capture && openFront || safeAdjacentCapture;
+            bool localDuty = enemies.Length == 0 || encirclement > 0 || capture && openFront || safeAdjacentCapture || regionalAdvance;
             bool garrisonMove = !capture && position.Units.Length == 0
                 && position.StrategicValue >= s.Policy.GarrisonValueThreshold
-                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1);
+                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1
+                    && !assignedActiveTask && !safeIsolatedCoast);
             bool localSupport = !capture && enemies.Length == 0
                 && position.Owner == s.Country && reinforcement[origin] > reinforcement[source.Id]
                 && TacticalPositioning.ContactEnemies(rules, position).Length > 0
-                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1);
+                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1
+                    && !assignedActiveTask && !safeIsolatedCoast);
             double advanceValue = favorableFire || enemies.Length > 0 ? 0 : advance.Value(source, position, unit);
-            bool tacticalRelease = (encirclement >= 20 || capture && openFront || advanceValue > 0 || safeAdjacentCapture)
-                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1);
+            bool tacticalRelease = (encirclement >= 20 || capture && openFront || advanceValue > 0 || safeAdjacentCapture || regionalAdvance)
+                && !(source.StrategicValue >= s.Policy.GarrisonValueThreshold && source.Units.Length == 1
+                    && !assignedActiveTask && !safeIsolatedCoast);
             if ((!reserved || garrisonMove || tacticalRelease || localSupport) && (!favorableFire || encirclement >= 20)
                 && localDuty && (capture || encirclement >= 20 || localSupport || advanceValue > 0
                 || safeReserve && s.SupportMoved?.Contains(unit.Key) != true))
             {
                 bool eliminates = capture && rules.WouldEliminate(position, true);
-                double danger = safeAdjacentCapture ? risk.Damage
-                    : Math.Max(0, pressure[origin] - position.Units.Sum(u => u.Hp) * .3);
+                double danger = Math.Max(0, pressure[origin] - position.Units.Sum(u => u.Hp) * .3);
+                if (safeAdjacentCapture) danger = risk.Damage;
+                else if (s.AdaptivePlanning && risk.Complete) danger = Math.Min(danger, risk.Damage);
                 bool quietCapture = TacticalExpansion.QuietCapture(rules, position);
                 var factors = new TacticalMovementFactors
                 {

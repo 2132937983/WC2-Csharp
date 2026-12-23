@@ -111,6 +111,26 @@ internal static class TacticalLandingClusterSelfTest
             && p.Sequence.Commands.Any(c => c.Action == AiAction.Attack && c.Target == 1)
             && p.Sequence.Commands.Where(c => c.Action == AiAction.Attack).All(c => c.Target == 1)),
             "selected-route clearance orders focus on the first actual sea blocker without an old single landing goal");
+        var wounded = focusedBoard with { Areas = focusedBoard.Areas.Select(a => a.Id == 1
+            ? a with { Units = [defender with { Hp = 1 }] } : a).ToArray(),
+            Policy = focusedBoard.Policy with { CombatUnits = 1 } };
+        var remote = troop with { Key = 72000, Definition = TacticalDefinitions.Copy(def), Hp = 2000, MaxHp = 2000 };
+        remote.Definition.minAttack = remote.Definition.maxAttack = 100;
+        wounded = wounded with { Areas = wounded.Areas.Select(a => a.Id == 6
+            ? a with { Enabled = true, Owner = 0, Alliance = 1, Neighbors = [], Units = [remote] } : a).ToArray() };
+        var localShot = TacticalCombatPlanner.Focus(wounded, [6,0], 1, new(), 65536, CancellationToken.None);
+        Check(localShot?.Sequence.Commands.Any(c => c.Action == AiAction.Attack && c.UnitKey == troop.Key && c.Target == 1) == true,
+            "a distant stronger unit cannot displace a ready local killer from a one-unit route-clearance search");
+        var shoreEscort = troop with { Key = 73000, Definition = TacticalDefinitions.Copy(def) };
+        shoreEscort.Definition.isNavy = true;
+        var shoreCluster = new TacticalLandingCluster([4], [0], [4], forced.InnerDepth, forced.Faces,
+            forced.FaceDepth, nextSteps: Enumerable.Range(0, forcedBoard.Areas.Length).Select(forced.NextStep).ToArray());
+        var shore = wounded with { Areas = wounded.Areas.Select(a => a.Id == 0 ? a with { Sea = false }
+            : a.Id == 4 ? a with { Enabled = true, Owner = 0, Alliance = 1, Neighbors = [1], Units = [shoreEscort] } : a).ToArray(),
+            LandingRegion = new([3], [], Clusters: [shoreCluster]) };
+        Check(TacticalLandingBreakthroughPlanner.Plan(shore, new(), CancellationToken.None).Any(p =>
+                TacticalCoverGuard.Commands(p).Any(c => c.Action == AiAction.Attack && c.Target == 1 && c.UnitKey == shoreEscort.Key)),
+            "shore-side troops generate route-clearing fire before the first transport can embark");
         var defendedShore = board with { Areas = areas.Select(a => a.Id == 6
             ? a with { Units = [defender with { Hp = 2000, MaxHp = 2000 }] } : a).ToArray(), Policy = passageBoard.Policy };
         var contested = TacticalLandingClusters.Build(defendedShore, CancellationToken.None).Single();
@@ -120,6 +140,16 @@ internal static class TacticalLandingClusterSelfTest
         Check(new TacticalLandingTimeEstimator(passageBoard, [0], CancellationToken.None)
             .Estimate(passageBoard.Areas[1], 1, 1).Complete == false,
             "an exhausted clearance forecast never labels an enemy route cell instantly passable");
+        var strike = new TacticalCard(71020, 0, 0, -1, AiSpend.Strike, 0, 0, -1, 0, -1, 0,
+            NO_CONSTRUCTION, NO_INSTALLATION, Strike: new TacticalStrikeProfile((int)COMBAT_AIRSTRIKE_PAYLOAD_AIRSTRIKE, 100, 100));
+        var strikeBoard = passageBoard with
+        {
+            Areas = passageAreas.Select(a => a.Id == 1 ? a with { Units = [defender] } : a).ToArray(),
+            Cards = [strike], Money = 100, Industry = 100
+        };
+        Check(new TacticalLandingTimeEstimator(strikeBoard, [0], CancellationToken.None)
+            .Estimate(strikeBoard.Areas[1], 1, 4096).Complete,
+            "an available generic strike capability participates in route clearance timing");
         var navyDef = TacticalDefinitions.Copy(def); navyDef.isNavy = true;
         var navy = troop with { Key = 72000, Definition = navyDef, Slot = 1 };
         var navyBoard = board with { LandingRegion = region, Areas = areas.Select(a => a.Id == 2

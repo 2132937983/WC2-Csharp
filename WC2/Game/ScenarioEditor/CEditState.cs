@@ -728,7 +728,10 @@ public sealed class CEditState : CBaseState
             if (source.Country == null)
                 continue;
             foreach (var army in source.Armies.Take(AREA_RENDER_ARMY_LIMIT))
+            {
+                if (army.instanceId == 0) army.instanceId = ArmyInstanceIds.Allocate();
                 area.army[area.armyCount++] = army;
+            }
         }
 
         g_Scene.areaSelected = SelectedAreaId >= 0 ? g_Scene.GetArea(SelectedAreaId) : null;
@@ -751,7 +754,10 @@ public sealed class CEditState : CBaseState
             area.installationType = source.Installation;
             if (source.Country != null)
                 foreach (var army in source.Armies.Take(AREA_RENDER_ARMY_LIMIT))
+                {
+                    if (army.instanceId == 0) army.instanceId = ArmyInstanceIds.Allocate();
                     area.army[area.armyCount++] = army;
+                }
         }
 
         if (ActiveTool is EditorTool.Enable or EditorTool.Disable)

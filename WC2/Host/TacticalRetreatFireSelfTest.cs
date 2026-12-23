@@ -12,9 +12,9 @@ internal static class TacticalRetreatFireSelfTest
             if (!condition) throw new InvalidOperationException("Retreat and fire: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, ushort min, ushort max, int movement)
+        TacticalUnit Unit(long key, int attack, ushort min, ushort max, int movement)
         {
-            var def = new ArmyDef { id = 88000 + key, name = "retreat-" + key,
+            var def = new ArmyDef { id = 88000 + checked((int)key), name = "retreat-" + key,
                 hp = 100, movement = movement, minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);

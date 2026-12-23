@@ -126,6 +126,8 @@ public sealed class ecFile : IDisposable
 
     public int ReadInt32() => Read(scratch, 0, 4) ? BitConverter.ToInt32(scratch, 0) : 0;
     public uint ReadUInt32() => Read(scratch, 0, 4) ? BitConverter.ToUInt32(scratch, 0) : 0u;
+    public ulong ReadUInt64() => Read(scratch, 0, 8) ? BitConverter.ToUInt64(scratch, 0) : 0UL;
+    public long ReadInt64() => Read(scratch, 0, 8) ? BitConverter.ToInt64(scratch, 0) : 0L;
     public short ReadInt16() => Read(scratch, 0, 2) ? BitConverter.ToInt16(scratch, 0) : (short)0;
     public ushort ReadUInt16() => Read(scratch, 0, 2) ? BitConverter.ToUInt16(scratch, 0) : (ushort)0;
     public float ReadFloat() => Read(scratch, 0, 4) ? BitConverter.ToSingle(scratch, 0) : 0f;
@@ -140,6 +142,8 @@ public sealed class ecFile : IDisposable
 
     public bool WriteInt32(int v) => Write(BitConverter.GetBytes(v), 4);
     public bool WriteUInt32(uint v) => Write(BitConverter.GetBytes(v), 4);
+    public bool WriteUInt64(ulong v) => Write(BitConverter.GetBytes(v), 8);
+    public bool WriteInt64(long v) => Write(BitConverter.GetBytes(v), 8);
     public bool WriteInt16(short v) => Write(BitConverter.GetBytes(v), 2);
     public bool WriteFloat(float v) => Write(BitConverter.GetBytes(v), 4);
     public bool WriteByte(byte v) { scratch[0] = v; return Write(scratch, 1); }

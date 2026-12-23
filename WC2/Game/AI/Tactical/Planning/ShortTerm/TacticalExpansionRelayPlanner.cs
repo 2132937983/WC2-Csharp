@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Bounded one-turn land relay: capture, buy the cheapest useful local
 /// production chain, recruit, and continue with the newborn's real movement.
@@ -45,7 +45,7 @@ internal static class TacticalExpansionRelayPlanner
                     queue.Enqueue(new(board, source.Id, unit, 0, [], budget.Copy(), 0), distance[source.Id]);
         }
         TacticalProposal best = null;
-        int nextKey = -9000000;
+        long nextKey = -9000000;
         // Keep resource Pareto alternatives, not one scalar 'shortest' route:
         // the cheapest-money route may need more industry than we possess.
         var labels = new Dictionary<(int Area, int Army, int Depth, string Prefix), List<(int Money, int Industry)>>();
@@ -108,7 +108,11 @@ internal static class TacticalExpansionRelayPlanner
                     bool affordable = true;
                     foreach (var purchase in option.Builds.Append(card))
                     {
-                        if (!ledger.Allows(purchase, remaining, TacticalFrontline.Contact(remaining, remaining.Areas[at])))
+                        // This is the execution branch of an already funded
+                        // expansion plan. Do not reapply the ordinary national
+                        // reserve floor after the plan has accumulated enough
+                        // resources to perform the relay.
+                        if (!ledger.Allows(purchase, remaining, emergency: true))
                         { affordable = false; break; }
                         remaining = remaining with { Money = remaining.Money - purchase.Money, Industry = remaining.Industry - purchase.Industry };
                         ledger.MoneySpent[(int)purchase.Category] += purchase.Money;
@@ -119,7 +123,7 @@ internal static class TacticalExpansionRelayPlanner
                         string.Join(';', orders.Select(c => $"{c.Source}>{c.Target}:{c.Card?.Id ?? -1}:{c.UnitKey >= 0}")));
                     if (!labels.TryGetValue(label, out var costs)) labels.Add(label, costs = new());
                     if (costs.Any(c => c.Money >= remaining.Money && c.Industry >= remaining.Industry)) continue;
-                    int key = nextKey--;
+                    long key = nextKey--;
                     var purchases = option.Builds.Select(c => new TacticalCommand(AiAction.Card, at, at, -1, Card: c, RequiresSparseEnemyArea: true))
                         .Append(new(AiAction.Card, at, at, -1, Card: card, ProducesUnitKey: key, RequiresSparseEnemyArea: true)).ToArray();
                     var production = new TacticalProposal(AiAction.Card, at, at, 0, -1, 0, "relay production", Sequence: new(purchases));

@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>
 /// Bounded, zone-local attack-order search. Boards are copy-on-write snapshots, not
@@ -19,11 +19,24 @@ internal static partial class TacticalCombatPlanner
     internal static TacticalProposal Focus(TacticalSnapshot board, IEnumerable<int> sources, int target,
         AiBudgetState budget, int workLimit, CancellationToken token)
     {
-        var keys = sources.Distinct().SelectMany(id => board.Areas[id].Units)
-            .Where(u => u.Hp > 0 && u.Active && ActionMovementRules.CanAttack(u.Definition.combat.attack, u.Movement))
-            .OrderByDescending(u => u.Definition.combat.movementRestoreAfterKill > 0)
-            .ThenByDescending(Strength).ThenBy(u => u.Key).Take(board.Policy.CombatUnits).Select(u => u.Key).ToHashSet();
-        var best = Search(board, keys, new double[board.Areas.Length], workLimit, token, null,
+        var eligibility = new TacticalRules(board, token, Math.Max(128, workLimit / 4));
+        var candidates = sources.Distinct().Select(id => board.Areas[id])
+            .Where(a => a.Enabled && !a.Busy && a.Owner == board.Country)
+            .SelectMany(a => a.Units.Where(u => u.Hp > 0 && u.Active
+                && ActionMovementRules.CanAttack(u.Definition.combat.attack, u.Movement))
+                .Select(u => (Area: a, Unit: u, Direct: eligibility.CanTarget(a.Id, u, target))))
+            .OrderByDescending(p => p.Direct)
+            .ThenByDescending(p => p.Unit.Definition.combat.movementRestoreAfterKill > 0)
+            .ThenByDescending(p => Strength(p.Unit)).ThenBy(p => p.Unit.Key);
+        var keys = new HashSet<long>();
+        foreach (var candidate in candidates)
+        {
+            if (keys.Count >= board.Policy.CombatUnits) break;
+            if (candidate.Direct || !eligibility.Exhausted && eligibility.Reachable(candidate.Area, candidate.Unit).Any(p =>
+                ActionMovementRules.CanAttack(candidate.Unit.Definition.combat.attack, p.Value.Remaining)
+                && eligibility.CanTarget(p.Key, candidate.Unit, target))) keys.Add(candidate.Unit.Key);
+        }
+        var best = Search(board, keys, new double[board.Areas.Length], Math.Max(1, workLimit - eligibility.WorkUsed), token, null,
             allowedTargets: new HashSet<int> { target }, budget: budget);
         return best.First == null ? null : best.First with { Score = best.Utility, Sequence = new(best.Orders),
             Reason = "joint fire clears the selected landing route", OperationPriority = 3 };
@@ -91,7 +104,7 @@ internal static partial class TacticalCombatPlanner
             var areas = (TacticalArea[])board.Areas.Clone();
             areas[area.Id] = area with { Units = Slots(area.Units.Append(recruit)) };
             var virtualBoard = board with { Areas = areas, Money = board.Money - card.Money, Industry = board.Industry - card.Industry };
-            var recruitedKeys = new HashSet<int>(keys) { recruit.Key };
+            var recruitedKeys = new HashSet<long>(keys) { recruit.Key };
             var withRecruit = Search(virtualBoard, recruitedKeys, pressure, quota, token, reads, budget: budget);
             double improvement = withRecruit.Utility - best.Utility;
             if (improvement <= 0) continue;
@@ -103,6 +116,7 @@ internal static partial class TacticalCombatPlanner
                 $"recruit for combat: +{improvement:0.0} output, {withRecruit.Harvests} harvests", card,
                 Sequence: board.AdaptivePlanning ? RecruitmentOrders([card], [recruit], withRecruit.Orders,
                     board.Policy.ProductionStep) : null);
+            if (proposal.Sequence != null) proposal = proposal with { CombatFunding = FundingFamily(card, proposal.Sequence) };
             groundPurchases.Add(new(proposal, withRecruit.Board, recruit));
             yield return proposal;
         }
@@ -114,7 +128,7 @@ internal static partial class TacticalCombatPlanner
                 yield return proposal;
     }
 
-    private static Position Search(TacticalSnapshot board, HashSet<int> keys, double[] pressure,
+    private static Position Search(TacticalSnapshot board, HashSet<long> keys, double[] pressure,
         int quota, CancellationToken token, TacticalReadSet reads, IReadOnlySet<int> allowedTargets = null,
         TacticalWorkBudget shared = null, AiBudgetState budget = null)
     {
@@ -130,7 +144,7 @@ internal static partial class TacticalCombatPlanner
                 token.ThrowIfCancellationRequested();
                 var rules = new TacticalRules(position.Board, token, sharedBudget: allowance, reads: reads);
                 bool focus = HasFocus(position);
-                var shots = Shots(position.Board, keys, rules, pressure)
+                var shots = Shots(position.Board, keys, rules, pressure, allowedTargets)
                              .Where(s => allowedTargets == null || allowedTargets.Contains(s.Target))
                              .Where(s => board.AdaptivePlanning || !focus || s.Target == position.Focus)
                              .OrderByDescending(s => s.Utility).ThenBy(s => s.Forecast.Counter)
@@ -178,7 +192,7 @@ internal static partial class TacticalCombatPlanner
     /// <summary>Use the same battle projection and ordering as normal combat,
     /// but require every shot to address this local threat or assault front.</summary>
     internal static (TacticalSnapshot Board, TacticalCommand[] Orders, double Value) LocalBattle(
-        TacticalSnapshot board, HashSet<int> keys, IReadOnlySet<int> targets, int quota, CancellationToken token,
+        TacticalSnapshot board, HashSet<long> keys, IReadOnlySet<int> targets, int quota, CancellationToken token,
         TacticalWorkBudget shared = null)
     {
         var battle = Search(board, keys, new double[board.Areas.Length], quota, token, null, targets,
@@ -196,8 +210,8 @@ internal static partial class TacticalCombatPlanner
     private static bool IsSupport(Shot shot) => shot.Actor.Definition.combat.movementRestoreAfterKill == 0
         && shot.Forecast.Counter <= shot.Forecast.Damage * .15;
 
-    private static IEnumerable<Shot> Shots(TacticalSnapshot board, HashSet<int> keys,
-        TacticalRules rules, double[] pressure)
+    private static IEnumerable<Shot> Shots(TacticalSnapshot board, HashSet<long> keys,
+        TacticalRules rules, double[] pressure, IReadOnlySet<int> allowedTargets = null)
     {
         // Enumerate all direct fire first so a far-ranging unit's route search
         // cannot consume the quota before neighboring support guns are considered.
@@ -230,6 +244,7 @@ internal static partial class TacticalCombatPlanner
             if (attack.mode == COMBAT_ATTACK_AIRSTRIKE && attack.attackCost > remaining) yield break;
             foreach (int id in rules.Targets(origin.Id, unit))
             {
+                if (allowedTargets != null && !allowedTargets.Contains(id)) continue;
                 if (origin.Id != source.Id
                     && !TacticalPositioning.LocalAttack(contact[source.Id], id)) continue;
                 if (!rules.TryWork()) yield break;
@@ -271,6 +286,8 @@ internal static partial class TacticalCombatPlanner
             && forecast.KillChance >= .8 && forecast.DeathChance < .8;
         double exchange = TacticalPreferences.HitValue(board.Policy, target, actor, forecast, siege,
             initiative, contactRisk, eliminates, exhausts) + rules.AttackOpportunity(target, forecast, occupies);
+        // Compare against leaving the enemy intact. Charging its pre-shot
+        // output again would penalize the very attack that suppresses it.
         return TacticalPreferences.ComparedAttackValue(board.Policy, actor, forecast,
             rules.CompareAttack(target, forecast, occupies), exchange)
             - (board.AdaptivePlanning ? board.RecoveryReserve?.AtRiskValue(actor) ?? 0 : 0)

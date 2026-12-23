@@ -16,11 +16,11 @@ internal static class TacticalOperationalAssaultSelfTest
             Console.WriteLine("PASS " + message);
         }
 
-        TacticalUnit Unit(int key, int hp, int attack)
+        TacticalUnit Unit(long key, int hp, int attack)
         {
             var definition = new ArmyDef
             {
-                id = 97000 + key,
+                id = 97000 + checked((int)key),
                 hp = hp,
                 movement = 3,
                 minAttack = attack,

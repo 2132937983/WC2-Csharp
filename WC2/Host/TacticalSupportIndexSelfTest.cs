@@ -56,6 +56,38 @@ internal static class TacticalSupportIndexSelfTest
             });
             Check(errors.IsEmpty, $"quota={nodes}: parallel sectors share immutable ranges while retaining independent work ledgers");
         }
+        var threatBoard = template with { Country = 0, Alliance = 1, PostAttackPlanning = true,
+            Areas = areas.Take(16).Select(a => a with { Neighbors = a.Neighbors.Where(n => n < 16).ToArray(),
+                Owner = a.Id < 8 ? 0 : 1, Alliance = a.Id < 8 ? 1 : 2 }).ToArray() };
+        var defender = threatBoard.Areas[7].Units[0];
+        var cold = new TacticalRules(threatBoard, CancellationToken.None);
+        var expectedThreat = TacticalThreatField.ForUnitUncached(cold, 7, defender);
+        int cost = cold.WorkUsed;
+        foreach (bool shared in new[] { false, true })
+        {
+            var query = new TacticalRules(threatBoard, CancellationToken.None,
+                sharedBudget: shared ? new TacticalWorkBudget(cost * 3) : null);
+            var firstThreat = TacticalThreatField.ForUnit(query, 7, defender);
+            int firstWork = query.WorkUsed;
+            var secondThreat = TacticalThreatField.ForUnit(query, 7, defender);
+            Check(expectedThreat == firstThreat && firstThreat == secondThreat && firstWork == cost
+                && query.WorkUsed == cost * 2,
+                $"shared={shared}: identical threat queries reuse results without changing damage or the bounded search allowance");
+        }
+        if (Environment.GetEnvironmentVariable("WC2_AI_PERF") == "1")
+            foreach (bool reuse in new[] { false, true })
+            {
+                var query = new TacticalRules(threatBoard, CancellationToken.None);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 100; i++)
+                {
+                    var result = reuse ? TacticalThreatField.ForUnit(query, 7, defender)
+                        : TacticalThreatField.ForUnitUncached(query, 7, defender);
+                    if (result != expectedThreat) throw new InvalidOperationException("Threat cache changed damage");
+                }
+                Console.WriteLine($"PERF threat repeated=100 cached={reuse} ms={watch.Elapsed.TotalMilliseconds:0.000} bytes={GC.GetAllocatedBytesForCurrentThread() - before} work={query.WorkUsed}");
+            }
         return checks;
     }
 }

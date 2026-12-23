@@ -83,6 +83,11 @@ internal sealed class TacticalSecondFrontAccess
         return true;
     }
 
+    internal int OwnRegion(int source) => complete && source >= 0 && source < ownRegion.Length ? ownRegion[source] : -1;
+    internal bool HasDirectContact(int source) => OwnRegion(source) is >= 0 and var region && fighting.Contains(region);
+    internal bool SameCorridor(int source, int target) => complete && source >= 0 && target >= 0
+        && source < corridor.Length && target < corridor.Length && corridor[source] >= 0 && corridor[source] == corridor[target];
+
     internal bool Opens(int target, int origin) => complete && target >= 0 && origin >= 0
         && target < ownRegion.Length && origin < ownRegion.Length
         && ownRegion[origin] >= 0 && safeIslands.Contains(landmass[origin]) && landmass[origin] != landmass[target]

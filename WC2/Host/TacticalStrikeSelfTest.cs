@@ -1,4 +1,4 @@
-﻿using WC2.AI;
+using WC2.AI;
 
 namespace WC2;
 

@@ -16,7 +16,7 @@ public sealed class GUIOptions : GUIElement
     internal int Page { get; private set; }
     private LegacyVolumeSlider music, sound;
     private LegacySpeedSlider speed;
-    private LegacyCheckBox animation, preview, hosting, movement;
+    private LegacyCheckBox animation, preview, hosting, movement, forceDebug, skipAiNotices;
     private LegacyChoiceButton aiMode, scenarioAi, ordinaryAi, advancedAi;
     private Myra.Graphics2D.UI.Widget aiPopup;
     private GUIButton aiDismiss;
@@ -41,6 +41,10 @@ public sealed class GUIOptions : GUIElement
         animation = NativeSurface.Find<LegacyCheckBox>("battleAnimation"); preview = NativeSurface.Find<LegacyCheckBox>("newConquestLoading"); hosting = NativeSurface.Find<LegacyCheckBox>("aiHosting");
         movement = NativeSurface.Find<LegacyCheckBox>("enhancedMovement");
         movement.IsChecked = g_GameSettings.enhancedMovement;
+        forceDebug = NativeSurface.Find<LegacyCheckBox>("aiForceDebug");
+        forceDebug.IsChecked = g_GameSettings.aiForceDebug;
+        skipAiNotices = NativeSurface.Find<LegacyCheckBox>("skipAiNotices");
+        skipAiNotices.IsChecked = g_GameSettings.skipAiNotices;
         aiMode = NativeSurface.Find<LegacyChoiceButton>("aiMode");
         advancedAi = NativeSurface.Find<LegacyChoiceButton>("advancedAi");
         scenarioAi = NativeSurface.Find<LegacyChoiceButton>("scenarioAi");
@@ -124,6 +128,8 @@ public sealed class GUIOptions : GUIElement
                 g_GameSettings.useNewConquestLoading = preview.IsChecked;
                 g_GameSettings.aiHosting = hosting.IsChecked;
                 g_GameSettings.enhancedMovement = movement.IsChecked;
+                g_GameSettings.aiForceDebug = forceDebug.IsChecked;
+                g_GameSettings.skipAiNotices = skipAiNotices.IsChecked;
                 g_GameSettings.allAiMode = selectedAiMode;
                 g_GameManager.ApplyAllAiMode();
                 g_Scene.ResetTarget();

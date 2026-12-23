@@ -21,7 +21,7 @@ internal static partial class TacticalPlanConstraints
         // leaves, but a convoy cannot strip the last foothold defender.
         var guards = footholds.ToDictionary(o => o.Target,
             o => board.Areas[o.Target].Units.Count(u => u.Hp > 0 && !u.Definition.IsNavy()));
-        var landMovers = new Dictionary<int, bool>();
+        var landMovers = new Dictionary<long, bool>();
         foreach (var command in commands)
         {
             if (command.Action == AiAction.Card && command.Card?.Recruit is { } recruit

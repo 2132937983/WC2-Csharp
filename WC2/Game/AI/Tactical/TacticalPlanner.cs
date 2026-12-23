@@ -12,11 +12,12 @@ internal static partial class TacticalPlanner
     {
         token.ThrowIfCancellationRequested();
         var timer = Stopwatch.StartNew();
+        s = s with { CompetingBudgets = s.AdaptivePlanning };
         if (s.LandingAccess == null && cache?.LandingAccess != null) s = s with { LandingAccess = cache.LandingAccess };
         s = TacticalLongTermPlanning.Prepare(s, token, cache?.Topology);
         var rules = new TacticalRules(s, token, s.Policy.PlanningNodes / 3);
         var pressure = new double[s.Areas.Length];
-        var threats = new Dictionary<(int Area, int Unit), TacticalThreatProjection>();
+        var threats = new Dictionary<(int Area, long Unit), TacticalThreatProjection>();
         int reusedThreats = 0;
         var enemyDistance = Enumerable.Repeat(int.MaxValue / 2, s.Areas.Length).ToArray();
         var wave = new Queue<int>();
@@ -105,7 +106,7 @@ internal static partial class TacticalPlanner
             zoneCount++;
         }
         var owned = s.Areas.Where(a => a.Enabled && a.Owner == s.Country).GroupBy(a => zone[a.Id]).ToArray();
-        s = TacticalLongTermPlanning.AssessRegions(s, pressure, token);
+        s = TacticalLongTermPlanning.AssessRegions(s, pressure, token, cache?.Organization);
         var reinforcement = TacticalReinforcement.Build(s, pressure, token);
         s = s with { GarrisonReserved = TacticalGarrison.RegionalReserves(s, token), Objectives = new(s) };
         var reservedUnits = s.GarrisonReserved.ToHashSet();
@@ -113,7 +114,9 @@ internal static partial class TacticalPlanner
         var anchors = garrisons.Values.Where(g => g.Anchor >= 0).Select(g => g.Anchor).ToHashSet();
         var valuableThreat = s.Areas.Where(a => a.Enabled && a.Owner == s.Country
             && a.StrategicValue >= s.Policy.GarrisonValueThreshold)
-            .ToDictionary(a => a.Id, a => TacticalGarrison.NearbyThreat(s, a));
+            .ToDictionary(a => a.Id, a => s.AdaptivePlanning
+                ? s.Operational?.ForArea(a.Id) is { Goal: StrategicGoal.Protect } defence ? defence.Threat : 0
+                : TacticalGarrison.NearbyThreat(s, a));
         var proposals = new ConcurrentBag<TacticalProposal>();
         var sectors = new ConcurrentDictionary<string, TacticalSectorPlan>();
         string defeatState = TacticalSectorPlan.DefeatState(s);
@@ -210,26 +213,86 @@ internal static partial class TacticalPlanner
         foreach (var preparation in TacticalHarvestPreparationPlanner.Plan(s, pressure, budget, token))
             proposals.Add(preparation);
         var airborne = new TacticalAirbornePlanner(s, pressure, token);
+        // Evaluate wounded withdrawal before card planning. A unit that is
+        // sent to recovery is unavailable for this turn, so its loss must
+        // immediately affect the attack plan's reinforcement demand.
+        var sameTurnWithdrawals = TacticalWoundedWithdrawalPlanner.Plan(s, pressure, token).ToArray();
+        // Healing is another same-turn alternative. Keep only legal, positive
+        // recovery packages and let the budget competition decide whether the
+        // restored strength is actually funded.
+        var sameTurnHealing = TacticalHealingGatherPlanner.Plan(s, pressure, budget, procurement, token).ToArray();
         var cardContext = new TacticalCardPlanningContext(s, budget, pressure, anchors, valuableThreat,
-            zone, rules, expeditions, overseas, rearConstruction, procurement, airborne, token);
+            zone, rules, expeditions, overseas, rearConstruction, procurement, airborne, token,
+            sameTurnWithdrawals, sameTurnHealing);
         foreach (var proposal in CardPlans(cardContext)) proposals.Add(proposal);
-        foreach (var proposal in TacticalHealingGatherPlanner.Plan(s, pressure, budget, procurement, token)) proposals.Add(proposal);
+        foreach (var proposal in sameTurnHealing) proposals.Add(proposal);
+        foreach (var proposal in sameTurnWithdrawals) proposals.Add(proposal);
+        foreach (var proposal in TacticalPortUnblockPlanner.Plan(s, pressure, token)) proposals.Add(proposal);
         foreach (var proposal in TacticalWithdrawalPlanner.Plan(s, token)) proposals.Add(proposal);
         var protection = new TacticalProtectionPlanner(s, pressure, token);
         foreach (var proposal in protection.Proposals()) proposals.Add(proposal);
-        var ordered = TacticalLandingScreenPlanner.FilterGroups(TacticalRetreatFirePlanner.Filter(proposals, s), s, support, pressure)
+        // An assigned regional capture must have a concrete occupation path.
+        // The ordinary frontline heuristic intentionally waits for a firing
+        // lane, which can leave an attack command idle when its target is an
+        // empty hostile tile. Add the direct adjacent occupation alternative
+        // here and let the normal ranking, risk and force authorization decide
+        // whether it is submitted.
+        if (s.AdaptivePlanning && s.Operational != null)
+        {
+            foreach (var operation in s.Operational.Operations.Where(o => !o.Maritime
+                && o.Goal is StrategicGoal.Capture or StrategicGoal.ExpandAdvantage))
+            {
+                if (operation.Target < 0 || operation.Target >= s.Areas.Length) continue;
+                var target = s.Areas[operation.Target];
+                if (!rules.Hostile(target) || target.Units.Length != 0) continue;
+                foreach (var source in target.Neighbors.Select(id => s.Areas[id])
+                    .Where(a => a.Owner == s.Country && a.Enabled && !a.Sea && !a.Busy))
+                {
+                    var unit = source.Units.Where(u => u.Active && u.Movement > 0 && !u.Definition.IsNavy())
+                        .OrderByDescending(TacticalUnitStrength.EvaluatePower).FirstOrDefault();
+                    if (unit == null) continue;
+                    var risk = TacticalOccupation.Assess(rules, source, target, unit);
+                    if (risk.Complete && risk.Damage > unit.Hp * s.Policy.AdvanceLossTolerance) continue;
+                    proposals.Add(new TacticalProposal(AiAction.Move, source.Id, target.Id, unit.Slot,
+                        unit.Key, Math.Max(1, operation.Value), "regional attack occupies its empty hostile objective",
+                        Destination: target.Id, OperationPriority: 1));
+                }
+            }
+        }
+        var ranked = TacticalLandingScreenPlanner.FilterGroups(TacticalRetreatFirePlanner.Filter(proposals, s), s, support, pressure)
             .Where(p => convoy?.Allows(p) != false)
             .Where(p => support?.Allows(p) != false)
             .Where(p => s.Campaign?.Allows(p) != false)
             .Select(p => s.Campaign?.SeaControl?.Influence(p) ?? p)
             .Select(p => s.AdaptivePlanning ? s.Operational.Influence(p) : s.Campaign?.Score(p) ?? p)
             .Select(p => s.RecoveryReserve?.Influence(s,p) ?? p)
+            .Select(p => s.Organization?.Influence(p) ?? p)
             .OrderByDescending(p => p.OperationPriority)
             .ThenByDescending(p => p.MaritimePriority)
             .ThenByDescending(p => p.EncirclementTarget >= 0)
             .ThenByDescending(p => p.Score).ThenBy(p => p.Source).ThenBy(p => p.Target)
             .ThenBy(p => p.Slot).ThenBy(p => p.Action).ThenBy(p => p.Card?.Id ?? -1)
-            .ThenBy(p => p.Reason, StringComparer.Ordinal).Take(256).ToArray();
+            .ThenBy(p => p.Reason, StringComparer.Ordinal).ToArray();
+        var ordered = ranked.Take(256).ToArray();
+        if (s.AdaptivePlanning)
+            // The tactical shortlist must not hide a whole plan's funding
+            // application just because legacy purchase priorities sorted first.
+            ordered = ordered.Concat(ranked.Where(p => TacticalCoverGuard.Commands(p).Any(c => c.Card != null))
+                .GroupBy(p => (Region: s.Operational?.ForArea(p.Source)?.Region ?? -p.Source - 1,
+                    Category: p.Card?.Category ?? p.Sequence?.Commands.LastOrDefault(c => c.Card != null)?.Card.Category,
+                    Family: p.CombatFunding?.Family, Purchases: p.CombatFunding?.Purchases,
+                    // A transport card is a unit-specific deployment. Do not
+                    // let the first infantry proposal hide a heavy tank or
+                    // artillery proposal from the same operational region.
+                    Unit: p.UnitKey))
+                .Select(g => g.First())).Distinct().ToArray();
+            // Keep every verified unit-specific transport proposal visible to
+            // the plan-level budget allocator. A top-ranked infantry card
+            // must not hide a heavy tank or artillery embarkation.
+            ordered = ordered.Concat(ranked.Where(p =>
+                p.Reason?.Contains("transport", StringComparison.OrdinalIgnoreCase) == true
+                && TacticalCoverGuard.Commands(p).Any(c => c.Card?.Buff == (int)CARRIER)))
+                .Distinct().ToArray();
         // Coordinate in stable ranking order, not ConcurrentBag enumeration
         // order. Each protection phase has half the additional work allowance.
         protection.BeginCoordination();
@@ -247,9 +310,17 @@ internal static partial class TacticalPlanner
         if (s.AdaptivePlanning) ordered = TacticalTurnEvaluation.Rank(s, ordered, token);
         ordered = TacticalLandingOrder.Rank(s, ordered);
         if (s.Campaign?.SeaControl is { } navalControl) ordered = ordered.Select(navalControl.Protect).ToArray();
+        if (s.Organization != null) ordered = ordered.Select(s.Organization.Authorize).Where(p => p != null).ToArray();
+        if (Environment.GetEnvironmentVariable("WC2_AI_MARITIME_TRACE") == "1")
+            foreach (var heavy in ordered.Where(p => p.UnitKey > 0 && s.Areas.Any(a => a.Units.Any(u => u.Key == p.UnitKey
+                && u.Definition.name.Contains("heavytank", StringComparison.OrdinalIgnoreCase)))))
+                Globals.Log($"TRANSPORT SHORTLIST country={s.Country} unit={heavy.UnitKey} action={heavy.Action} source={heavy.Source} target={heavy.Target} card={heavy.Card?.Id ?? -1} reason={heavy.Reason}");
+        var funding = s.AdaptivePlanning ? TacticalBudgetAllocation.Resolve(s, budget, ordered, token) : null;
+        if (funding != null) ordered = funding.Proposals;
         return new(ordered,
-            owned.Length, s.Areas.Length, timer.Elapsed.TotalMilliseconds, new(sectors.ToDictionary(), threats, s.Topology, s.LandingAccess), reused, reusedThreats,
-            s.AdaptivePlanning || s.PersistentPlanning ? s.CampaignState : null, s.LandingRegion);
+            owned.Length, s.Areas.Length, timer.Elapsed.TotalMilliseconds, new(sectors.ToDictionary(), threats, s.Topology, s.LandingAccess)
+            { Organization = s.Organization }, reused, reusedThreats,
+            s.AdaptivePlanning || s.PersistentPlanning ? s.CampaignState : null, s.LandingRegion, funding);
     }
 
 }

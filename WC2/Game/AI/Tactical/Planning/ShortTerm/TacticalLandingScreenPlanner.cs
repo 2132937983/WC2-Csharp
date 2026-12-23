@@ -20,10 +20,12 @@ internal static class TacticalLandingScreenPlanner
                 .OrderByDescending(u => board.PersistentPlanning ? TacticalEscortPriority.Need(u, pressure[source.Id]) : 0))
             {
                 bool clusterDeparture = !source.Sea && board.LandingRegion?.ClusterAt(source.Id) is { } localCluster
-                    && (localCluster.DepartureLand.Contains(source.Id) || localCluster.LaunchLand.Contains(source.Id));
+                    && localCluster.DepartureLand.Contains(source.Id)
+                    && TacticalLandingAccess.Resolve(board).Departure?.Normal(source.Id, TacticalUnitStrength.MaximumMovement(passenger)) == true;
+                bool launchCandidate = !source.Sea && board.LandingRegion?.ClusterAt(source.Id)?.LaunchLand.Contains(source.Id) == true;
                 if (!source.Sea && (source.Units.Length <= 1 && source.StrategicValue >= board.Policy.GarrisonValueThreshold
                     || (board.GarrisonReserved ?? []).Contains(passenger.Key)
-                    || !clusterDeparture && bypass < 0 && TacticalTransportPlanner.HasLandObjective(rules, source, passenger,
+                    || !clusterDeparture && !launchCandidate && bypass < 0 && TacticalTransportPlanner.HasLandObjective(rules, source, passenger,
                         TacticalTransportPlanner.LandSearchHorizon(TacticalUnitStrength.MaximumMovement(passenger),
                             board.Policy.TransportLandSearchOffset)))) continue;
                 var passengerCard = Transport(source, passenger);
@@ -116,6 +118,9 @@ internal static class TacticalLandingScreenPlanner
                             || mission.Value.Friendly && (board.LandingRegion?.Selected is not null
                                 || !areas[mission.Value.Landing].Neighbors
                                     .Any(id => !areas[id].Sea && rules.Hostile(areas[id])))) continue;
+                        int actualBypass = !source.Sea ? TacticalLandingAccess.BypassTarget(board, mission.Value.Landing, source.Id) : -1;
+                        if (!source.Sea && board.AdaptivePlanning && actualBypass < 0
+                            && (!clusterDeparture || !TacticalLandingAccess.Resolve(board).Departure.NormalTarget(source.Id, mission.Value.Landing))) continue;
                         if (!entry.Sea)
                         {
                             var risk = TacticalOccupation.Assess(projected, areas[entry.Id], areas[entry.Id], protectedScreen);
@@ -147,15 +152,19 @@ internal static class TacticalLandingScreenPlanner
                         if (source.Sea && screenSource.Id == source.Id) score += 100;
                         if (board.Maritime?.Active == true) score += 120;
                         if (board.PersistentPlanning) score += TacticalEscortPriority.Need(passenger, pressure[source.Id]) * 20;
+                        double willingness = source.Sea || !board.AdaptivePlanning || actualBypass >= 0 ? 1
+                            : TacticalLandingAccess.Resolve(board).Departure.NormalLikelihood(source.Id, TacticalUnitStrength.MaximumMovement(passenger));
+                        score *= willingness;
                         if (score <= 0) continue;
-                        if (bypass >= 0)
-                            orders = orders.Select(c => c.Embarkation ? c with { LandingBypassTarget = bypass } : c).ToList();
+                        if (actualBypass >= 0)
+                            orders = orders.Select(c => c.Embarkation ? c with { LandingBypassTarget = actualBypass } : c).ToList();
+                        orders = orders.Select(c => c.Embarkation ? c with { LandingObjective = mission.Value.Landing } : c).ToList();
                         var first = orders[0];
                         var firstUnit = board.Areas[first.Source].Units.First(u => u.Key == first.UnitKey);
                         yield return new(first.Action, first.Source, first.Target, firstUnit.Slot, first.UnitKey, score,
                             "mobile screen leads a coordinated sea crossing / landing", first.Card,
                             Destination: first.Destination, Sequence: new(orders),
-                            MaritimePriority: board.Maritime?.Active == true);
+                            MaritimePriority: board.Maritime?.Active == true && willingness >= 1);
                         break;
                     }
                 }

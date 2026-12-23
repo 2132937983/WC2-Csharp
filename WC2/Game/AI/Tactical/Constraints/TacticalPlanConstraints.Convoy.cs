@@ -2,7 +2,7 @@ namespace WC2.AI;
 
 internal static partial class TacticalPlanConstraints
 {
-    internal static bool AllowsConvoy(TacticalSnapshot board, IReadOnlyDictionary<int, int> assignments, TacticalProposal proposal)
+    internal static bool AllowsConvoy(TacticalSnapshot board, IReadOnlyDictionary<long, int> assignments, TacticalProposal proposal)
     {
         if (proposal.CoordinatedConvoy) return true;
         var orders = proposal.Sequence?.Commands

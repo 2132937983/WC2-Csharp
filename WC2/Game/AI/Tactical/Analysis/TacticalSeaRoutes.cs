@@ -29,6 +29,19 @@ internal sealed class TacticalSeaRoutes(TacticalRules rules, double[] pressure)
             ? SelectLandingRoute(source, unit, FindLocked(source, unit), FindOpen(source, unit))
             : FindBridgehead(source, unit) ?? FindOpen(source, unit);
 
+    /// <summary>Return only a hostile coast route for comparing a friendly
+    /// return. A farther friendly coast must not pull a voyage away from the
+    /// shorter active landing direction.</summary>
+    internal Route? FindHostile(TacticalArea source, TacticalUnit unit, int first = -1, int coverHp = 0)
+    {
+        var field = Get(unit, false, coverHp: coverHp,
+            campaign: rules.Snapshot.Campaign?.LandingGoal is >= 0,
+            goal: rules.Snapshot.Campaign?.LandingGoal ?? -1,
+            cluster: rules.Snapshot.LandingRegion?.ClusterAt(source.Id));
+        return Choose(source, unit, field, false, first, coverHp,
+            campaign: rules.Snapshot.Campaign?.LandingGoal is >= 0);
+    }
+
     /// <summary>Open landing search used as a fallback inside a committed landing
     /// region. A locked beach remains preferred while it is competitive; when a
     /// blocker makes it materially slower, another legal coast may establish the
@@ -227,6 +240,9 @@ internal sealed class TacticalSeaRoutes(TacticalRules rules, double[] pressure)
         foreach (int face in cluster.Faces)
         {
             if (!rules.TryWork()) break;
+            if (!source.Sea && !(cluster.DepartureLand.Contains(source.Id)
+                    && TacticalLandingAccess.Resolve(board).Departure.NormalTarget(source.Id, face))
+                && TacticalLandingAccess.BypassTarget(board, face, source.Id) < 0) continue;
             var target = rules.ReadArea(face);
             // Allied land remains subject to the ordinary no-annexation rule.
             // Friendly bridgeheads can still receive our own reinforcements.

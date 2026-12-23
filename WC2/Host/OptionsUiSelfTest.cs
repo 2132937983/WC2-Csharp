@@ -32,6 +32,8 @@ internal static class OptionsUiSelfTest
         string profile = Path.Combine(folder, "isolated-profile-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(profile); SetDocumentPath(profile);
         g_GameSettings.musicVolume = 50; g_GameSettings.seVolume = 50; g_GameSettings.speed = 2;
         g_GameSettings.battleAnimation = true; g_GameSettings.useNewConquestLoading = true; g_GameSettings.aiHosting = true; g_GameSettings.enhancedMovement = false;
+        bool savedForceDebug = g_GameSettings.aiForceDebug;
+        g_GameSettings.aiForceDebug = false;
         g_GameSettings.allAiMode = -1;
         var countryAi = g_GameManager.allCountry.Select(c => (Country: c, Selection: c.Ai, Scenario: c.ScenarioAi)).ToArray();
         var newer = new GUIOptions(); var older = new Depr.GUIOptionsDepr();
@@ -110,6 +112,10 @@ internal static class OptionsUiSelfTest
             Tap("next"); Check(newer.Page == 1, "native next arrow changes page");
             Check(!Touch(begin, p), "page-one slider hit disappears on page two");
             Tap("aiHosting"); Check(!Find<LegacyCheckBox>("aiHosting").IsChecked, "second page checkbox works");
+            Check(!Find<LegacyCheckBox>("aiForceDebug").IsChecked, "cluster debug starts disabled on both touch layouts");
+            Tap("aiForceDebug");
+            Check(Find<LegacyCheckBox>("aiForceDebug").IsChecked && !g_GameSettings.aiForceDebug,
+                "cluster debugging remains a draft until OK");
             Check(Find<LegacyChoiceButton>("scenarioAi").Selected
                 && !Find<LegacyChoiceButton>("ordinaryAi").Selected && !Find<LegacyChoiceButton>("advancedAi").Selected,
                 "AI selection initially follows scenario configuration");
@@ -141,9 +147,10 @@ internal static class OptionsUiSelfTest
                 "all-country advanced AI selection remains a draft until OK");
             Tap("back");
             Check(!File.Exists(Path.Combine(profile, "settings.cfg")) && g_GameSettings.aiHosting
-                && g_GameSettings.allAiMode == -1, "back does not write or apply draft");
+                && g_GameSettings.allAiMode == -1 && !g_GameSettings.aiForceDebug, "back does not write or apply draft");
             Tap("ok");
             var loaded = new CGameSettings(); loaded.LoadSettings();
+            Check(loaded.aiForceDebug && g_GameSettings.aiForceDebug, "OK immediately enables and persists the Android-accessible cluster view");
             Check(File.Exists(Path.Combine(profile, "settings.cfg")) && loaded.musicVolume == g_GameSettings.musicVolume && !loaded.battleAnimation && !loaded.aiHosting && loaded.speed == 4 && loaded.enhancedMovement && loaded.allAiMode == 1,
                 "OK persists draft values that reload from the settings file");
             string settingsPath = Path.Combine(profile, "settings.cfg");
@@ -154,7 +161,7 @@ internal static class OptionsUiSelfTest
                 var legacy = new CGameSettings();
                 legacy.LoadSettings();
                 Check(legacy.enhancedMovement == (size >= 44) && legacy.allAiMode == -1
-                    && legacy.musicVolume == loaded.musicVolume,
+                    && legacy.musicVolume == loaded.musicVolume && !legacy.aiForceDebug,
                     "older " + size + "-byte settings preserve old movement data without forcing an AI override");
             }
             BitConverter.GetBytes(1).CopyTo(settings, 36);
@@ -168,6 +175,7 @@ internal static class OptionsUiSelfTest
             g_GameSettings.musicVolume = saved.musicVolume; g_GameSettings.seVolume = saved.seVolume; g_GameSettings.speed = saved.speed;
             g_GameSettings.battleAnimation = saved.battleAnimation; g_GameSettings.useNewConquestLoading = saved.useNewConquestLoading; g_GameSettings.aiHosting = saved.aiHosting; g_GameSettings.enhancedMovement = saved.enhancedMovement;
             g_GameSettings.allAiMode = saved.allAiMode;
+            g_GameSettings.aiForceDebug = savedForceDebug;
             foreach (var entry in countryAi) { entry.Country.Ai = entry.Selection; entry.Country.ScenarioAi = entry.Scenario; }
             CCSoundBox.GetInstance().SetMusicVolume(saved.musicVolume); CCSoundBox.GetInstance().SetSEVolume(saved.seVolume);
             g.Flush(); device.SetRenderTargets(previousTargets); device.Viewport = viewport;

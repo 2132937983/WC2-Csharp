@@ -26,14 +26,18 @@ internal sealed class TacticalAdvantageExpansion(TacticalSnapshot board, Cancell
         if (board.Policy.AdvantageExpansionPreference <= 0 || board.Policy.ExpansionRelayDepth <= 0) return [];
         var queue = new Queue<(int Id, int Depth)>();
         var seen = new HashSet<int>();
-        foreach (int id in seeds.Where(id => Open(board.Areas[id])).Distinct().Order())
+        // Start only from our own land. An empty enemy border cell must not
+        // become a new seed that lets the search jump behind a blocked front.
+        foreach (int id in seeds.Where(id => Open(board.Areas[id])
+            && board.Areas[id].Owner == board.Country).Distinct().Order())
         { seen.Add(id); queue.Enqueue((id, 0)); }
         var reachable = new List<(int Id, int Depth)>();
         while (queue.TryDequeue(out var node))
         {
             if (!rules.TryWork()) break;
             var area = board.Areas[node.Id];
-            if (area.Owner >= 0 && area.Alliance != board.Alliance && area.StrategicValue >= board.Policy.GarrisonValueThreshold)
+            if (node.Depth > 0 && area.Owner >= 0 && area.Alliance != board.Alliance
+                && area.StrategicValue >= board.Policy.GarrisonValueThreshold)
                 reachable.Add(node);
             if (node.Depth >= board.Policy.ExpansionRelayRadius) continue;
             foreach (int next in area.Neighbors)

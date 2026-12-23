@@ -99,6 +99,54 @@ internal static class TacticalProductionPlanningSelfTest
             [0], new double[3], new(), 65536, CancellationToken.None)
             .All(p => p.Sequence?.Commands.Count(c => c.Card?.Recruit != null) <= 1),
             "real combat search does not repeat a cooldown-limited draft");
+        var two = plans.Where(p => p.CombatFunding?.Purchases == 2).OrderByDescending(p => p.Score).First();
+        var threeUnits = plans.Where(p => p.CombatFunding is { Purchases: 3, ImmediatePurchases: 2 })
+            .OrderByDescending(p => p.Score).First();
+        // Keep the actual searched/safety-checked sequences; isolate allocation
+        // from their relative tactical scores for the resource boundary checks.
+        two = two with { Score = 100 };
+        threeUnits = threeUnits with { Score = 200 };
+        var fundingBoard = battle with { CompetingBudgets = true, LandingRegion = null, RecoveryReserve = null,
+            Policy = battle.Policy with { EmergencyReserveFraction = 0 } };
+        var funded = TacticalBudgetAllocation.Resolve(fundingBoard, new(), [threeUnits, two], CancellationToken.None);
+        Check(funded.Requests.Any(r => r.Purpose == TacticalFundingPurpose.CombatContingency
+            && r.Use == TacticalFundingUse.Save && r.Money == 10 && r.RequiresProposal == two
+            && r.Condition != null),
+            "real staged combat emits a purpose-labelled conditional budget for the later recruit");
+        Check(funded.Proposals.Single().Sequence == threeUnits.Sequence
+            && funded.Grants.Sum(g => g.Money) == 30,
+            "granting the immediate and conditional budgets submits the original complete three-unit battle and funds every purchase once");
+        var reducedFunding = TacticalBudgetAllocation.Resolve(fundingBoard with { Money = 25 }, new(), [threeUnits, two], CancellationToken.None);
+        Check(reducedFunding.Proposals.Single().Sequence == two.Sequence
+            && reducedFunding.Grants.All(g => g.Request.Purpose != TacticalFundingPurpose.CombatContingency),
+            "rejecting the conditional recruit selects the independently searched two-unit battle instead of truncating three-unit safety assumptions");
+        var isolated = TacticalBudgetAllocation.Resolve(fundingBoard, new(), [threeUnits], CancellationToken.None);
+        Check(isolated.Proposals.Single().Sequence == threeUnits.Sequence
+            && isolated.Grants.Single().Money == 30 && isolated.Grants.Single().Request.Use == TacticalFundingUse.Spend,
+            "without a verified smaller plan a full battle remains an indivisible immediate commitment");
+        Check(TacticalBudgetAllocation.Resolve(fundingBoard with { Money = 15 }, new(), [threeUnits, two], CancellationToken.None)
+            .Proposals.Length == 0,
+            "when even immediate production is cut no old full-force sequence is executed on an underfunded budget");
+        var oneAction = TacticalDefinitions.Copy(infantry); oneAction.movement = 1;
+        var weakCounter = TacticalDefinitions.Copy(opposition); weakCounter.minAttack = weakCounter.maxAttack = 1;
+        weakCounter.combat.counter.range.minRange = 1000; weakCounter.combat.counter.range.maxRange = 0;
+        var broadBattle = fundingBoard with { Policy = fundingBoard.Policy with { CombatDepth = 4 },
+            Cards = [fundingBoard.Cards[0] with { Recruit = recruit with { Definition = oneAction, Movement = 1 } }],
+            Areas = fundingBoard.Areas.Select(a => a.Id == 1 ? a with { Units = [a.Units[0] with
+                { Definition = weakCounter, Hp = 500, MaxHp = 500 }] } : a).ToArray() };
+        var wider = TacticalCombatPlanner.Plan(broadBattle, [0], new double[3], new(), 65536, CancellationToken.None)
+            .Where(p => p.CombatFunding != null).ToArray();
+        Check(new[] { 2, 3, 4 }.All(n => wider.Any(p => p.CombatFunding.Purchases == n)),
+            "native combat search independently evaluates two-, three- and four-unit battle commitments");
+        var packages = new[] { 2, 3, 4 }.Select(n => wider.Where(p => p.CombatFunding.Purchases == n)
+            .OrderByDescending(p => p.Score).First() with { Score = n == 2 ? 100 : n == 3 ? 180 : 240 }).ToArray();
+        var middle = TacticalBudgetAllocation.Resolve(broadBattle with { Money = 30 }, new(), packages, CancellationToken.None);
+        Check(middle.Proposals.Single().Sequence == packages[1].Sequence
+            && middle.Grants.Where(g => g.Request.Purpose == TacticalFundingPurpose.CombatContingency).Single().Money == 10,
+            "cutting a two-recruit contingency in half selects the independently planned three-unit battle and reserves exactly one extra recruit");
+        Check(TacticalBudgetAllocation.Resolve(broadBattle with { Money = 40 }, new(), packages, CancellationToken.None)
+            .Proposals.Single().Sequence == packages[2].Sequence,
+            "a complete contingency award retains the full independently planned four-unit commitment");
         return checks;
     }
 }

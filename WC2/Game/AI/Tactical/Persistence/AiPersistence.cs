@@ -41,12 +41,12 @@ internal static class AiPersistence
             for (int i = 0; i < data.Countries.Length; i++)
             {
                 var c = data.Countries[i];
-                if (c.Id != manager.allCountry[i].id || c.Selection?.Engine is not ("legacy" or "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5")
+                if (c.Id != manager.allCountry[i].id || c.Selection?.Engine is not ("legacy" or "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5" or "tactical-v6")
                     || c.Selection.Policy == null || c.Budget == null) throw new InvalidDataException("Invalid AI country data");
                 c.Selection.Policy.Validate();
                 if (c.ScenarioSelection is { } scenario)
                 {
-                    if (scenario.Engine is not ("legacy" or "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5") || scenario.Policy == null)
+                    if (scenario.Engine is not ("legacy" or "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5" or "tactical-v6") || scenario.Policy == null)
                         throw new InvalidDataException("Invalid authored AI selection");
                     scenario.Policy.Validate();
                 }

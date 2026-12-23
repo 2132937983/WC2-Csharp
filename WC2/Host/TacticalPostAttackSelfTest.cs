@@ -13,11 +13,11 @@ internal static class TacticalPostAttackSelfTest
             if (!condition) throw new InvalidOperationException("Post-attack planning: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, int hp = 100, int value = 100)
+        TacticalUnit Unit(long key, int attack, int hp = 100, int value = 100)
         {
             var def = new ArmyDef
             {
-                id = 83000 + key,
+                id = 83000 + checked((int)key),
                 name = "post-shot-" + key,
                 hp = hp,
                 movement = 3,
@@ -61,6 +61,14 @@ internal static class TacticalPostAttackSelfTest
             "removing an enemy's entire next-turn attack offers more prevention benefit than partial suppression");
         Check(opportunity.WorkUsed == 0 && opportunity.AttackOpportunity(board.Areas[2], forecast) == prevented,
             "cached before-after threat comparisons do not consume the original attack search allowance");
+        var pressured = opportunityBoard with { Areas = [board.Areas[0] with { Neighbors = [1,2] }, board.Areas[1],
+            board.Areas[2] with { Neighbors = [0,1] }] };
+        var pressuredRules = new TacticalRules(pressured, CancellationToken.None);
+        var pressureForecast = pressuredRules.Forecast(pressured.Areas[0], pressured.Areas[2], actor, defender);
+        var pressureComparison = pressuredRules.CompareAttack(pressured.Areas[2], pressureForecast);
+        var pressureValue = TacticalCombatPlanner.HitUtility(pressured, pressuredRules, pressured.Areas[0], pressured.Areas[2], actor, pressureForecast);
+        Check(pressureComparison.Complete && pressureComparison.Before > pressureComparison.After && pressureValue > 0,
+            "an already threatened stack retains a profitable suppressing attack by comparing attack-and-retaliation with leaving the enemy intact");
         var comparison = opportunity.CompareAttack(board.Areas[2], forecast);
         var accepted = forecast with { Counter = 20, DeathChance = 0 };
         double safe = TacticalPreferences.ComparedAttackValue(board.Policy, actor, accepted, comparison, -10);

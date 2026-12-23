@@ -12,7 +12,7 @@ internal sealed partial class TacticalCapture
         double value = prices.GetValueOrDefault(unit.basicAbilities.id,
             unit.basicAbilities.hp + 10d * unit.basicAbilities.maxAttack);
         value = Math.Max(10, value * (1 + unit.level * .2 + (unit.HasCard(COMMANDER) ? .8 : 0)));
-        int key = context.Key(unit);
+        long key = context.Key(unit);
         var definition = Definition(unit.basicAbilities);
         var payload = Definition(CObjectDef.Instance().GetArmyDef(unit.basicAbilities.combat.attack.payloadArmyId));
         int recovery = IntrinsicRecovery(unit);

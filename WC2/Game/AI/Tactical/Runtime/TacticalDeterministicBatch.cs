@@ -22,7 +22,8 @@ internal static class TacticalDeterministicBatch
         var used = new HashSet<int>();
         var paidIds = new HashSet<int>();
         var result = new List<TacticalCommand>();
-        int nextKey = -8000000, count = 0;
+        long nextKey = -8000000;
+        int count = 0;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         foreach (var proposal in new[] { first }.Concat(following))
         {
@@ -41,7 +42,8 @@ internal static class TacticalDeterministicBatch
             foreach (var command in orders.Where(c => c.Card != null))
             {
                 var card = command.Card;
-                bool emergency = TacticalFrontline.Contact(remaining, remaining.Areas[card.Area]);
+                bool emergency = board.CompetingBudgets
+                    || TacticalFrontline.Contact(remaining, remaining.Areas[card.Area]);
                 if (!trial.Allows(card, remaining, emergency)) { affordable = false; break; }
                 remaining = remaining with { Money = remaining.Money - card.Money, Industry = remaining.Industry - card.Industry };
                 trial.MoneySpent[(int)card.Category] += card.Money;

@@ -12,9 +12,9 @@ internal static class TacticalExpeditionSelfTest
             if (!condition) throw new InvalidOperationException("Coastal expedition: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, bool navy = false, int range = 1000)
+        TacticalUnit Unit(long key, int hp, bool navy = false, int range = 1000)
         {
-            var def = new ArmyDef { id = 85000 + key, name = "expedition-" + key, hp = hp,
+            var def = new ArmyDef { id = 85000 + checked((int)key), name = "expedition-" + key, hp = hp,
                 movement = 3, minAttack = 4, maxAttack = 4, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);

@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>One submitted tactical sequence, executed through normal game actions.
 /// Each step checks legality; uncertain results reopen tactical ordering.
@@ -17,6 +17,9 @@ internal sealed partial class TacticalOrderBatch
     private int dispatched;
     private readonly bool followCamera;
     private readonly bool adaptive;
+    private readonly bool organized;
+    private readonly Dictionary<long, long> commandOwners = new();
+    private AiForceState forceState;
     private bool outcomeReviewPending;
     // Buying a unit enhancement (notably a transport card) increments the
     // scene action revision.  That revision is produced by this batch itself,
@@ -26,7 +29,7 @@ internal sealed partial class TacticalOrderBatch
     private readonly Dictionary<int, int> landingCounts = new();
     private readonly int landingBatchSize;
     private (int Target, CArmy Defender, int Dice)? pendingCombatObservation;
-    private (int Key, int Area, TacticalUnit Template, HashSet<CArmy> Before)? pendingProduced;
+    private (long Key, int Area, TacticalUnit Template, HashSet<CArmy> Before, long Cluster)? pendingProduced;
     internal bool Continuing
     {
         get; private set;
@@ -39,7 +42,7 @@ internal sealed partial class TacticalOrderBatch
     {
         get; private set;
     }
-    internal int SupportUnitKey
+    internal long SupportUnitKey
     {
         get;
     }
@@ -50,15 +53,23 @@ internal sealed partial class TacticalOrderBatch
     internal int LiveForecastComputations => live.ForecastComputations;
 
     internal TacticalOrderBatch(CGameManager manager, CScene scene, CCountry owner, TacticalSnapshot board,
-        Dictionary<int, CArmy> bindings, IEnumerable<TacticalCommand> commands, bool followCamera = true)
+        Dictionary<long, CArmy> bindings, IEnumerable<TacticalCommand> commands, bool followCamera = true)
     {
         this.manager = manager;
         this.scene = scene;
         this.owner = owner;
+        organized = owner.Ai.OrganizedPlanning;
+        forceState = owner.AiCampaign.Forces;
+        if (organized)
+            foreach (var cluster in forceState.Clusters)
+                foreach (long id in cluster.Units) commandOwners.Add(id, cluster.Id);
         turn = manager.currentTurnNumMinusOne;
         expectedRevision = manager.ActionRevision;
         this.commands = (board.Campaign?.SeaControl?.ProtectEmbarkation(commands.Take(256))
             ?? commands.Take(256).ToArray()).ToList();
+        if (organized)
+            this.commands = this.commands.Select(c => c.ClusterId == 0 && c.UnitKey > 0
+                ? c with { ClusterId = commandOwners.GetValueOrDefault(c.UnitKey) } : c).ToList();
         SupportUnitKey = this.commands.Count == 1 && this.commands[0].Action == AiAction.Move
             ? this.commands[0].UnitKey : -1;
         this.followCamera = followCamera;
@@ -97,6 +108,7 @@ internal sealed partial class TacticalOrderBatch
         }
         if (!owner.IsActionFinish())
             return new(true, null);
+        if (organized && !ReferenceEquals(forceState, owner.AiCampaign.Forces)) return null;
         if (pendingProduced is { } product)
         {
             var area = scene.GetArea(product.Area);
@@ -108,6 +120,15 @@ internal sealed partial class TacticalOrderBatch
                 .Where(u => !product.Before.Contains(u) && u.basicAbilities.id == product.Template.Definition.id).ToArray();
             if (produced.Length != 1 || !live.BindProduced(product.Key, produced[0], product.Template, product.Area))
                 return null;
+            if (organized && product.Cluster > 0)
+            {
+                long id = produced[0].instanceId;
+                if (!forceState.Clusters.Any(c => c.Id == product.Cluster) || commandOwners.ContainsKey(id)) return null;
+                forceState = forceState with { Clusters = forceState.Clusters.Select(c => c.Id == product.Cluster
+                    ? c with { Units = c.Units.Append(id).Order().ToArray() } : c).ToArray() };
+                owner.AiCampaign = owner.AiCampaign with { Forces = forceState };
+                commandOwners[id] = product.Cluster;
+            }
             pendingProduced = null;
         }
         var slice = System.Diagnostics.Stopwatch.StartNew();
@@ -116,6 +137,9 @@ internal sealed partial class TacticalOrderBatch
             if (slice.Elapsed.TotalMilliseconds >= 2)
                 return new(true, null);
             var command = commands[0];
+            if (organized && command.UnitKey != -1 && live.Unit(command.UnitKey) is { } commanded
+                && (command.ClusterId <= 0 || commandOwners.GetValueOrDefault(commanded.instanceId) != command.ClusterId))
+                return null;
             if (route.IsActive)
             {
                 CountryAction hop = null;
@@ -202,7 +226,7 @@ internal sealed partial class TacticalOrderBatch
                     if (areaCard.Recruit == null)
                         return null;
                     pendingProduced = (command.ProducesUnitKey, area.id, areaCard.Recruit,
-                        Enumerable.Range(0, area.armyCount).Select(area.GetArmy).ToHashSet());
+                        Enumerable.Range(0, area.armyCount).Select(area.GetArmy).ToHashSet(), command.ClusterId);
                 }
                 LastCard = areaCard;
                 if (ActionOutcomeRules.RequiresObservation(ActionOutcomeRules.Card(definition)))
@@ -268,7 +292,7 @@ internal sealed partial class TacticalOrderBatch
                         || (command.EncirclementTarget >= 0
                             ? !TacticalCoastalEncirclement.CanComplete(scene, owner, source, destination.id, command.EncirclementTarget)
                             : command.LandingBypassTarget >= 0 ? !live.AllowsLandingBypass(command.LandingBypassTarget, source)
-                            : !live.IsLandingDeparture(source)
+                            : !live.IsLandingDeparture(source, army, command.LandingObjective)
                                 && TacticalTransportPlanner.HasLandObjective(scene, owner, source, army))))
                 {
                     if (Environment.GetEnvironmentVariable("WC2_AI_MARITIME_TRACE") == "1")
@@ -341,7 +365,7 @@ internal sealed partial class TacticalOrderBatch
                         && (embark.EncirclementTarget >= 0
                         ? !TacticalCoastalEncirclement.CanComplete(scene, owner, source, embark.Destination, embark.EncirclementTarget)
                             : embark.LandingBypassTarget >= 0 ? !live.AllowsLandingBypass(embark.LandingBypassTarget, source)
-                            : !live.IsLandingDeparture(source)
+                            : !live.IsLandingDeparture(source, army, embark.LandingObjective)
                                 && TacticalTransportPlanner.HasLandObjective(scene, owner, source, army)))
                     {
                         if (Environment.GetEnvironmentVariable("WC2_AI_MARITIME_TRACE") == "1") Log($"TRANSPORT CARD BLOCKED land-objective [{owner.id}] area={command.Source} unit={command.UnitKey} card={card.Id}");

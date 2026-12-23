@@ -95,6 +95,7 @@ public abstract record AiLongTermPlan(int Target, int StartedTurn, int LastProgr
     [JsonIgnore]
     public string PlanKey => this switch
     {
+        AiOperation { Kind: AiOperationKind.Landing, KeyOverride: { } key } => key,
         AiOperation { Kind: AiOperationKind.Landing } => "landing",
         AiOperation { Kind: AiOperationKind.Foothold or AiOperationKind.BridgeheadExpansion } => $"base/{Target}",
         AiOperation { Kind: AiOperationKind.CoastalDefense } o => $"coast/{o.Origin}",

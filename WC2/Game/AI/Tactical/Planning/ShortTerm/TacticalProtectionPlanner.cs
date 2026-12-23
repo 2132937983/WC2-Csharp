@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Local land protection by current survival and real counter range.
 /// Prefer sorting an existing screen, or bringing nearby cover; deterministic
@@ -54,7 +54,7 @@ internal sealed class TacticalProtectionPlanner(TacticalSnapshot board, double[]
     /// <summary>Only the exposure left after existing cover needs another
     /// escort. Pooling current cover prevents reserving a second strong unit
     /// when one is already sufficient; no army class has a fixed escort quota.</summary>
-    private double ResidualRisk(TacticalArea area, TacticalUnit unit, int excluding = -1, TacticalUnit additional = null)
+    private double ResidualRisk(TacticalArea area, TacticalUnit unit, long excluding = -1, TacticalUnit additional = null)
     {
         var screens = area.Units.Where(u => u.Key != excluding && Covers(u, unit))
             .Concat(additional != null && additional.Key != excluding && Covers(additional, unit) ? [additional] : [])

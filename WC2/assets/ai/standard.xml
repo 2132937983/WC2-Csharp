@@ -36,6 +36,7 @@
            combat-depth="3" combat-beam-width="4" combat-branches="6" combat-units="12"
            combat-planning-nodes="65536" combat-recruit-candidates="4"
            combat-recruit-batch="4" production-step="2" production-planning-nodes="8192"
+           force-large-cluster-unit-threshold="25"
            reserve-fraction="0.25" emergency-reserve-fraction="0"
            recovery-preparation-rounds="1" recovery-preparation-value-ratio="0.75"
            recovery-preparation-weight="1" recovery-preservation-weight="0.5"

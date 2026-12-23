@@ -1,11 +1,11 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 /// <summary>Embarkation can be a local blockade, not only a distant landing
 /// mission. Buy transport and occupy the final sea gap as one validated batch.</summary>
 internal static class TacticalCoastalEncirclement
 {
     internal static IEnumerable<TacticalProposal> Plan(TacticalRules rules, IEnumerable<TacticalArea> owned,
-        double[] pressure, AiBudgetState budget, HashSet<int> reserved)
+        double[] pressure, AiBudgetState budget, HashSet<long> reserved)
     {
         var board = rules.Snapshot;
         foreach (var source in owned.Where(a => !a.Sea && !a.Busy))

@@ -10,7 +10,7 @@ internal sealed record AiExecutionSettings
     internal int NormalMaxSteps { get; init; } = 16;
     internal double NormalMilliseconds { get; init; } = 6;
     internal int SkipMaxSteps { get; init; } = 1024;
-    internal double SkipMilliseconds { get; init; } = 16;
+    internal double SkipMilliseconds { get; init; } = 32;
     internal double NormalTimeScale { get; init; } = 1.5;
     internal double NormalDraftTimeScale { get; init; } = 3;
 

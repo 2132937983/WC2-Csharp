@@ -28,6 +28,7 @@ internal sealed partial class TacticalCampaignPlan
         RefreshSignatureParts();
     }
     internal AiOperation Landing => landingOperation;
+    internal IEnumerable<AiOperation> Landings => State?.Operations.Where(o => o.Kind == AiOperationKind.Landing) ?? [];
     internal TacticalLandingDemand Demand => demand;
     internal TacticalSeaControlPlan SeaControl
     {
@@ -73,6 +74,7 @@ internal sealed partial class TacticalCampaignPlan
         var secondFrontSources = landingAccess.SecondFront?.Sources(board) ?? [];
         bool seeksSecondFront = secondFrontSources.Length > 0 && board.Areas.Any(a => Hostile(a) && !a.Sea
             && landingAccess.SecondFront.AnyOpportunity(a.Id, secondFrontSources));
+        bool hasLandingOpportunity = board.LandingRegion?.Candidates is { Length: > 0 };
         var elimination = board.AdaptivePlanning ? new TacticalEliminationPlan(board with
         {
             CampaignState = lifecycleState
@@ -131,27 +133,11 @@ internal sealed partial class TacticalCampaignPlan
                 landAssignments[id] = operation;
         }
         AiOperation oldLanding = old.FirstOrDefault(o => o.Kind == AiOperationKind.Landing);
-        if (board.AdaptivePlanning && board.LandingRegion?.Clusters?.Length > 0
-            && !old.Any(o => o.Kind == AiOperationKind.Landing) && !seeksSecondFront)
-        {
-            // v5's continuing intent belongs to the geographic clusters. An
-            // actual shore occupation starts its own local base operation;
-            // no national single-beach objective is selected or retained.
-            foreach (var previous in old.Where(o => o.Kind == AiOperationKind.Landing))
-                lifecycleState = AiLongTermLifecycle.Record(lifecycleState, previous, AiPlanOutcome.Cancelled,
-                    board.Turn, "single landing objective superseded by cluster routes");
-            if (regionalNavy)
-            {
-                SeaControl = new(board, null, token, Math.Max(0, board.Policy.MaxOperations - operations.Count));
-                operations.AddRange(SeaControl.Operations);
-            }
-            State = AiLongTermLifecycle.Publish(lifecycleState, operations, regional: false, board.Turn)
-                with { LandingLossTurn = -1 };
-            hasCoveringPassengers = hasDeployedPassengers;
-            demand = board.LandingRegion?.Clusters?.Any(c => c.Faces.Length > 0) == true ? new(board, this, token) : null;
-            RefreshSignatureParts();
-            return;
-        }
+        // Landing clusters are execution-time ordinary force groups. They no
+        // longer short-circuit campaign planning or replace the landing plan.
+        // The campaign below selects the current landing objective from the
+        // generic coastal/sea candidates, while Requests() later gives any
+        // existing cluster its local voyage task.
         // A landing operation represents a region.  Retain the current coast
         // while it remains competitive, but redirect before it becomes a dead
         // end when another candidate can establish the same land front faster.
@@ -167,7 +153,10 @@ internal sealed partial class TacticalCampaignPlan
             bool currentInvalid = current == null;
             bool materiallySlower = current != null && alternative != null
                 && alternative.EstablishmentTime + board.Policy.LandingChoiceDistanceSlack < current.EstablishmentTime;
-            if (alternative != null && (currentInvalid || materiallySlower))
+            bool materiallySafer = current != null && alternative != null
+                && alternative.EstablishmentTime <= current.EstablishmentTime + board.Policy.LandingChoiceDistanceSlack
+                && alternative.LossBudget + .25 < current.LossBudget;
+            if (alternative != null && (currentInvalid || materiallySlower || materiallySafer))
             {
                 lifecycleState = AiLongTermLifecycle.Record(lifecycleState, oldLanding,
                     AiPlanOutcome.Redirected, board.Turn,
@@ -207,7 +196,8 @@ internal sealed partial class TacticalCampaignPlan
         bool canFormAssault = board.Areas.Any(a => a.Owner == board.Country && Passable(a)
             && a.Units.Any(IsAssault));
         if (landing == null && landingLossTurn != board.Turn && canFormAssault
-            && (seeksSecondFront || board.Maritime?.Active == true || hasDeployedPassengers || board.Maritime?.Coasts.Count > 0))
+            && (seeksSecondFront || hasLandingOpportunity || board.Maritime?.Active == true
+                || hasDeployedPassengers || board.Maritime?.Coasts.Count > 0))
         {
             // One committed beachhead per country in this first v4 iteration.
             // A multi-source sea search finds candidates without running BFS
@@ -325,6 +315,28 @@ internal sealed partial class TacticalCampaignPlan
                 AssaultCommitted = landing.AssaultCommitted || HasLandingAssault(landing.Target)
             };
             operations.Add(landing);
+            // Keep one landing plan per connected hostile landmass. The first
+            // plan remains the compatibility view exposed as Campaign.Landing.
+            // Other plans receive stable target-based keys and can be assigned
+            // to separate local force groups.
+            var usedMasses = new List<HashSet<int>> { LandingMass(landing.Target) };
+            foreach (var candidate in board.LandingRegion?.Candidates
+                ?.OrderBy(c => c.EstablishmentTime).ThenBy(c => c.LossBudget)
+                .Where(c => c.Target != landing.Target) ?? [])
+            {
+                if (operations.Count >= board.Policy.MaxOperations) break;
+                var mass = LandingMass(candidate.Target);
+                if (mass.Count == 0 || usedMasses.Any(m => m.Overlaps(mass))) continue;
+                usedMasses.Add(mass);
+                var secondary = Create(AiOperationKind.Landing,
+                    candidate.Origin >= 0 ? candidate.Origin : landing.Origin, candidate.Target) with
+                {
+                    BestDistance = candidate.EstablishmentTime,
+                    TargetHp = Hp(board.Areas[candidate.Target]),
+                    KeyOverride = $"landing/{candidate.Target}"
+                };
+                operations.Add(secondary);
+            }
         }
         if (regionalNavy)
         {

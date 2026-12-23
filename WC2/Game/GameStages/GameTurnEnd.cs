@@ -8,6 +8,7 @@ public sealed partial class CGameManager
     /// </summary>
     public void EndTurn()
     {
+        RestoreHostedAiOverride();
         CancelTacticalAi();
         TurnEnd();
         int countryCount = GetNumCountries();
@@ -49,7 +50,13 @@ public sealed partial class CGameManager
         CCountry country = GetCurCountry();
         if (country != null)
         {
+#if !ANDROID
+            TacticalAiLiveTest.TurnBoundarySample(this, false);
+#endif
             country.TurnEnd();
+#if !ANDROID
+            TacticalAiLiveTest.TurnBoundarySample(this, false, "SETTLED");
+#endif
         }
     }
 }

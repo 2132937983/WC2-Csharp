@@ -2,7 +2,7 @@ namespace WC2.AI;
 
 internal static partial class TacticalPlanConstraints
 {
-    internal static bool AllowsFireSupport(TacticalSnapshot board, Func<int, bool> isSupport,
+    internal static bool AllowsFireSupport(TacticalSnapshot board, Func<long, bool> isSupport,
         Func<TacticalUnit, int, int, bool, bool> canMoveTo, TacticalProposal proposal)
     {
         var commands = proposal.Sequence?.Commands ?? [new TacticalCommand(proposal.Action, proposal.Source,

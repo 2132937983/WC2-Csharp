@@ -6,13 +6,11 @@ internal static class TacticalLandingBreakthroughPlanner
 {
     internal static IEnumerable<TacticalProposal> Plan(TacticalSnapshot board, AiBudgetState budget, CancellationToken token)
     {
-        var routeTargets = (board.LandingRegion?.Clusters ?? []).SelectMany(cluster => cluster.Sea
-            .Where(id => board.Areas[id].Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
-            .Select(id => (Cluster: cluster, Target: cluster.Route(id).FirstOrDefault(n => board.Areas[n].Owner >= 0
-                && board.Areas[n].Alliance != board.Alliance && board.Areas[n].Units.Length > 0, -1))))
+        var routeTargets = (board.LandingRegion?.Clusters ?? []).SelectMany(cluster => RouteStarts(board, cluster)
+            .Select(id => (Cluster: cluster, Target: FirstBlocker(board, cluster, id))))
             .Where(p => p.Target >= 0).GroupBy(p => p.Target)
             .ToDictionary(g => g.Key, g => g.Select(p => p.Cluster).Distinct()
-                .SelectMany(c => c.Sea.Concat(c.DepartureLand)).Distinct().ToArray());
+                .SelectMany(c => c.Sea.Concat(c.DepartureLand).Concat(c.LaunchLand)).Distinct().ToArray());
         var selected = routeTargets.Keys.Order().ToArray();
         if (selected.Length == 0 && board.LandingRegion?.Clusters?.Length is not > 0
             && board.Campaign?.Landing is { RequiresBreakthrough: true, RouteBlocker: >= 0 } operation)
@@ -27,11 +25,26 @@ internal static class TacticalLandingBreakthroughPlanner
                 && TacticalCombatPlanner.Focus(board, sources, blocker, budget, quota, token) is { } coordinated)
             {
                 yield return coordinated;
-                continue;
             }
             foreach (var proposal in DirectFireAndRecruitment(board, budget, rules, target)) yield return proposal;
         }
     }
+
+    private static IEnumerable<int> RouteStarts(TacticalSnapshot board, TacticalLandingCluster cluster) =>
+        cluster.Sea.Where(id => board.Areas[id].Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
+            .Concat(cluster.DepartureLand.Concat(cluster.LaunchLand)
+                .Where(id => board.Areas[id].Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
+                .SelectMany(id => board.Areas[id].Neighbors)
+                .Where(id => board.Areas[id].Sea && cluster.NextStep(id) >= 0)).Distinct();
+
+    private static int FirstBlocker(TacticalSnapshot board, TacticalLandingCluster cluster, int start) =>
+        cluster.Route(start).FirstOrDefault(id => board.Areas[id].Owner >= 0
+            && board.Areas[id].Alliance != board.Alliance && board.Areas[id].Units.Any(u => u.Hp > 0), -1);
+
+    internal static bool ClearsRoute(TacticalSnapshot board, int source, int target) =>
+        (board.LandingRegion?.Clusters ?? []).Any(c =>
+            (c.Sea.Contains(source) || c.DepartureLand.Contains(source) || c.LaunchLand.Contains(source))
+            && RouteStarts(board, c).Any(start => FirstBlocker(board, c, start) == target));
 
     private static IEnumerable<TacticalProposal> DirectFireAndRecruitment(TacticalSnapshot board,
         AiBudgetState budget, TacticalRules rules, TacticalArea target)

@@ -92,7 +92,7 @@ internal static class TacticalLocalCounterattack
         {
             if (allowance.Exhausted) break;
             if (package.Recruits.Any(u => !u.Active || u.Movement <= 0)) continue;
-            var active = new HashSet<int>(keys);
+            var active = new HashSet<long>(keys);
             active.UnionWith(package.Recruits.Select(u => u.Key));
             // Each alternative is bounded as well as the complete local query.
             var battle = TacticalCombatPlanner.LocalBattle(package.Board, active, threats,

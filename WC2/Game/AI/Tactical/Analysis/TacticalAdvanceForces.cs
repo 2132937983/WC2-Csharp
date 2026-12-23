@@ -9,7 +9,7 @@ internal readonly record struct AdvanceForces(double FriendlyPower, double Frien
 internal static class TacticalAdvanceForces
 {
     internal static AdvanceForces Assess(TacticalRules rules, IEnumerable<int> targetIds,
-        IEnumerable<int> positions, IReadOnlySet<int> deployed, IReadOnlySet<int> committedAreas = null)
+        IEnumerable<int> positions, IReadOnlySet<long> deployed, IReadOnlySet<int> committedAreas = null)
     {
         var board = rules.Snapshot;
         var targets = targetIds.ToHashSet();

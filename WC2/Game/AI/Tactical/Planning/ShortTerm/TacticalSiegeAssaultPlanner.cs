@@ -6,10 +6,11 @@ namespace WC2.AI;
 internal static class TacticalSiegeAssaultPlanner
 {
     internal static bool Stalled(TacticalSnapshot board, TacticalStrategicOperation operation) =>
-        board.AdaptivePlanning && Stalled(board.Policy, board.Turn, operation);
+        board.AdaptivePlanning && Stalled(board.Policy, board.Turn, operation)
+        && TacticalLandAttackProgress.Stalled(board, operation, board.Policy.SiegeAssaultStallTurns);
 
     internal static bool Stalled(AiPolicy policy, int turn, TacticalStrategicOperation operation) =>
-        operation is { Goal: StrategicGoal.Capture, NeedsSiegeReinforcement: true }
+        operation is { Maritime: false, Goal: StrategicGoal.Capture, NeedsSiegeReinforcement: true }
         && operation.Approach != StrategicApproach.Hold
         && turn - Math.Max(operation.StartedTurn, operation.LastProgressTurn) >= policy.SiegeAssaultStallTurns;
 

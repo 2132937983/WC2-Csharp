@@ -27,7 +27,7 @@ internal static class TacticalBridgeheadPlanner
                 foreach (var choice in option.Recruits.Choices.Where(c => c.Recruit != null && !c.Recruit.Definition.IsNavy()))
                 {
                     if (!rules.TryWork()) yield break;
-                    const int key = -3100000;
+                    const long key = -3100000;
                     var draft = new TacticalCard(choice.CardId, anchor.Id, 0, -1, AiSpend.Reinforcement,
                         choice.Money, choice.Industry, choice.ArmyId, choice.Power, -1, 0, NO_CONSTRUCTION, NO_INSTALLATION, Recruit: choice.Recruit);
                     var orders = option.Builds.Select(c => new TacticalCommand(AiAction.Card, anchor.Id, anchor.Id, -1, Card: c)).ToList();
@@ -47,7 +47,9 @@ internal static class TacticalBridgeheadPlanner
                     if (projected == null) continue;
                     var newborn = projected.Areas[anchor.Id].Units.First(u => u.Key == key);
                     var action = TacticalForwardBasePlanner.FreshAction(rules.Project(projected), anchor.Id, newborn, ring);
-                    if (action.Orders.Length == 0) continue;
+                    bool needsHoldingForce = anchor.Units.Count(u => u.Hp > 0 && !u.Definition.IsNavy()) < 2
+                        || TacticalGarrison.NearbyThreat(board, anchor) > anchor.Units.Sum(TacticalUnitStrength.EvaluatePower);
+                    if (action.Orders.Length == 0 && !needsHoldingForce) continue;
                     double cost = orders.Sum(c => c.Card.Money + c.Card.Industry * 2d) * board.Policy.CostWeight;
                     double value = action.Value + TacticalUnitStrength.EvaluatePower(newborn) - cost;
                     if (value <= 0) continue;

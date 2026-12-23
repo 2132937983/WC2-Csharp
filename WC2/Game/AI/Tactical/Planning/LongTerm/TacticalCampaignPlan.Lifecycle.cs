@@ -60,4 +60,23 @@ internal sealed partial class TacticalCampaignPlan
         return review;
     }
 
+    private HashSet<int> LandingMass(int target)
+    {
+        var mass = new HashSet<int>();
+        if (target < 0 || target >= board.Areas.Length || board.Areas[target].Sea) return mass;
+        bool Eligible(TacticalArea area) => Passable(area) && !area.Sea
+            && (area.Owner < 0 || area.Alliance != board.Alliance);
+        if (!Eligible(board.Areas[target])) return mass;
+        var queue = new Queue<int>();
+        mass.Add(target); queue.Enqueue(target);
+        while (queue.TryDequeue(out int id))
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (int next in board.Areas[id].Neighbors)
+                if (next >= 0 && next < board.Areas.Length && Eligible(board.Areas[next]) && mass.Add(next))
+                    queue.Enqueue(next);
+        }
+        return mass;
+    }
+
 }

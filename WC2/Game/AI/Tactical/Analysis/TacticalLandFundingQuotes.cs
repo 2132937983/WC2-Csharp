@@ -38,6 +38,14 @@ internal sealed class TacticalLandFundingQuotes
                     Add(site.Key, money + card.Money, industry + card.Industry, card.Recruit);
             }
         }
+        foreach (var site in board.Expeditions?.Ground ?? [])
+            foreach (var option in site.Value.Options)
+            {
+                if (option.Recruits == null || option.Site != site.Key || option.MoveDestination != site.Key) continue;
+                int money = option.Builds.Sum(b => b.Money), industry = option.Builds.Sum(b => b.Industry);
+                foreach (var card in option.Recruits.Choices)
+                    Add(site.Key, money + card.Money, industry + card.Industry, card.Recruit);
+            }
     }
 
     private static bool Better(Quote candidate, Quote previous) => candidate.CostPerPower < previous.CostPerPower

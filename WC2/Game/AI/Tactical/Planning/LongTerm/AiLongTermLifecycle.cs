@@ -33,24 +33,50 @@ internal static class AiLongTermLifecycle
     private static bool Own(IAiPlanWorld world, int id) => Valid(world, id)
         && world.Area(id) is { Enabled: true, Spectator: false } area && area.Owner == world.Country;
 
-    internal static AiOperation Reached(AiOperation voyage, IAiPlanWorld world) => voyage with
+    internal static AiOperation Reached(AiOperation voyage, IAiPlanWorld world)
     {
-        Kind = world.Adaptive ? AiOperationKind.BridgeheadExpansion : AiOperationKind.Foothold,
-        Origin = voyage.Target,
-        LastProgressTurn = Math.Max(voyage.LastProgressTurn, world.Turn),
-        BestDistance = 0,
-        ExpansionRing = world.Adaptive ? world.Neighbors(voyage.Target).Where(id =>
-            world.Area(id) is { Enabled: true, Sea: false, Spectator: false }).Distinct().Order().ToArray() : null,
-        RingSecuredTurn = -1,
-        RouteAreas = null,
-        RouteBlocker = -1,
-        RequiresBreakthrough = false,
-        SecondFront = false,
-        Activity = AiPlanActivity.Active,
-        SuspensionReason = "",
-        SuspendedSinceTurn = -1,
-        SuspendedTurns = 0
-    };
+        bool connected = ConnectedToHome(world, voyage.Target, voyage.Origin);
+        bool bridgehead = world.Adaptive && !connected;
+        return voyage with
+        {
+            Kind = bridgehead ? AiOperationKind.BridgeheadExpansion : AiOperationKind.Foothold,
+            Origin = voyage.Target,
+            LastProgressTurn = Math.Max(voyage.LastProgressTurn, world.Turn),
+            BestDistance = 0,
+            ExpansionRing = bridgehead ? world.Neighbors(voyage.Target).Where(id =>
+                world.Area(id) is { Enabled: true, Sea: false, Spectator: false }).Distinct().Order().ToArray() : null,
+            RingSecuredTurn = -1,
+            RouteAreas = null,
+            RouteBlocker = -1,
+            RequiresBreakthrough = false,
+            SecondFront = false,
+            Activity = AiPlanActivity.Active,
+            SuspensionReason = "",
+            SuspendedSinceTurn = -1,
+            SuspendedTurns = 0
+        };
+    }
+
+    private static bool ConnectedToHome(IAiPlanWorld world, int target, int home)
+    {
+        if (!Valid(world, target) || !Valid(world, home)
+            || world.Area(target).Owner != world.Country
+            || world.Area(home).Owner != world.Country)
+            return false;
+        if (target == home) return true;
+        var seen = new HashSet<int> { target };
+        var queue = new Queue<int>(); queue.Enqueue(target);
+        while (queue.TryDequeue(out int id))
+            foreach (int next in world.Neighbors(id))
+            {
+                if (!seen.Add(next) || world.Area(next) is not { Enabled: true, Sea: false, Spectator: false } area)
+                    continue;
+                if (area.Owner != world.Country) continue;
+                if (next == home) return true;
+                queue.Enqueue(next);
+            }
+        return false;
+    }
 
     internal static AiPlanReview ReviewOwnership(AiLongTermPlan plan, IAiPlanWorld world)
     {

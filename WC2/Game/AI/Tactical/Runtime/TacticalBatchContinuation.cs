@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 internal sealed partial class TacticalOrderBatch
 {
@@ -26,7 +26,7 @@ internal sealed partial class TacticalOrderBatch
             && !commands.Any(c => c.UnitKey == command.ProducesUnitKey && c.Action == AiAction.Move
                 && c.FiringTarget < 0 && c.Destination >= 0 && c.Destination != c.Source))
         {
-            int key = command.ProducesUnitKey;
+            long key = command.ProducesUnitKey;
             commands.RemoveAll(c => c == command || c.UnitKey == key);
             return true;
         }

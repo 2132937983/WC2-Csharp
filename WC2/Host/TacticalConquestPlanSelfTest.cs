@@ -13,9 +13,9 @@ internal static class TacticalConquestPlanSelfTest
             if (!value) throw new InvalidOperationException("Conquest projection: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int attack, bool sea = false)
+        TacticalUnit Unit(long key, int hp, int attack, bool sea = false)
         {
-            var def = new ArmyDef { id = 978000 + key, hp = hp, minAttack = attack, maxAttack = attack, movement = 3, isNavy = sea };
+            var def = new ArmyDef { id = 978000 + checked((int)key), hp = hp, minAttack = attack, maxAttack = attack, movement = 3, isNavy = sea };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);
             def.combat.counter.range.maxRange = 0;
@@ -180,6 +180,23 @@ internal static class TacticalConquestPlanSelfTest
         Check(!new AiBudgetState().Allows(navalCard, fundingBoard with { MaritimeFunding = funding, Money = funding.Money, Industry = funding.Industry }, false)
             && new AiBudgetState().Allows(navalCard, fundingBoard with { MaritimeFunding = funding, Money = funding.Money + 1000, Industry = funding.Industry + 1000 }, false),
             "funding blocks an unaffordable second front but permits simultaneous land and naval work when money is sufficient");
+        var defencePlan = TacticalPlanner.Plan(fundingBoard with { Money = 1000, Industry = 1000 }, new(), CancellationToken.None);
+        Check(defencePlan.Proposals.Any(p => p.Source == 0 && p.Card?.Recruit?.Definition.IsNavy() == false
+            && p.BudgetOwner?.StartsWith("region/", StringComparison.Ordinal) == true)
+            && defencePlan.CampaignState.StrategicOperations.Any(o => o.Goal == StrategicGoal.Protect && o.Members.Contains(0)),
+            "threatened-city reinforcement is funded by the current defensive operation rather than an independent card priority");
+        var distantThreat = fundingBoard with { Areas = fundingBoard.Areas.Select(a => a.Id == 0
+            ? a with { Neighbors = [2] } : a.Id == 2 ? a with { Sea = false, Owner = 0, Alliance = 1, Units = [], Neighbors = [0, 3] }
+            : a.Id == 3 ? a with { Owner = 0, Alliance = 1, Units = [], Neighbors = [2, 1] }
+            : a.Id == 1 ? a with { Neighbors = [3] } : a).ToArray() };
+        Check(TacticalMaritimeFunding.Assess(distantThreat, CancellationToken.None).Money > 0,
+            "valuable-city defence at three tiles receives the same budget protection as adjacent threats");
+        var distantDefence = TacticalPlanner.Plan(distantThreat with { Money = 1000, Industry = 1000 }, new(), CancellationToken.None);
+        Check(distantDefence.CampaignState.StrategicOperations.Any(o => o.Goal == StrategicGoal.Protect && o.Members.Contains(0))
+            && distantDefence.Funding.Requests.Any(r => r.Intent is TacticalStrategicOperation { Goal: StrategicGoal.Protect }),
+            "three-tile defence activates the regional plan and submits its budget without waiting for direct border contact");
+        Check(distantDefence.Proposals.Any(p => p.Source == 0 && p.Card?.Recruit != null && p.BudgetOwner != null),
+            "a better counterattack or elimination plan may win the threatened city's recruitment budget instead of a compulsory passive garrison");
         return checks;
     }
 }

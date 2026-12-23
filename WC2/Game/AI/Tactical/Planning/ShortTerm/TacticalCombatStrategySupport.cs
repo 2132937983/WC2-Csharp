@@ -6,7 +6,7 @@ internal static partial class TacticalCombatPlanner
     /// <summary>Compare paid strategic attacks plus a same-target concentration
     /// against the unchanged ground-only baseline. All sorties share the real
     /// treasury, policy ledger, cooldown availability and per-target limit.</summary>
-    private static IEnumerable<TacticalProposal> StrategySupportedBattles(TacticalSnapshot board, HashSet<int> keys,
+    private static IEnumerable<TacticalProposal> StrategySupportedBattles(TacticalSnapshot board, HashSet<long> keys,
         HashSet<int> local, Position baseline, double[] pressure, AiBudgetState budget, List<GroundAlternative> ground,
         CancellationToken token, TacticalReadSet reads)
     {
@@ -97,9 +97,13 @@ internal static partial class TacticalCombatPlanner
                     if (PreferGround(board, draft, battle.Board, target.Id, spent))
                         combined = Math.Min(combined, draft.Proposal.Score - board.Policy.CombatRecruitPreference);
                 if (battle.Orders?.Length > 0 && combined > baseline.Utility)
+                {
+                    var sequence = new TacticalSequence(orders.Concat(battle.Orders));
                     yield return new(AiAction.Card, orders[0].Source, orders[0].Target, 0, -1, combined,
                         $"strategic suppression and concentration: {attacks} attacks, {battle.Hits} unit hits", orders[0].Card,
-                        Sequence: new(orders.Concat(battle.Orders)));
+                        Sequence: sequence, CombatFunding: TacticalCombatFunding.Describe(
+                            $"strategic/{opening.Operation.Id}/{opening.Operation.Area}/{opening.Preparation.FirstOrDefault()?.Area ?? -1}", sequence));
+                }
                 card = methods.Where(m => m.Operation.Area == opening.Operation.Area
                         && (m.Preparation.Length == 0 || m.Preparation.SequenceEqual(opening.Preparation)))
                     .Select(m => m.Operation).DistinctBy(c => c.Id)

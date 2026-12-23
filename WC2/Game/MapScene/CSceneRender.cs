@@ -330,6 +330,7 @@ public sealed partial class CScene
         }
 
         RenderAdjacentLinks();
+        RenderForceOverlay();
 
         if (!mapWrapX && mapRenderMode == MAP_RENDER_MODE.LEGACY)
             background.RenderBox(camera, topLeftPos[0], topLeftPos[1], size[0], size[1]);

@@ -1,4 +1,4 @@
-﻿using WC2.AI;
+using WC2.AI;
 
 namespace WC2;
 
@@ -12,9 +12,9 @@ internal static class TacticalProcurementSelfTest
             if (!condition) throw new InvalidOperationException("Tactical procurement: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, int hp = 100, int movement = 3, bool projectile = false)
+        TacticalUnit Unit(long key, int attack, int hp = 100, int movement = 3, bool projectile = false)
         {
-            var definition = new ArmyDef { id = 70000 + key, name = "procurement-" + key,
+            var definition = new ArmyDef { id = 70000 + checked((int)key), name = "procurement-" + key,
                 hp = hp, movement = movement, minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);

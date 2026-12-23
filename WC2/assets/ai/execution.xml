@@ -8,5 +8,5 @@
      Optional user override: ai-execution.xml in the application documents folder.
      Changes take effect when entering a battle; applies to legacy and tactical AI. -->
 <ai-execution normal-max-steps="16" normal-milliseconds="6"
-              skip-max-steps="1024" skip-milliseconds="16"
+              skip-max-steps="1024" skip-milliseconds="32"
               normal-time-scale="1.5" normal-draft-time-scale="3" />

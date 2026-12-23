@@ -24,9 +24,9 @@ internal sealed class TacticalFireSupportPlanner
     private readonly TacticalRules rules;
     private readonly TacticalSnapshot board;
     private readonly double[] pressure;
-    private readonly Dictionary<int, Task> tasks = new();
+    private readonly Dictionary<long, Task> tasks = new();
     private readonly List<TacticalProposal> proposals = new();
-    private readonly Dictionary<(int Unit, int Port), bool> portFire = new();
+    private readonly Dictionary<(long Unit, int Port), bool> portFire = new();
     internal IReadOnlyList<TacticalProposal> Proposals => proposals;
 
     internal TacticalFireSupportPlanner(TacticalRules rules, double[] pressure)
@@ -36,7 +36,7 @@ internal sealed class TacticalFireSupportPlanner
         var incoming = TacticalTopologyIndex.Resolve(board).Incoming;
         var exposureRules = new TacticalRules(board with { Policy = board.Policy with { OccupationThreatMode = 1 } },
             rules.Cancellation, board.Policy.SeaControlPlanningNodes);
-        var exposure = new Dictionary<(int Key, int Position), OccupationRisk>();
+        var exposure = new Dictionary<(long Key, int Position), OccupationRisk>();
         foreach (var source in board.Areas.Where(a => a.Enabled && a.Sea && !a.Busy && !a.Spectator && a.Owner == board.Country))
         foreach (var unit in source.Units.Where(u => u.Hp > 0 && TacticalAmphibiousRoles.FireSupport(u)
             && board.Campaign?.SeaControl?.Reserved(u.Key) != true))
@@ -134,7 +134,7 @@ internal sealed class TacticalFireSupportPlanner
         }
     }
 
-    internal bool IsSupport(int key) => tasks.ContainsKey(key);
+    internal bool IsSupport(long key) => tasks.ContainsKey(key);
     internal bool CanMoveTo(TacticalUnit unit, int source, int destination, bool escorted = false)
     {
         if (!tasks.TryGetValue(unit.Key, out var task) || source == destination) return true;
@@ -146,8 +146,8 @@ internal sealed class TacticalFireSupportPlanner
             && task.Origins.Contains(destination)) return true;
         return destination == task.Position || task.Travel[destination] < task.Travel[source];
     }
-    internal int Position(int key, int fallback) => tasks.TryGetValue(key, out var task) ? task.Position : fallback;
-    internal bool MayStay(int key, int area) => tasks.TryGetValue(key, out var task) && task.Position == area
+    internal int Position(long key, int fallback) => tasks.TryGetValue(key, out var task) ? task.Position : fallback;
+    internal bool MayStay(long key, int area) => tasks.TryGetValue(key, out var task) && task.Position == area
         && pressure[area] < board.Areas[area].Units.First(u => u.Key == key).Hp * .4;
 
     internal bool Allows(TacticalProposal proposal) => TacticalPlanConstraints.AllowsFireSupport(board, IsSupport,

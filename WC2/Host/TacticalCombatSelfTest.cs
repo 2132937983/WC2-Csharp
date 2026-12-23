@@ -14,12 +14,12 @@ internal static class TacticalCombatSelfTest
             checks++;
             Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, int hp = 100, int movement = 3, bool refund = false,
+        TacticalUnit Unit(long key, int attack, int hp = 100, int movement = 3, bool refund = false,
             bool counter = true, double value = 100, int bonus = 0, int cards = 0)
         {
             var definition = new ArmyDef
             {
-                id = 10000 + key, name = "combat-test-" + key, hp = 100,
+                id = 10000 + checked((int)key), name = "combat-test-" + key, hp = 100,
                 movement = movement, minAttack = attack, maxAttack = attack
             };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
@@ -723,6 +723,19 @@ internal static class TacticalCombatSelfTest
             "two paid air sorties can suppress a dangerous front before same-target ground concentration");
         Check(airPlans.All(p => p.Sequence.Commands.Where(c => c.Action == AiAction.Attack).All(c => c.Target == 1)),
             "air preparation never borrows the payoff of an unrelated easy ground target");
+        Check(airPlans.All(p => p.CombatFunding != null && p.CombatFunding.ImmediatePurchases == 1
+            && p.CombatFunding.Purchases == p.Sequence.Commands.Count(c => c.Card != null)),
+            "strategic attack alternatives identify the first paid random attack as immediate and later sorties as conditional budget candidates");
+        var budgetAir = airFront with { Areas = [airFront.Areas[0], airFront.Areas[1] with { Units = [Unit(411, 6)] }] };
+        var budgetSorties = AirPlans(budgetAir);
+        var shortSortie = budgetSorties.Where(p => p.CombatFunding.Purchases == 1).OrderByDescending(p => p.Score).First();
+        var longSortie = budgetSorties.Where(p => p.CombatFunding.Purchases == 2).OrderByDescending(p => p.Score).First();
+        var sortieFunding = TacticalBudgetAllocation.Resolve(budgetAir with { CompetingBudgets = true, Money = 10,
+            Policy = budgetAir.Policy with { EmergencyReserveFraction = 0 } }, new(),
+            [shortSortie with { Score = 100 }, longSortie with { Score = 200 }], CancellationToken.None);
+        Check(sortieFunding.Requests.Any(r => r.Purpose == TacticalFundingPurpose.CombatContingency && r.Money == 10)
+            && sortieFunding.Proposals.Single().Sequence == shortSortie.Sequence,
+            "strategic fire uses the same ordinary contingency budget and falls back to a separately planned single sortie when the second is denied");
         Check(AirPlans(airFront with { Money = 10 }).All(p => p.Sequence.Commands.Count(c => c.Card?.Strike != null) <= 1)
             && AirPlans(airFront with { Cards = [sortie with { Repeatable = false }] })
                 .All(p => p.Sequence.Commands.Count(c => c.Card?.Strike != null) <= 1)
@@ -759,6 +772,8 @@ internal static class TacticalCombatSelfTest
         Check(preparedPlans.All(p => p.Sequence.Commands.Count(c => c.Card == strategyField) == 1
                 && p.Sequence.Commands.Where(c => c.Card != null).Sum(c => c.Card.Money) <= distant.Money),
             "multiple strategic shots share one paid preparation instead of building an airport per shot or omitting its price");
+        Check(preparedPlans.All(p => p.CombatFunding.ImmediatePurchases == 2),
+            "an airport plus the first sortie remain one immediate commitment before any optional later sortie budget");
         var healActor = Unit(60, 10, hp: 4, movement: 3);
         var healField = Board([[1], [0]], [0, 1], [healActor], [Unit(61, 1, hp: 160, counter: false, value: 500)])
             with { AdaptivePlanning = true, PostAttackPlanning = true };

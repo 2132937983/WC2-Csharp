@@ -7,6 +7,7 @@ internal sealed class TacticalLandingAccess
 {
     private readonly TacticalSnapshot board;
     private readonly double[] resistance;
+    internal TacticalLandDeparture Departure { get; }
     internal TacticalSecondFrontAccess SecondFront
     {
         get;
@@ -48,6 +49,7 @@ internal sealed class TacticalLandingAccess
                 queue.Enqueue(next, candidate);
             }
         }
+        Departure = board.AdaptivePlanning ? new(board, SecondFront, token) : null;
         Signature = string.Join(',', board.Areas.Where(a => Allows(a.Id)).Select(a => a.Id));
     }
 
@@ -72,11 +74,15 @@ internal sealed class TacticalLandingAccess
             var clusters = source >= 0 ? new[] { board.LandingRegion?.ClusterAt(source) }.Where(c => c != null)
                 : board.LandingRegion?.Clusters ?? [];
             if (clusters.Any(c => c.Faces.Contains(target)
-                && c.DepartureLand.Any(id => access.SecondFront?.Opens(target, id) == true))) return target;
+                && c.DepartureLand.Any(id => (source < 0 || id == source)
+                    && access.SecondFront?.Opens(target, id) == true))) return target;
         }
         if ((board.Campaign?.Landing ?? board.CampaignState?.Operations.FirstOrDefault(o => o.Kind == AiOperationKind.Landing))
-            is { SecondFront: true } operation && operation.Target == target && access.SecondFront?.Opens(target, operation.Origin) == true)
+            is { SecondFront: true } operation && operation.Target == target
+            && access.SecondFront?.Opens(target, source >= 0 ? source : operation.Origin) == true)
             return target;
+        if (board.AdaptivePlanning && source >= 0)
+            return access.Departure?.Bypass(board, access, source, target) == true ? target : -1;
         return access.Allows(target)
             && double.IsFinite(access.BarrierHp(target)) && access.BarrierHp(target) > access.Threshold ? target : -1;
     }
@@ -84,6 +90,7 @@ internal sealed class TacticalLandingAccess
     private bool Matches(TacticalSnapshot current)
     {
         if (board.Country != current.Country || board.Alliance != current.Alliance || board.Policy != current.Policy
+            || board.AdaptivePlanning && board.Turn != current.Turn
             || board.AdaptivePlanning != current.AdaptivePlanning
             || board.LandingArmorReferenceHp != current.LandingArmorReferenceHp || board.Areas.Length != current.Areas.Length)
             return false;

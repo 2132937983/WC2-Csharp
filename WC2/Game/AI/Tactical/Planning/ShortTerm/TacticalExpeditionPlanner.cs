@@ -38,7 +38,10 @@ internal sealed class TacticalExpeditionPlanner(TacticalSnapshot board, double[]
                     .FirstOrDefault(c => c.Area == source.Id && c.UnitKey == unit.Key && c.Buff == (int)CARRIER);
                 if (!carrier && (transport == null || source.Sea)) continue;
                 bool clusterDeparture = !source.Sea && board.LandingRegion?.ClusterAt(source.Id) is { } localCluster
-                    && (localCluster.DepartureLand.Contains(source.Id) || localCluster.LaunchLand.Contains(source.Id));
+                    && localCluster.DepartureLand.Contains(source.Id)
+                    && TacticalLandingAccess.Resolve(board).Departure?.Normal(source.Id, TacticalUnitStrength.MaximumMovement(unit)) == true;
+                if (!source.Sea && board.AdaptivePlanning && TacticalLandingAccess.Resolve(board).Departure?.Normal(source.Id,
+                    TacticalUnitStrength.MaximumMovement(unit)) != true) continue;
                 if (!source.Sea && !clusterDeparture && TacticalTransportPlanner.HasLandObjective(rules, source, unit,
                     TacticalTransportPlanner.LandSearchHorizon(TacticalUnitStrength.MaximumMovement(unit),
                         board.Policy.TransportLandSearchOffset))) continue;
@@ -48,7 +51,8 @@ internal sealed class TacticalExpeditionPlanner(TacticalSnapshot board, double[]
                 if (rules.Exhausted) yield break;
                 var commands = new List<TacticalCommand>();
                 if (transport != null) commands.Add(new(AiAction.Card, source.Id, source.Id, unit.Key, Card: transport));
-                commands.Add(new(AiAction.Move, source.Id, portRoute.First, unit.Key, portRoute.First, Embarkation: !source.Sea));
+                commands.Add(new(AiAction.Move, source.Id, portRoute.First, unit.Key, portRoute.First, Embarkation: !source.Sea,
+                    LandingObjective: portRoute.Landing));
                 if (portRoute.First == portRoute.Landing && ship != null)
                     commands.Add(new(AiAction.Card, portRoute.Landing, portRoute.Landing, -1, Card: ship));
                 double score = TacticalPreferences.PortAccessValue(ship == null ? 0 : ShipValue(ship), ship != null,

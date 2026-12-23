@@ -3,6 +3,9 @@ namespace WC2;
 /// <summary>The player's persistent commander profile (CCommander.cpp + CampaignSize.cpp parts).</summary>
 public sealed partial class CCommander
 {
+    // Temporary test switch for commander-screen verification. Set false to
+    // restore the normal rank and six war-medal upgrade costs.
+    private const bool FreeUpgradeCostsForTesting = true;
     public bool canSave;
     public int level;
     public int medal;
@@ -182,6 +185,7 @@ public sealed partial class CCommander
     public int GetUpgradeMedal()
     {
         if (level < 0 || IsMaxLevel()) return 0;
+        if (FreeUpgradeCostsForTesting) return 0;
         return g_CommanderUpgradeMedalCosts[level];
     }
 
@@ -223,6 +227,7 @@ public sealed partial class CCommander
     {
         int curWarMedalLevel = warMedal[(int)warMedalId];
         if (curWarMedalLevel >= MAX_WAR_MEDAL_LEVEL) return 0;
+        if (FreeUpgradeCostsForTesting) return 0;
         return 1 * (curWarMedalLevel + 2);
     }
 

@@ -1,24 +1,24 @@
 namespace WC2.AI;
 
-/// <summary>Main-thread, turn-local identity table. Workers never receive this
-/// object or its CArmy references. Stable keys let unchanged sectors retain plans.</summary>
+/// <summary>Main-thread capture caches. Real unit keys are their persistent
+/// instance IDs; capture no longer assigns or remaps turn-local identities.
+/// Workers never receive this object or its live references.</summary>
 internal sealed class TacticalCaptureContext
 {
     internal readonly Dictionary<ArmyDef, ArmyDef> Definitions = new();
     internal readonly Dictionary<(CardDef Card, int Area, int Slot, int CommanderLevel),
         (TacticalArea Source, TacticalImprovement Result)> ImprovementPreviews = new();
-    private readonly Dictionary<CArmy, int> keys = new();
     internal TacticalSnapshot Previous;
-    internal readonly HashSet<int> SupportMoved = new();
+    internal readonly HashSet<long> SupportMoved = new();
     internal readonly Dictionary<(int Area, int Payload), (TacticalFootholdOptions Options, string Catalog,
         Dictionary<int, TacticalArea> Dependencies)> FootholdPreviews = new();
-    internal readonly Dictionary<(int Area, int Mover), (TacticalArea Source, string Catalog,
+    internal readonly Dictionary<(int Area, long Mover), (TacticalArea Source, string Catalog,
         TacticalHarvestPreparation Preparation)> HarvestPreparationPreviews = new();
 
-    internal int Key(CArmy army)
+    internal long Key(CArmy army)
     {
-        if (!keys.TryGetValue(army, out int key)) keys.Add(army, key = keys.Count);
-        return key;
+        if (army.instanceId <= 0) army.instanceId = ArmyInstanceIds.Allocate();
+        return army.instanceId;
     }
 
     internal TacticalArea Reuse(TacticalArea area)

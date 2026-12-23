@@ -6,6 +6,9 @@ internal readonly record struct TacticalLocalThreat(double Power, double Damage,
 /// participation: AP, entry, sea/land rules and actual positive damage must fit.</summary>
 internal static class TacticalThreatAssessment
 {
+    internal static TacticalThreatCell AgainstUnit(TacticalRules rules, int position, TacticalUnit unit)
+        => TacticalThreatField.ForUnit(rules, position, unit);
+
     internal static double BestDamage(TacticalRules rules, TacticalArea enemy, TacticalUnit unit,
         IReadOnlySet<int> targets, IReadOnlySet<int> scope, bool nextTurn)
     {

@@ -189,6 +189,17 @@ public sealed partial class CGameState
         {
             guiActionInfo = null;
         }
+        // Keep a dormant view so Options can enable debugging mid-game on
+        // Android as well. Its renderer returns immediately while disabled.
+        guiForceDebug = new GUIForceDebug();
+        // The former 250 logical-pixel cap wrapped Android rows long before
+        // the panel edge. Keep a bounded right-side panel, but use the actual
+        // phone/tablet width available to the overlay.
+        tmp_rect.w = Math.Min(340.0f, graphics.screenW * .58f);
+        tmp_rect.x = graphics.screenW - tmp_rect.w - 8.0f; tmp_rect.y = 40.0f;
+        tmp_rect.h = Math.Min(220.0f, graphics.screenH - 48.0f);
+        guiForceDebug.Init(tmp_rect);
+        GUIManager.Instance().AddChild(guiForceDebug, true);
         // Defeat hint and battle box are resident; victory/end pages are created by events.
         guiDefeated = new GUIDefeated();
         tmp_rect.w = 186.0f;
@@ -333,6 +344,7 @@ public sealed partial class CGameState
         guiDialogue = null;
         guiBank = null;
         guiActionInfo = null;
+        guiForceDebug = null;
         guiWarning = null;
         guiEnd = null;
     }
@@ -343,6 +355,15 @@ public sealed partial class CGameState
     /// </summary>
     public override void Update(float deltaTimeS)
     {
+        // Hosted/skip runs must not stall on informational defeat or commander
+        // overlays. Normal player turns keep the original modal behavior.
+        if (g_GameSettings.skipAiNotices && g_GameManager.SkipMode && g_GameManager.AIAction)
+        {
+            if (guiDialogue != null && guiDialogue.IsShown)
+                guiDialogue.Hide();
+            if (guiDefeated != null && guiDefeated.IsShown)
+                guiDefeated.HideDefeated();
+        }
         float time = deltaTimeS;
         if (idleTimerEnabled)
         {
@@ -391,7 +412,11 @@ public sealed partial class CGameState
                 || (guiDialogue != null && (guiDialogue.flags & SHOWN) != 0 && !CanAdvanceBehindCommanderNotice))
                 break;
 
-            bool advancePresentation = firstStep || g_GameManager.SkipMode;
+            // Skip mode still advances game logic once per logical step, but
+            // does not need to render every intermediate animation state.
+            // Keeping this separate prevents acceleration from spending most
+            // of its frame budget in scene/effect updates.
+            bool advancePresentation = firstStep;
             if (advancePresentation)
             {
                 // the player is dragging the map
@@ -446,7 +471,9 @@ public sealed partial class CGameState
             // do not interleave with the explosion.
             if (!g_Scene.IsBombing())
             {
-                g_GameManager.GameUpdate(advancePresentation ? time : 0, updatePresentation: firstStep);
+                float logicTime = g_GameManager.SkipMode ? 1.0f
+                    : advancePresentation ? time : 0;
+                g_GameManager.GameUpdate(logicTime, updatePresentation: firstStep);
                 if (advancePresentation) AdvancePlayerMovement();
             }
             firstStep = false;

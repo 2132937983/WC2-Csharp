@@ -28,7 +28,7 @@ internal static class TacticalSiegeRelief
                         if (!rules.TryWork()) yield break;
                         var areas = (TacticalArea[])board.Areas.Clone();
                         var orders = new List<TacticalCommand>();
-                        var protectedUnits = new HashSet<int> { wounded.Key, elite.Key };
+                        var protectedUnits = new HashSet<long> { wounded.Key, elite.Key };
                         var visiting = new HashSet<int>();
                         if (!MakeRoom(rearId, wounded, 2) || !Move(frontId, rearId, wounded.Key)
                             || !Move(rearId, frontId, elite.Key)) continue;
@@ -40,7 +40,7 @@ internal static class TacticalSiegeRelief
                             "siege relief with rear vacancy", Destination: first.Destination, Sequence: new(orders));
                         break;
 
-                        bool Move(int from, int to, int key)
+                        bool Move(int from, int to, long key)
                         {
                             if (!rules.TryWork()) return false;
                             var source = areas[from];

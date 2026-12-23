@@ -13,9 +13,9 @@ internal static class TacticalSiegeReinforcementSelfTest
             if (!value) throw new InvalidOperationException("Siege reinforcement: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int attack, double value)
+        TacticalUnit Unit(long key, int hp, int attack, double value)
         {
-            var definition = new ArmyDef { id = 984000 + key, hp = hp, movement = 3, minAttack = attack, maxAttack = attack };
+            var definition = new ArmyDef { id = 984000 + checked((int)key), hp = hp, movement = 3, minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);
             return new(key, 0, definition, hp, hp, 0, false, 0, 0, 0, 0, 0, value, 0, 0);
@@ -44,6 +44,25 @@ internal static class TacticalSiegeReinforcementSelfTest
         var saved = JsonSerializer.Deserialize<AiCampaignState>(JsonSerializer.Serialize(stalled.State)); saved.Validate(3);
         Check(saved.StrategicOperations.Single().NeedsSiegeReinforcement && saved.StrategicOperations.Single().ProgressAreas.SequenceEqual([0, 1, 2]),
             "siege progress and reinforcement intent survive campaign-state serialization");
+        var reinforced = new TacticalOperationalPlan(board with { Turn = 2, CampaignState = first.State,
+            Areas = board.Areas.Select(a => a.Id == 1 ? a with { Units = [strong with { Hp = 250 }] } : a).ToArray() },
+            new double[3], CancellationToken.None);
+        var baitRemoved = new TacticalOperationalPlan(board with { Turn = 3, CampaignState = reinforced.State },
+            new double[3], CancellationToken.None);
+        Check(baitRemoved.Operations.Single().LastProgressTurn == 1,
+            "enemy reinforcement followed by removing only that reinforcement cannot fake persistent offensive progress");
+        var chip = new TacticalOperationalPlan(board with { Turn = 2, CampaignState = first.State,
+            Areas = board.Areas.Select(a => a.Id == 1 ? a with { Units = [strong with { Hp = 199 }] } : a).ToArray() },
+            new double[3], CancellationToken.None);
+        var accumulated = new TacticalOperationalPlan(board with { Turn = 3, CampaignState = chip.State,
+            Areas = board.Areas.Select(a => a.Id == 1 ? a with { Units = [strong with { Hp = 192 }] } : a).ToArray() },
+            new double[3], CancellationToken.None);
+        Check(chip.Operations.Single().LastProgressTurn == 1 && accumulated.Operations.Single().LastProgressTurn == 3,
+            "small attacks accumulate toward real progress instead of losing their effect at every planning snapshot");
+        var reconsidered = new TacticalOperationalPlan(board with { Turn = 9, CampaignState = stalled.State },
+            new double[3], CancellationToken.None);
+        Check(reconsidered.Operations.Single().Reason.Contains("replanned without persistence", StringComparison.Ordinal),
+            "eight stalled land-attack turns trigger a fresh objective comparison without the old commitment preference");
         var hard = board with { Areas = [board.Areas[0] with { Neighbors = [1] }, board.Areas[1]] };
         Check(new TacticalSiegeReinforcement(hard, CancellationToken.None).Demand(0, hard.Areas, [hard.Areas[1]]) > 0,
             "a formation without a profitable next-turn exchange asks for siege capability rather than mistaking spent AP for the cause");
@@ -59,10 +78,10 @@ internal static class TacticalSiegeReinforcementSelfTest
         Check(Value(basic with { CounterLoss = 0, Output = 5 }) < Value(basic),
             "native matchup-reduced output can make nominally safe ranged reinforcement a worse siege choice");
         var assaultPolicy = board.Policy with { CombatDepth = 3, ProductionPlanningNodes = 65536 };
-        var late = board with { Turn = 5, Policy = assaultPolicy, Operational = stalled, Money = 100, Industry = 100 };
+        var late = board with { Turn = 6, Policy = assaultPolicy, Operational = stalled, Money = 100, Industry = 100 };
         Check(TacticalSiegeAssaultPlanner.Stalled(late, stalled.Operations.Single())
-            && !TacticalSiegeAssaultPlanner.Stalled(late with { Turn = 4 }, stalled.Operations.Single()),
-            "costly assault is a separate configurable escalation after four full no-progress turns");
+            && !TacticalSiegeAssaultPlanner.Stalled(late with { Turn = 5 }, stalled.Operations.Single()),
+            "costly assault is a separate configurable escalation after five full no-progress turns");
         var newUnit = Unit(41, 800, 30, 200) with { Active = true, Movement = 3 };
         var build = new TacticalCard(984100, 0, 0, -1, AiSpend.Construction, 20, 10,
             -1, 0, -1, 0, INDUSTRY, NO_INSTALLATION);

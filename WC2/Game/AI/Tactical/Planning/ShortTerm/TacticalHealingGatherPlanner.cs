@@ -11,6 +11,8 @@ internal static class TacticalHealingGatherPlanner
         if (!board.AdaptivePlanning)
             yield break;
         var rules = new TacticalRules(board, token, board.Policy.HealingGatherPlanningNodes);
+        var recoveryUnits = board.Organization?.State.Clusters
+            .Where(c => c.Role == AiForceRole.Recovery).SelectMany(c => c.Units).ToHashSet() ?? [];
         foreach (var card in board.Cards.Where(c => c.HealingProfile is { All: true, Amount: > 0 })
             .DistinctBy(c => (c.Id, c.Area)).OrderBy(c => c.Area).ThenBy(c => c.Id).Take(board.Policy.HealingGatherCandidates))
         {
@@ -26,9 +28,22 @@ internal static class TacticalHealingGatherPlanner
                     && a.Sea == site.Sea && !a.Busy && (a.Units.Length > 1 || a.StrategicValue < board.Policy.GarrisonValueThreshold
                         && !TacticalFrontline.Contact(board, a)))
                 .SelectMany(a => a.Units.Where(u => u.Active && u.Movement > 0 && u.Hp > 0
+                    && !recoveryUnits.Contains(u.Key)
                     && u.Hp <= u.MaxHp * board.Policy.HealingGatherMaxHealthRatio && !(board.GarrisonReserved ?? []).Contains(u.Key))
                     .Select(u => (Source: a.Id, Unit: u)))
-                .OrderByDescending(p => Gain(card.HealingProfile, p.Unit)).ThenBy(p => p.Unit.Key).ToArray();
+                .ToArray();
+            // Combat-before-supply is selective. Prefer a valuable unit or a
+            // wounded unit that can still contribute fire this turn. Do not
+            // spend a group heal on every cheap rear survivor when the stack
+            // can only afford a bounded package.
+            double highValue = candidates.Length == 0 ? 0
+                : candidates.Max(p => p.Unit.Value) * .7;
+            candidates = candidates
+                .Where(p => p.Unit.Value >= highValue
+                    || FireValue(rules, rules.ReadArea(p.Source), p.Unit) > 0)
+                .OrderByDescending(p => Gain(card.HealingProfile, p.Unit)
+                    + FireValue(rules, rules.ReadArea(p.Source), p.Unit) * 2)
+                .ThenByDescending(p => p.Unit.Value).ThenBy(p => p.Unit.Key).ToArray();
             foreach (var candidate in candidates)
             {
                 if (!rules.TryWork())

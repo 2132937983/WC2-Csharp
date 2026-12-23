@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 internal readonly record struct CombatForecast(double Damage, double Counter, double KillChance,
     double DeathChance, bool CanCounter);
@@ -14,14 +14,57 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
     {
         get; private set;
     }
-    private readonly Dictionary<(int Source, int Key, ArmyDef Definition, float Radius), int[]> targetCache = new();
+    private readonly Dictionary<(int Source, long Key, ArmyDef Definition, float Radius), int[]> targetCache = new();
     private readonly Dictionary<(int Source, TacticalUnit Unit, bool NextTurn), Dictionary<int, (int Remaining, int First)>> routeCache = new();
     private readonly Dictionary<(TacticalArea Source, TacticalArea Target, TacticalUnit Actor, TacticalUnit Defender), CombatForecast> forecastCache = new();
     private readonly Dictionary<(int Target, int Origin), SiegeForces> siegeCache = new();
+    private readonly Dictionary<(int Area, long Key, int CandidateHash), TacticalAttackCoverage> attackCoverageCache = new();
+    private readonly Dictionary<int, TacticalThreatReverseIndex> threatReverseCache = new();
+    private readonly Dictionary<(int Position, TacticalUnit Unit), (TacticalThreatCell Cell, int Work)> unitThreatCache = new();
+    internal TacticalThreatCell UnitThreat(int position, TacticalUnit unit)
+    {
+        var key = (position, unit);
+        if (unitThreatCache.TryGetValue(key, out var saved))
+        {
+            // Replay the logical charge: caching must not extend a bounded search.
+            if (ChargeCachedWork(saved.Work)) return saved.Cell;
+            if (parentWork == null && remainingWork >= saved.Work && sharedBudget?.CanSpend(saved.Work) == true)
+            {
+                for (int i = 0; i < saved.Work; i++)
+                    TryWork();
+                return saved.Cell;
+            }
+        }
+        int before = WorkUsed;
+        var result = TacticalThreatField.ForUnitUncached(this, position, unit);
+        if (!Exhausted) unitThreatCache[key] = (result, WorkUsed - before);
+        return result;
+    }
     private readonly Dictionary<int, TacticalSiegeFacts> siegeFacts = new();
     private TacticalObjectives objectives;
     private TacticalDefeatIndex defeatIndex;
     private TacticalAttackOpportunity attackOpportunity;
+    internal TacticalAttackCoverage AttackCoverage(TacticalArea source, TacticalUnit unit,
+        IReadOnlySet<int> candidates)
+    {
+        int hash = 17;
+        foreach (int id in candidates.Order()) hash = unchecked(hash * 31 + id);
+        long identity = unit.Key;
+        var key = (source.Id, identity, hash);
+        if (attackCoverageCache.TryGetValue(key, out var saved)) return saved;
+        var coverage = TacticalAttackCoverage.Build(this, source, unit, candidates);
+        if (!Exhausted) attackCoverageCache[key] = coverage;
+        return coverage;
+    }
+    internal TacticalThreatReverseIndex ThreatReverseIndex(IReadOnlySet<int> candidates)
+    {
+        int hash = 19;
+        foreach (int id in candidates.Order()) hash = unchecked(hash * 31 + id);
+        if (threatReverseCache.TryGetValue(hash, out var saved)) return saved;
+        var index = TacticalThreatReverseIndex.Build(this, candidates);
+        if (!Exhausted) threatReverseCache[hash] = index;
+        return index;
+    }
     internal double AttackOpportunity(TacticalArea target, CombatForecast forecast, bool occupied = false) =>
         (attackOpportunity ??= new(this)).Value(target, forecast, occupied);
     internal TacticalAttackComparison CompareAttack(TacticalArea target, CombatForecast forecast, bool occupied = false) =>
@@ -34,6 +77,9 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
         reads?.Area(area.Id);
         return TacticalCoalition.Friendly(snapshot, area);
     }
+    /// <summary>Native per-tile recovery capability. Callers use this adapter
+    /// instead of inferring recovery from area type or construction IDs.</summary>
+    internal int Recovery(TacticalArea area) => area?.Recovery ?? 0;
     internal SiegeForces Siege(TacticalArea target, int attackingFrom = -1)
     {
         var key = (target.Id, attackingFrom);
@@ -361,6 +407,40 @@ internal sealed class TacticalRules(TacticalSnapshot snapshot, CancellationToken
                 kills++;
         }
         return (sum / quantiles.Length, kills / quantiles.Length);
+    }
+
+    /// <summary>Exact discrete dice-sum estimator for ordinary attacks.  The
+    /// fast forecast above uses a bounded normal-quantile approximation; this
+    /// path keeps the real integer attack distribution and is available to
+    /// threat fields and multi-unit projections without consuming gameplay RNG.
+    /// </summary>
+    internal static (double Damage, double Kill) EstimateDiscrete(TacticalUnit source,
+        TacticalUnit target, int defence, double rate, bool radar)
+    {
+        if (double.IsPositiveInfinity(rate))
+            return (target.Hp, 1);
+        int dice = Dice(source.Hp, source.MaxHp);
+        if (dice <= 0) return (0, 0);
+        var distribution = new Dictionary<int, double> { [0] = 1 };
+        int faces = Math.Max(1, source.Definition.maxAttack - source.Definition.minAttack + 1);
+        for (int roll = 0; roll < dice; roll++)
+        {
+            var next = new Dictionary<int, double>();
+            foreach (var (sum, probability) in distribution)
+                for (int face = source.Definition.minAttack; face <= source.Definition.maxAttack; face++)
+                    next[sum + face] = next.GetValueOrDefault(sum + face) + probability / faces;
+            distribution = next;
+        }
+        double damage = 0, kills = 0;
+        foreach (var (sum, probability) in distribution)
+        {
+            int value = sum + dice * source.AttackBonus - Dice(target.Hp, target.MaxHp) * defence;
+            if (radar) value /= 2;
+            value = Math.Max(1, (int)(value * rate));
+            damage += Math.Min(target.Hp, value) * probability;
+            if (value >= target.Hp) kills += probability;
+        }
+        return (damage, kills);
     }
 
     internal CombatForecast Forecast(TacticalArea source, TacticalArea target, TacticalUnit actor, TacticalUnit defender)

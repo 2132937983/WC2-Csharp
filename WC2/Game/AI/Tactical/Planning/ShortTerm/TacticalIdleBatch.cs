@@ -18,7 +18,7 @@ internal static class TacticalIdleBatch
         var busy = plan.Proposals.Where(p => p.Action is not (AiAction.Hold or AiAction.Front))
             .SelectMany(p => (p.Sequence?.Commands.Select(c => c.UnitKey) ?? [p.UnitKey])
                 .Concat(p.Card?.Improvement?.Units.Select(u => u.Key) ?? [])).ToHashSet();
-        var seen = new HashSet<int> { reference.Key };
+        var seen = new HashSet<long> { reference.Key };
         foreach (var proposal in plan.Proposals.Where(p => p.Action == AiAction.Hold))
         {
             if (!seen.Add(proposal.UnitKey) || busy.Contains(proposal.UnitKey)) continue;

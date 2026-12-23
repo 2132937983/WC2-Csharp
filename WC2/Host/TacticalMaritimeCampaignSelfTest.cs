@@ -12,9 +12,9 @@ internal static class TacticalMaritimeCampaignSelfTest
             if (!condition) throw new InvalidOperationException("Maritime campaign: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack = 4, int hp = 100, int movement = 3, bool navy = false, bool harvest = false)
+        TacticalUnit Unit(long key, int attack = 4, int hp = 100, int movement = 3, bool navy = false, bool harvest = false)
         {
-            var def = new ArmyDef { id = 87000 + key, name = "joint-" + key,
+            var def = new ArmyDef { id = 87000 + checked((int)key), name = "joint-" + key,
                 hp = hp, movement = movement, minAttack = attack, maxAttack = attack, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);
@@ -110,7 +110,7 @@ internal static class TacticalMaritimeCampaignSelfTest
             ? a with { Units = [Unit(89)] } : a).ToArray() }, CancellationToken.None).Active,
             "an adjacent occupied hostile sea tile is not mistaken for a land-connected enemy objective");
         board = board with { Maritime = campaign };
-        int[] guards = TacticalGarrison.RegionalReserves(board, CancellationToken.None);
+        long[] guards = TacticalGarrison.RegionalReserves(board, CancellationToken.None);
         Check(guards.Length == 1 && TacticalGarrison.RegionalReserves(board with { Maritime = null }, CancellationToken.None).Length == 2,
             "an income-backed sea campaign releases quiet percentage reserves while preserving the mandatory city guard");
         board = board with { GarrisonReserved = guards };

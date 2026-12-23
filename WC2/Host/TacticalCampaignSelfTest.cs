@@ -14,9 +14,9 @@ internal static class TacticalCampaignSelfTest
             if (!condition) throw new InvalidOperationException("Persistent campaign: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp = 100, bool navy = false)
+        TacticalUnit Unit(long key, int hp = 100, bool navy = false)
         {
-            var definition = new ArmyDef { id = 91000 + key, hp = hp, movement = 3,
+            var definition = new ArmyDef { id = 91000 + checked((int)key), hp = hp, movement = 3,
                 minAttack = 6, maxAttack = 6, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);

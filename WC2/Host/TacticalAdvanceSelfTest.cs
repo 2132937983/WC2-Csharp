@@ -13,9 +13,9 @@ internal static class TacticalAdvanceSelfTest
             checks++;
             Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, int movement = 1)
+        TacticalUnit Unit(long key, int attack, int movement = 1)
         {
-            var definition = new ArmyDef { id = 81000 + key, name = "advance-" + key,
+            var definition = new ArmyDef { id = 81000 + checked((int)key), name = "advance-" + key,
                 hp = 100, movement = movement, minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);

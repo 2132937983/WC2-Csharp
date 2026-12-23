@@ -14,9 +14,9 @@ internal static class TacticalThreatFilterSelfTest
             if (!condition) throw new InvalidOperationException("Offensive threat filter: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int attack, int movement = 3)
+        TacticalUnit Unit(long key, int attack, int movement = 3)
         {
-            var definition = new ArmyDef { id = 973000 + key, hp = 100, movement = movement,
+            var definition = new ArmyDef { id = 973000 + checked((int)key), hp = 100, movement = movement,
                 minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);

@@ -13,11 +13,11 @@ internal static class TacticalSeaControlSelfTest
             if (!value) throw new InvalidOperationException("Regional sea control: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int attack, bool navy = true)
+        TacticalUnit Unit(long key, int hp, int attack, bool navy = true)
         {
             var definition = new ArmyDef
             {
-                id = 973000 + key,
+                id = 973000 + checked((int)key),
                 name = "sea-test-" + key,
                 hp = hp,
                 movement = 3,
@@ -215,7 +215,7 @@ internal static class TacticalSeaControlSelfTest
         return checks;
     }
 
-    private static void OceanChecks(TacticalSnapshot template, Func<int, int, int, bool, TacticalUnit> unit,
+    private static void OceanChecks(TacticalSnapshot template, Func<long, int, int, bool, TacticalUnit> unit,
         Func<TacticalSnapshot, TacticalSnapshot> prepare, Action<bool, string> check)
     {
         var areas = Enumerable.Range(0, 15).Select(id => new TacticalArea(id, id == 0 || id == 1 ? 0 : id is 11 or 13 or 14 ? 1 : -1,
@@ -271,6 +271,11 @@ internal static class TacticalSeaControlSelfTest
         check(financialPause.SeaControl.Operations.Any(o => o.SeaControl.Mode == AiSeaControlMode.Oceanic && o.Activity == AiPlanActivity.Suspended)
             && financialPause.SeaControl.Missions.Where(m => m.Operation.SeaControl.Mode == AiSeaControlMode.Oceanic).All(m => m.Fleet.Count == 0),
             "an unaffordable urgent land front suspends new invasion and offensive oceanic commitments without dragging the available fleet out to sea");
+        var fundedLandAndSea = new TacticalCampaignPlan(enRoute with
+            { MaritimeFunding = new(1, 0, true) }, CancellationToken.None);
+        check(fundedLandAndSea.SeaControl.Missions.Any(m => m.Operation.SeaControl.Mode == AiSeaControlMode.Oceanic
+            && m.Operation.Activity == AiPlanActivity.Active && m.Fleet.Count > 0),
+            "an affordable land or bridgehead reserve keeps the existing oceanic fleet and landing support active");
         var financialResume = new TacticalCampaignPlan(enRoute with
             { CampaignState = financialPause.State, MaritimeFunding = new(0, 0, false) }, CancellationToken.None);
         check(financialResume.State.Transitions.Any(t => t.Outcome == AiPlanOutcome.Resumed),

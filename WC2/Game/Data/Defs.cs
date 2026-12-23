@@ -224,6 +224,7 @@ public sealed class SaveHeader
 
 public sealed class SaveArmyInfo
 {
+    public long instanceId;
     public int id;
     public int hp;
     public int movement;

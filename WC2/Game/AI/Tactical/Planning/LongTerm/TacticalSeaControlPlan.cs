@@ -5,6 +5,7 @@ namespace WC2.AI;
 /// inflate a fleet and an assigned warship cannot be promised to another region.</summary>
 internal sealed partial class TacticalSeaControlPlan
 {
+    private static long Identity(TacticalUnit unit) => unit.Key;
     internal sealed record Home(int Anchor, int[] Land, int[] Coasts, bool Quiet);
     internal sealed class Mission(AiOperation operation, Home home, HashSet<int> sea, TacticalArea[] enemies)
     {
@@ -22,21 +23,21 @@ internal sealed partial class TacticalSeaControlPlan
     private readonly AiOperation landing;
     private readonly List<Home> homes = [];
     private readonly List<Mission> all = [];
-    private readonly Dictionary<int, Mission> assignments = new();
-    private readonly Dictionary<int, int> assembly = new();
-    private readonly Dictionary<int, int> shipHomes = new();
+    private readonly Dictionary<long, Mission> assignments = new();
+    private readonly Dictionary<long, int> assembly = new();
+    private readonly Dictionary<long, int> shipHomes = new();
     private readonly Dictionary<string, int[]> seaFields = new();
     private readonly Dictionary<int, int> embarkApproaches = new();
-    private readonly Dictionary<int, int> navalPositions;
+    private readonly Dictionary<long, int> navalPositions;
     private bool frozen;
     private string signatureBody;
     private bool unsupportedWaveReady;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(int Unit, int Source, int Target), bool> staging = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(long Unit, int Source, int Target), bool> staging = new();
     internal IReadOnlyList<Mission> Missions
     {
         get;
     }
-    internal IReadOnlyDictionary<int, int> Assembly => assembly;
+    internal IReadOnlyDictionary<long, int> Assembly => assembly;
     internal AiOperation[] Operations
     {
         get;
@@ -123,7 +124,7 @@ internal sealed partial class TacticalSeaControlPlan
         var ships = board.Areas.Where(a => Sea(a.Id) && a.Owner == board.Country && !a.Busy)
             .SelectMany(a => a.Units.Where(Navy).Select(u => (Area: a, Unit: u))).ToArray();
         navalPositions = board.Areas.Where(a => a.Owner == board.Country && a.Sea)
-            .SelectMany(a => a.Units.Where(Navy).Select(u => (u.Key, a.Id))).ToDictionary(p => p.Key, p => p.Id);
+            .SelectMany(a => a.Units.Where(Navy).Select(u => (Key: u.Key, a.Id))).ToDictionary(p => p.Key, p => p.Id);
         foreach (var (area, unit) in ships)
         {
             var nearest = homes.Select(h => (Home: h, Distance: SeaDistance(h.Coasts.SelectMany(id => board.Areas[id].Neighbors).Where(Sea), area.Id)))
@@ -159,15 +160,16 @@ internal sealed partial class TacticalSeaControlPlan
             }
             bool financeHold = (landing?.Activity == AiPlanActivity.Suspended || board.AdaptivePlanning && HasVoyage)
                 && board.MaritimeFunding?.LandUrgent == true
+                && !board.MaritimeFunding.CanPrepare(board, 0, 0, landing?.Target ?? -1)
                 && mission.Operation.SeaControl.Mode == AiSeaControlMode.Oceanic;
             bool canReinforce = unresolved < limit;
-            var possible = ships.Where(p => !financeHold && !assignments.ContainsKey(p.Unit.Key)
+            var possible = ships.Where(p => !financeHold && !assignments.ContainsKey(Identity(p.Unit))
                     && !p.Area.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
                 .Select(p => (p.Area, p.Unit, Distance: MissionDistance(mission, p.Area.Id)))
                 .Where(p => mission.Sea.Contains(p.Area.Id) || canReinforce
                     && (p.Distance <= board.Policy.SeaControlReinforcementRadius
                         || mission.Operation.SeaControl.Mode == AiSeaControlMode.Oceanic
-                            && shipHomes.GetValueOrDefault(p.Unit.Key, -1) == mission.Home.Anchor))
+                            && shipHomes.GetValueOrDefault(Identity(p.Unit), -1) == mission.Home.Anchor))
                 .OrderBy(p => p.Distance).ThenByDescending(p => Power(p.Area, p.Unit, mission.Enemies)).ThenBy(p => p.Unit.Key).ToArray();
             foreach (var candidate in possible)
             {
@@ -175,14 +177,14 @@ internal sealed partial class TacticalSeaControlPlan
                     break;
                 if (mission.Committed + mission.Allied >= mission.Enemy * board.Policy.SeaControlStrengthRatio)
                     break;
-                int donor = shipHomes.GetValueOrDefault(candidate.Unit.Key, mission.Home.Anchor);
+                int donor = shipHomes.GetValueOrDefault(Identity(candidate.Unit), mission.Home.Anchor);
                 double power = Power(candidate.Area, candidate.Unit, mission.Enemies);
                 if (power <= 0)
                     continue;
                 if (donor != mission.Home.Anchor)
                 {
                     var donorHome = homes.First(h => h.Anchor == donor);
-                    double total = ships.Where(p => shipHomes.GetValueOrDefault(p.Unit.Key, -1) == donor)
+                    double total = ships.Where(p => shipHomes.GetValueOrDefault(Identity(p.Unit), -1) == donor)
                         .Sum(p => TacticalUnitStrength.EvaluatePower(p.Unit));
                     if (!donorHome.Quiet || all.Any(m => m.Home.Anchor == donor && m.Enemies.Length > 0)
                         || borrowed.GetValueOrDefault(donor) + TacticalUnitStrength.EvaluatePower(candidate.Unit)
@@ -190,7 +192,7 @@ internal sealed partial class TacticalSeaControlPlan
                         continue;
                     borrowed[donor] = borrowed.GetValueOrDefault(donor) + TacticalUnitStrength.EvaluatePower(candidate.Unit);
                 }
-                assignments[candidate.Unit.Key] = mission;
+                assignments[Identity(candidate.Unit)] = mission;
                 mission.Fleet.Add((candidate.Area, candidate.Unit));
                 mission.Committed += power;
                 if (mission.Sea.Contains(candidate.Area.Id))
@@ -598,22 +600,22 @@ internal sealed partial class TacticalSeaControlPlan
             if (coast < 0 || board.Areas[coast].Neighbors.Any(id => Sea(id) && board.Areas[id].Owner == board.Country
                 && board.Areas[id].Units.Any(Navy)))
                 continue;
-            var choices = ships.Where(p => !assignments.ContainsKey(p.Unit.Key) && !assembly.ContainsKey(p.Unit.Key)
+            var choices = ships.Where(p => !assignments.ContainsKey(Identity(p.Unit)) && !assembly.ContainsKey(Identity(p.Unit))
                 && !p.Area.Units.Any(u => !u.Definition.IsNavy()))
                 .Select(p => (p.Unit, Destination: board.Areas[coast].Neighbors.Where(Sea).OrderBy(id => id).FirstOrDefault(-1),
                     Distance: SeaDistance(board.Areas[coast].Neighbors.Where(Sea), p.Area.Id)))
                 .Where(p => p.Destination >= 0 && p.Distance <= board.Policy.SeaControlAssemblyRadius)
                 .OrderBy(p => p.Distance).ThenByDescending(p => TacticalUnitStrength.EvaluatePower(p.Unit)).ThenBy(p => p.Unit.Key).FirstOrDefault();
             if (choices.Unit != null)
-                assembly[choices.Unit.Key] = choices.Destination;
+                assembly[Identity(choices.Unit)] = choices.Destination;
         }
     }
 
-    internal bool UrgentEscortAvailable(int key) => navalPositions.TryGetValue(key, out int source)
+    internal bool UrgentEscortAvailable(long key) => navalPositions.TryGetValue(key, out int source)
         && !board.Areas[source].Units.Any(u => TacticalCoverGuard.NeedsScreen(u, board.Policy))
         && board.Areas[source].Neighbors.Any(id => board.Areas[id].Owner == board.Country && board.Areas[id].Sea
             && board.Areas[id].Units.Any(u => TacticalCoverGuard.NeedsScreen(u, board.Policy)));
-    internal bool Reserved(int key) => (assignments.ContainsKey(key) || assembly.ContainsKey(key)) && !UrgentEscortAvailable(key);
+    internal bool Reserved(long key) => (assignments.ContainsKey(key) || assembly.ContainsKey(key)) && !UrgentEscortAvailable(key);
     internal bool IsQuietLand(int id) => homes.Any(h => h.Quiet && h.Land.Contains(id));
     internal bool Matches(TacticalSnapshot current) => ReferenceEquals(board.Areas, current.Areas) && board.Country == current.Country
         && board.Policy == current.Policy && board.Turn == current.Turn;

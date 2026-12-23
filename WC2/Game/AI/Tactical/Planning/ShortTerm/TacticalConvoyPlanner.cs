@@ -13,12 +13,12 @@ internal sealed class TacticalConvoyPlanner
     private readonly double[] pressure;
     private readonly int[][] incoming;
     private readonly Dictionary<int, int[]> fields = new();
-    private readonly Dictionary<int, int> assignments = new();
+    private readonly Dictionary<long, int> assignments = new();
     private readonly List<TacticalProposal> proposals = new();
-    private readonly HashSet<int> usedShips = new();
+    private readonly HashSet<long> usedShips = new();
     private TacticalVoyagePreferences voyage;
     private TacticalRules navigationRisk;
-    private readonly Dictionary<(int Key, int Area), OccupationRisk> navalRisk = new();
+    private readonly Dictionary<(long Key, int Area), OccupationRisk> navalRisk = new();
     internal IReadOnlyList<TacticalProposal> Proposals => proposals;
 
     internal TacticalConvoyPlanner(TacticalRules rules, TacticalFireSupportPlanner support = null, double[] pressure = null)
@@ -89,7 +89,7 @@ internal sealed class TacticalConvoyPlanner
     private bool Ready(TacticalUnit unit) => unit.Active && unit.Movement > 0;
     private bool CanLand(TacticalArea source, TacticalUnit[] passengers)
     {
-        if (source.Neighbors.Select(rules.ReadArea).Any(a => (!a.Sea && (a.Owner < 0 || rules.Hostile(a))
+        if (source.Neighbors.Select(rules.ReadArea).Any(a => (!a.Sea && (a.Owner < 0 || a.Owner == board.Country || rules.Hostile(a))
                 || a.Type == PORT && (a.Owner < 0 || rules.Hostile(a)))
             && passengers.Any(u => support?.IsSupport(u.Key) != true && Ready(u)
                 && rules.CanEnter(a, u, board.Country, board.Alliance)))) return true;
@@ -112,6 +112,19 @@ internal sealed class TacticalConvoyPlanner
             assignments[screen.Key] = source.Id;
             return;
         }
+        // A safe ordinary shore is the default landing choice. Port capture is
+        // a fallback for cases where no usable land entry exists; checking it
+        // first made a lone transport reverse toward an empty port while an
+        // adjacent white shore was already safe.
+        bool committedLanding = board.LandingRegion?.ClusterAt(source.Id) != null
+            || board.Campaign?.LandingGoal is >= 0 || board.Maritime?.Active == true;
+        bool friendlyLanding = source.Neighbors.Select(rules.ReadArea).Any(a =>
+            !a.Sea && a.Owner == board.Country && a.Units.Length == 0);
+        bool directLand = source.Neighbors.Select(rules.ReadArea).Any(a =>
+            !a.Sea && (a.Owner < 0 || a.Owner == board.Country || rules.Hostile(a))
+            && passengers.Any(u => support?.IsSupport(u.Key) != true && Ready(u)
+                && rules.CanEnter(a, u, board.Country, board.Alliance)));
+        if ((committedLanding || friendlyLanding) && directLand) return;
         if (Ready(screen) && passengers.Any(Ready))
             foreach (int id in source.Neighbors)
             {
@@ -126,9 +139,23 @@ internal sealed class TacticalConvoyPlanner
                         passengers.Where(u => support?.IsSupport(u.Key) != true).ToArray(),
                         new(id, id, 1, false), portOccupation: true)) return;
             }
-        if (CanLand(source, passengers)) return;
         if (!Ready(screen))
         {
+            var friendlyShore = source.Neighbors.Select(rules.ReadArea).FirstOrDefault(a =>
+                !a.Sea && a.Owner == board.Country
+                && passengers.Any(u => Ready(u) && rules.CanEnter(a, u, board.Country, board.Alliance)));
+            if (friendlyShore != null)
+            {
+                var passenger = passengers.First(u => Ready(u) && rules.CanEnter(friendlyShore, u,
+                    board.Country, board.Alliance));
+                assignments[passenger.Key] = friendlyShore.Id;
+                proposals.Add(new(AiAction.Move, source.Id, friendlyShore.Id, passenger.Slot, passenger.Key,
+                    700, "return to a legal friendly coast", Destination: friendlyShore.Id,
+                    Sequence: new([new TacticalCommand(AiAction.Move, source.Id, friendlyShore.Id,
+                        passenger.Key, friendlyShore.Id)]), OperationPriority: 2,
+                    ConvoyRendezvous: friendlyShore.Id, CoordinatedConvoy: true));
+                return;
+            }
             if (TrySafeAdvance(source, passengers)) return;
             var waiting = passengers.FirstOrDefault(u => Ready(u) && (support?.IsSupport(u.Key) != true
                 || support.Position(u.Key, source.Id) == source.Id));
@@ -499,7 +526,7 @@ internal sealed class TacticalConvoyPlanner
         // A committed moving escort cannot spend its last action point on an
         // unrelated shot and leave its passengers behind. If no legal convoy
         // move exists, no such reservation is made and route-clearing fire is free.
-        var balances = new Dictionary<int, int>();
+        var balances = new Dictionary<long, int>();
         foreach (var attack in TacticalCoverGuard.Commands(proposal).Where(c => c.Action == AiAction.Attack))
             if (assignments.TryGetValue(attack.UnitKey, out int destination) && destination != attack.Source
                 && board.Areas[attack.Source].Units.FirstOrDefault(u => u.Key == attack.UnitKey) is { } actor
@@ -507,7 +534,7 @@ internal sealed class TacticalConvoyPlanner
             {
                 int after = ActionMovementRules.AfterAttack(actor.Definition.combat.attack, actor.Definition.combat.traits,
                     board.Areas[attack.Target].Installation, balances.GetValueOrDefault(actor.Key, actor.Movement));
-                if (after <= 0) return false;
+                if (after <= 0 && !SafeRouteClearance(proposal, attack)) return false;
                 balances[actor.Key] = after;
             }
         if (TacticalPlanConstraints.AllowsConvoy(board, assignments, proposal)) return true;
@@ -521,6 +548,24 @@ internal sealed class TacticalConvoyPlanner
                 || !(voyage ??= new(board, rules.Cancellation)).CanMove(unit, move.Source, move.Destination, escorted: false)) return false;
         }
         return true;
+    }
+
+    private bool SafeRouteClearance(TacticalProposal proposal, TacticalCommand attack)
+    {
+        if (!board.AdaptivePlanning || !board.Areas[attack.Target].Sea
+            || !TacticalLandingBreakthroughPlanner.ClearsRoute(board, attack.Source, attack.Target)) return false;
+        var query = new TacticalRules(board, rules.Cancellation, board.Policy.ProtectionPlanningNodes);
+        var projected = TacticalProposalProjection.Apply(board, proposal, query);
+        if (projected == null || query.Exhausted || projected.Areas[attack.Target].Units.Any(u => u.Hp > 0)
+            && projected.Areas[attack.Target].Alliance != board.Alliance) return false;
+        if (!projected.Areas.Any(a => a.Units.Any(u => u.Key == attack.UnitKey && u.Hp > 0))) return false;
+        var remaining = projected.Areas[attack.Source];
+        var passengers = remaining.Units.Where(u => u.Hp > 0 && !u.Definition.IsNavy()).ToArray();
+        // A normal kill can advance the escort automatically. Do not approve
+        // that departure merely because its old tile was safe while screened.
+        return passengers.Length == 0 || remaining.Units.Any(u => u.Hp > 0 && u.Definition.IsNavy())
+            || new TacticalVoyagePreferences(projected, rules.Cancellation)
+                .CanMoveGroup(passengers, remaining.Id, remaining.Id);
     }
 
     private static IOrderedEnumerable<TacticalUnit> AdvancePriority(IEnumerable<TacticalUnit> units) =>

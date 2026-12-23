@@ -12,9 +12,9 @@ internal static class TacticalBreakoutCaptureSelfTest
             if (!condition) throw new InvalidOperationException("Local capture breakout: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int attack, bool navy = false)
+        TacticalUnit Unit(long key, int hp, int attack, bool navy = false)
         {
-            var def = new ArmyDef { id = 976000 + key, hp = hp, movement = 3,
+            var def = new ArmyDef { id = 976000 + checked((int)key), hp = hp, movement = 3,
                 minAttack = attack, maxAttack = attack, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);

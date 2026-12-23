@@ -222,6 +222,7 @@ internal static class TacticalAiSelfTest
         checks += TacticalExpeditionSelfTest.Run(snapshot);
         checks += TacticalMaritimeCampaignSelfTest.Run(snapshot);
         checks += TacticalLandingAccessSelfTest.Run(snapshot);
+        checks += TacticalLandDepartureSelfTest.Run(snapshot);
         checks += TacticalLandingClusterSelfTest.Run(snapshot);
         checks += TacticalLandingSupportSelfTest.Run(snapshot);
         checks += TacticalCampaignSelfTest.Run(snapshot);
@@ -229,8 +230,10 @@ internal static class TacticalAiSelfTest
         checks += TacticalOperationalSelfTest.Run(snapshot);
         checks += TacticalOperationalAssaultSelfTest.Run(snapshot);
         checks += TacticalLongTermPlansSelfTest.Run(snapshot);
+        checks += TacticalForceOrganizationSelfTest.Run(snapshot);
         checks += TacticalSeaControlSelfTest.Run(snapshot);
         checks += TacticalConquestPlanSelfTest.Run(snapshot);
+        checks += TacticalPlanBudgetSelfTest.Run(snapshot);
         checks += TacticalProductionPlanningSelfTest.Run(snapshot);
         checks += ActionOutcomeSelfTest.Run();
         TacticalPerformanceProbe.Run(snapshot);

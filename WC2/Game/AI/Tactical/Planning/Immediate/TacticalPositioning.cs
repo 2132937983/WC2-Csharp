@@ -46,8 +46,10 @@ internal static class TacticalPositioning
         // A projected next-turn hit that leaves a unit below ten percent is a
         // strong rear-placement signal; an actually ready recovery quote softens
         // that signal without making a wounded unit safe by assumption.
+        bool hasProtected = area.Units.Any(u => TacticalCoverGuard.NeedsScreen(u, rules.Snapshot.Policy));
         var ranked = area.Units.Select(u => (Unit: u, Score: FrontRank(rules, area, u)))
-            .OrderByDescending(p => p.Score).ThenByDescending(p => p.Unit.Hp)
+            .OrderBy(p => hasProtected && TacticalCoverGuard.NeedsScreen(p.Unit, rules.Snapshot.Policy) ? 1 : 0)
+            .ThenByDescending(p => p.Score).ThenByDescending(p => p.Unit.Hp)
             .ThenByDescending(p => p.Unit.Defence).ThenBy(p => p.Unit.Slot).ToArray();
         var sorted = ranked.Select(p => p.Unit).ToArray();
         if (area.Units.SequenceEqual(sorted)) return null;
@@ -56,7 +58,9 @@ internal static class TacticalPositioning
         // front unit; otherwise two close scores can swap forever across
         // consecutive snapshots.
         var current = ranked.First(p => p.Unit.Key == area.Units[0].Key);
-        if (ranked[0].Unit.Key != current.Unit.Key && ranked[0].Score - current.Score < 12)
+        bool replacesFragile = TacticalCoverGuard.NeedsScreen(current.Unit, rules.Snapshot.Policy)
+            && !TacticalCoverGuard.NeedsScreen(ranked[0].Unit, rules.Snapshot.Policy);
+        if (!replacesFragile && ranked[0].Unit.Key != current.Unit.Key && ranked[0].Score - current.Score < 12)
             return null;
         // Move-to-front in reverse order yields the complete desired stack,
         // including a misplaced second/third unit when the first is already right.

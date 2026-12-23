@@ -8,6 +8,19 @@ internal static class TacticalBudgetConstraints
     {
         if (TacticalPreferences.SpendShare(card.Category, snapshot.Policy) <= 0)
             return false;
+        // During common planning these are applications, not granted reserves.
+        // Real affordability and card limits still apply. One arbiter decides
+        // which plans may spend or retain funds after all applications exist.
+        if (snapshot.CompetingBudgets)
+        {
+            // Unified planning has already collected all immediate spend and
+            // explicit Save requests into one national competition. A second
+            // per-card reserve floor silently filtered valid plans before the
+            // allocator could compare them, producing idle fronts with cash.
+            return card.Money <= snapshot.Money
+                && card.Industry <= snapshot.Industry
+                && (card.Category != AiSpend.Strike || ledger.Strikes.GetValueOrDefault(card.Area) < snapshot.Policy.AirStrikesPerTarget);
+        }
         if (!emergency && TacticalRecoveryReserve.Resolve(snapshot)?.Allows(card,snapshot) == false) return false;
         double reserve = emergency ? snapshot.Policy.EmergencyReserveFraction : snapshot.Policy.ReserveFraction;
         var seed = snapshot.Campaign?.Seed;

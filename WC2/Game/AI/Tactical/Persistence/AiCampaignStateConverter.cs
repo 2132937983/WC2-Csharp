@@ -18,6 +18,8 @@ internal sealed class AiCampaignStateConverter : JsonConverter<AiCampaignState>
         JsonElement value;
         var transitions = root.TryGetProperty("Transitions", out value)
             ? value.Deserialize<AiPlanTransition[]>(options) ?? throw new JsonException("Missing plan transitions") : [];
+        var forces = root.TryGetProperty("Forces", out value)
+            ? value.Deserialize<AiForceState>(options) ?? throw new JsonException("Missing force organization") : new();
         if (root.TryGetProperty("Plans", out var plans))
         {
             if (ReadInt(root, "Format", -1) != 2
@@ -28,7 +30,8 @@ internal sealed class AiCampaignStateConverter : JsonConverter<AiCampaignState>
                 Plans = plans.Deserialize<AiLongTermPlan[]>(options)
                 ?? throw new JsonException("Missing plans"),
                 LandingLossTurn = loss,
-                Transitions = transitions
+                Transitions = transitions,
+                Forces = forces
             };
         }
         if (root.TryGetProperty("Format", out _))
@@ -40,7 +43,8 @@ internal sealed class AiCampaignStateConverter : JsonConverter<AiCampaignState>
             StrategicOperations = root.TryGetProperty("StrategicOperations", out value)
                 ? value.Deserialize<TacticalStrategicOperation[]>(options) ?? throw new JsonException("Missing regional plans") : [],
             LandingLossTurn = loss,
-            Transitions = transitions
+            Transitions = transitions,
+            Forces = forces
         };
     }
 
@@ -62,6 +66,8 @@ internal sealed class AiCampaignStateConverter : JsonConverter<AiCampaignState>
         writer.WriteNumber("LandingLossTurn", value.LandingLossTurn);
         writer.WritePropertyName("Transitions");
         JsonSerializer.Serialize(writer, value.Transitions, options);
+        writer.WritePropertyName("Forces");
+        JsonSerializer.Serialize(writer, value.Forces, options);
         writer.WriteEndObject();
     }
 }

@@ -36,7 +36,7 @@ internal sealed partial class TacticalCapture
         {
             var movers = site.Units.Length >= AREA_TROOP_LIMIT
                 ? site.Units.Where(u => u.Active && u.Movement > 0 && !u.Definition.IsNavy()).Select(u => u.Key).ToArray() : [-1];
-            foreach (int mover in movers)
+            foreach (long mover in movers)
             {
                 if (context.HarvestPreparationPreviews.TryGetValue((site.Id, mover), out var cached)
                     && ReferenceEquals(cached.Source, site) && cached.Catalog == catalog)

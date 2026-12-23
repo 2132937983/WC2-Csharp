@@ -6,6 +6,9 @@ namespace WC2;
 /// </summary>
 public sealed partial class CArmy
 {
+    /// <summary>Stable instance identity. It is distinct from ArmyDef.id and
+    /// survives movement, stack reordering and save/load.</summary>
+    public long instanceId;
     public ArmyDef basicAbilities;
     public CCountry country;
     public int hp;
@@ -227,6 +230,7 @@ public sealed partial class CArmy
     /// <summary>Stores the unit into saveArmyInfo.</summary>
     public void SaveArmy(SaveArmyInfo saveArmyInfo)
     {
+        saveArmyInfo.instanceId = instanceId;
         saveArmyInfo.id = basicAbilities.id;
         saveArmyInfo.hp = hp;
         saveArmyInfo.maxHp = maxHp;
@@ -243,6 +247,8 @@ public sealed partial class CArmy
     /// <summary>Restores the unit from saveArmyInfo.</summary>
     public void LoadArmy(SaveArmyInfo saveArmyInfo)
     {
+        instanceId = saveArmyInfo.instanceId;
+        ArmyInstanceIds.Observe(instanceId);
         hp = saveArmyInfo.hp;
         maxHp = saveArmyInfo.maxHp;
         cards = saveArmyInfo.cards;
@@ -279,5 +285,19 @@ public sealed partial class CArmy
             moraleUpTurn -= 1;
             if (moraleUpTurn == 0) morale = 0;
         }
+    }
+}
+
+internal static class ArmyInstanceIds
+{
+    private static long next = 1;
+    internal static long Allocate()
+    {
+        if (next == long.MaxValue) throw new InvalidOperationException("Unit instance ID exhausted.");
+        return next++;
+    }
+    internal static void Observe(long id)
+    {
+        if (id >= next && id < long.MaxValue) next = id + 1;
     }
 }

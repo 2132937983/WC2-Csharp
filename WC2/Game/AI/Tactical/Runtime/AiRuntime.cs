@@ -15,6 +15,7 @@ public sealed partial class CCountry
 public sealed partial class CGameManager
 {
     private TacticalAiController tacticalAi;
+    private (CCountry Country, AiSelection Selection)? hostedAiOverride;
     internal AiExecutionSettings AiExecution { get; set; } = new();
     internal int AiExecutionPeakSteps { get; set; }
     public bool TacticalAiWaiting { get; private set; }
@@ -34,7 +35,28 @@ public sealed partial class CGameManager
     private ActionNode SelectAiAction(CCountry country)
     {
         ApplyAllAiMode();
-        if (!country.Ai.Tactical)
+        // Hosted human countries are AI-controlled for this turn, so they
+        // must use the same global selector as computer countries. Previously
+        // this path read the authored country AI directly and ignored the
+        // ordinary/advanced choice in the settings.
+        AiSelection selected = country.Ai;
+        if (AIAction && !country.ai && g_GameSettings.allAiMode is 0 or 1)
+        {
+            var authored = country.ScenarioAi ?? country.Ai;
+            var policy = authored.Policy;
+            if (g_GameSettings.allAiMode == 1 && policy.CombatDepth == 0)
+                policy = policy with { CombatDepth = new AiPolicy().CombatDepth };
+            selected = g_GameSettings.allAiMode == 0
+                ? new("legacy", authored.Policy)
+                : new("tactical-v6", policy);
+            if (country.Ai != selected)
+            {
+                CancelTacticalAi();
+                hostedAiOverride ??= (country, country.Ai);
+                country.Ai = selected;
+            }
+        }
+        if (!selected.Tactical)
         {
             CancelTacticalAi();
             return CActionAI.Instance().setCpuDriverbyId(currentCountryIndex, x38);
@@ -44,6 +66,13 @@ public sealed partial class CGameManager
         TacticalAiWaiting = poll.Pending;
         if (poll.Action != null) TacticalAiActions++;
         return poll.Action;
+    }
+
+    internal void RestoreHostedAiOverride()
+    {
+        if (hostedAiOverride is not { } saved) return;
+        if (saved.Country != null) saved.Country.Ai = saved.Selection;
+        hostedAiOverride = null;
     }
 
     internal void LoadAiConfiguration(string path)
@@ -81,7 +110,7 @@ public sealed partial class CGameManager
             AiSelection selection = mode switch
             {
                 0 => new("legacy", authored.Policy),
-                1 => new("tactical-v5", policy),
+                1 => new("tactical-v6", policy),
                 _ => authored
             };
             if (country.Ai == selection) continue;

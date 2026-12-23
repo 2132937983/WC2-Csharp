@@ -8,14 +8,42 @@ internal static partial class TacticalPlanner
         double[] Pressure, HashSet<int> Anchors, Dictionary<int, double> ValuableThreat, int[] Zone,
         TacticalRules Rules, TacticalExpeditionPlanner Expeditions, TacticalOverseasSupport Overseas,
         Dictionary<TacticalCard, double> RearConstruction, TacticalProcurement Procurement,
-        TacticalAirbornePlanner Airborne, CancellationToken Token);
+        TacticalAirbornePlanner Airborne, CancellationToken Token,
+        TacticalProposal[] SameTurnWithdrawals = null,
+        TacticalProposal[] SameTurnHealing = null);
 
     /// <summary>Compose card/deployment candidates. Rules and budget constraints
     /// establish feasibility; shared preferences supply the comparative value.</summary>
     private static IEnumerable<TacticalProposal> CardPlans(TacticalCardPlanningContext context)
     {
         var (s, budget, pressure, anchors, valuableThreat, zone, rules, expeditions, overseas,
-            rearConstruction, procurement, airborne, token) = context;
+            rearConstruction, procurement, airborne, token, _, _) = context;
+        var sameTurnWithdrawals = context.SameTurnWithdrawals ?? [];
+        var sameTurnHealing = context.SameTurnHealing ?? [];
+        var unitPower = s.Areas.SelectMany(a => a.Units).ToDictionary(u => u.Key,
+            TacticalUnitStrength.EvaluatePower);
+        var withdrawnPowerByPlan = sameTurnWithdrawals
+            .Where(p => p.UnitKey > 0 && unitPower.ContainsKey(p.UnitKey))
+            .GroupBy(p => s.Operational?.ForArea(p.Source)?.PlanKey ?? "", StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Sum(p => unitPower[p.UnitKey]), StringComparer.Ordinal);
+        var withdrawnKeys = sameTurnWithdrawals.Select(p => p.UnitKey).ToHashSet();
+        var healedPowerByPlan = sameTurnHealing
+            .SelectMany(p => TacticalCoverGuard.Commands(p)
+                .Where(c => c.Card?.HealingProfile is { Amount: > 0 })
+                .Select(c => c.Card))
+            .Where(c => c.Area >= 0 && c.Area < s.Areas.Length)
+            .GroupBy(c => s.Operational?.ForArea(c.Area)?.PlanKey ?? "", StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Sum(card =>
+            {
+                var profile = card.HealingProfile;
+                return s.Areas[card.Area].Units.Sum(unit =>
+                {
+                    if (!profile.All && unit.Key != card.UnitKey)
+                        return 0d;
+                    return TacticalUnitStrength.EvaluatePower(profile.Apply(unit))
+                        - TacticalUnitStrength.EvaluatePower(unit);
+                });
+            }), StringComparer.Ordinal);
         var fortifications = new TacticalFortificationAssessment(s, token);
         foreach (var card in s.Cards)
         {
@@ -26,8 +54,39 @@ internal static partial class TacticalPlanner
             double nearbyThreat = valuableThreat.GetValueOrDefault(area.Id);
             bool needsGuard = nearbyThreat > 0 && (area.Units.Length < 2
                 || nearbyThreat > area.Units.Sum(TacticalUnitStrength.EvaluatePower));
-            bool emergency = needsGuard || contact || pressure[area.Id] > localHp * .5;
+            if (s.AdaptivePlanning)
+            {
+                var defence = s.Operational?.ForArea(area.Id);
+                nearbyThreat = defence?.Goal == StrategicGoal.Protect ? defence.Threat : 0;
+                needsGuard = nearbyThreat > 0 && (area.StrategicValue >= s.Policy.GarrisonValueThreshold
+                    || defence.Anchor == area.Id) && (area.Units.Length < 2
+                    || nearbyThreat > area.Units.Sum(TacticalUnitStrength.EvaluatePower));
+            }
+            var operation = s.AdaptivePlanning ? s.Operational?.ForArea(area.Id) : null;
+            double withdrawnPower = operation == null ? 0
+                : withdrawnPowerByPlan.GetValueOrDefault(operation.PlanKey);
+            double restoredPower = operation == null ? 0
+                : healedPowerByPlan.GetValueOrDefault(operation.PlanKey);
+            bool understrengthOperation = operation is { Maritime: false,
+                Goal: StrategicGoal.Capture or StrategicGoal.ExpandAdvantage }
+                && (operation.NeedsSiegeReinforcement
+                    || operation.EnemyPower > Math.Max(1, operation.OwnPower - withdrawnPower + restoredPower)
+                        * s.Policy.ReinforceResistanceRatio);
+            bool sameClusterWithdrawal = s.Organization?.State.Clusters.Any(c =>
+                c.Areas?.Contains(area.Id) == true && c.Units.Any(withdrawnKeys.Contains)) == true;
+            bool immediateExpansion = operation?.Goal == StrategicGoal.ExpandAdvantage;
+            bool activeOperation = operation is { Approach: not (StrategicApproach.Hold or StrategicApproach.Withdraw) };
+            bool immediateDefense = operation is { Goal: StrategicGoal.Protect, Threat: > 0 };
+            bool immediateAttackReplacement = understrengthOperation || sameClusterWithdrawal;
+            bool emergency = needsGuard || contact || pressure[area.Id] > localHp * .5
+                || immediateAttackReplacement || immediateExpansion || activeOperation || immediateDefense
+                // Adaptive budget arbitration decides between immediate
+                // purchases and explicit Save requests. Do not apply the
+                // ordinary reserve floor to an immediate card candidate.
+                || s.CompetingBudgets;
             if (!budget.Allows(card, s, emergency)) continue;
+            // A standing garrison has no standing procurement quota. It either
+            // reacts to a real local threat/deficit or submits zero demand.
             if (card.Deployment != null)
             {
                 if (s.PostAttackPlanning)
@@ -42,7 +101,15 @@ internal static partial class TacticalPlanner
                 continue;
             }
             double danger = pressure[area.Id];
-            if (card.Category == AiSpend.Construction && !contact && danger == 0)
+            bool clusterProduction = s.Organization?.State.Clusters.Any(c => c.Task.Length > 0
+                && c.Role is AiForceRole.Attack or AiForceRole.Defense
+                && c.Areas?.Contains(area.Id) == true
+                && c.PlanKeys?.Any(key => s.CampaignState?.Plans.Any(p => p.PlanKey == key
+                    && p.Activity == AiPlanActivity.Active) == true) == true) == true;
+            bool planProduction = operation is { Maritime: false,
+                Goal: StrategicGoal.Capture or StrategicGoal.ExpandAdvantage };
+            planProduction |= clusterProduction;
+            if (card.Category == AiSpend.Construction && !contact && danger == 0 && !needsGuard && !planProduction)
             {
                 if (s.PostAttackPlanning) continue;
                 if (rearConstruction.TryGetValue(card, out double incomeScore))
@@ -54,7 +121,7 @@ internal static partial class TacticalPlanner
             {
                 AiSpend.Reinforcement => TacticalPreferences.GuardRecruitValue(procurement.RecruitValue(card),
                     (anchors.Contains(area.Id) || area.StrategicValue >= s.Policy.GarrisonValueThreshold) && area.Units.Length == 0,
-                    needsGuard, nearbyThreat),
+                    needsGuard || understrengthOperation, nearbyThreat),
                 // Industry on an exposed owned cell can unlock local recruitment;
                 // after it executes, a fresh snapshot discovers newly legal drafts.
                 AiSpend.Construction => TacticalPreferences.ConstructionValue(danger, card.Construction == INDUSTRY, localHp, contact, card.EconomicGain),
@@ -66,7 +133,7 @@ internal static partial class TacticalPlanner
             TacticalSequence sequence = null;
             if (card.Category == AiSpend.Strike) score += overseas.StrikeBonus(card, score);
             if (card.Category == AiSpend.Enhancement && card.Buff == (int)CARRIER) continue;
-            if ((contact || danger > 0) && card.Category == AiSpend.Construction)
+            if ((contact || danger > 0 || needsGuard || planProduction) && card.Category == AiSpend.Construction)
             {
                 // Frontline industry is a means to an immediately affordable draft,
                 // never a stand-alone economic reward in place of defending the tile.
@@ -96,8 +163,14 @@ internal static partial class TacticalPlanner
             }
             if (card.Category == AiSpend.Construction) score += TacticalEconomy.FrontlineBonus(s, card);
             score -= (card.Money + card.Industry * 2) * s.Policy.CostWeight * budget.Pressure(card, s.Policy);
-            if (score > 0) yield return new(AiAction.Card, area.Id, area.Id, card.Slot,
-                card.UnitKey, score, $"zone {zone[area.Id]}: {card.Category}", card, Sequence: sequence);
+            if (score > 0)
+            {
+                string reason = immediateAttackReplacement
+                    ? $"attack plan supplementary force after same-turn wounded withdrawal: zone {zone[area.Id]}: {card.Category}"
+                    : $"zone {zone[area.Id]}: {card.Category}";
+                yield return new(AiAction.Card, area.Id, area.Id, card.Slot,
+                    card.UnitKey, score, reason, card, Sequence: sequence);
+            }
         }
     }
 }

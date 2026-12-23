@@ -3,8 +3,8 @@
         <country id="de" name="de" commander="Goering" ai="1" defeated="land" taxfactor="2.300000" money="500" industry="300" techlevel="4" alliance="a" r="9" g="32" b="50" a="90" />
         <country id="ja" name="ja" commander="Yamamoto" ai="1" defeated="land" taxfactor="2.500000" money="500" industry="300" techlevel="4" alliance="a" r="255" g="128" b="0" a="90" />
         <country id="it" name="it" commander="Graziani" ai="1" defeated="land" taxfactor="2.500000" money="500" industry="300" techlevel="4" alliance="a" r="100" g="0" b="200" a="90" />
-        <country id="am" name="am" commander="MacArthur" ai="1" defeated="land" taxfactor="1.350000" money="500" industry="300" techlevel="5" alliance="b" r="64" g="199" b="64" a="90" />
-        <country id="ca" name="ca" commander="common1" ai="1" defeated="land" taxfactor="1.350000" money="500" industry="300" techlevel="4" alliance="b" r="0" g="162" b="232" a="90" />
+        <country id="am" name="am" commander="MacArthur" ai="1" defeated="land" taxfactor="1.350000" money="500" industry="300" techlevel="5" alliance="b" r="64" g="199" b="64" a="90" ai-engine="tactical-v6"/>
+        <country id="ca" name="ca" commander="common1" ai="1" defeated="land" taxfactor="1.350000" money="500" industry="300" techlevel="4" alliance="b" r="0" g="162" b="232" a="90" ai-engine="tactical-v6"/>
         <country id="mx" name="mx" commander="common2" ai="1" defeated="land" taxfactor="1.350000" money="500" industry="300" techlevel="4" alliance="b" r="64" g="30" b="169" a="90" />
         <!-- Selectable Spanish observer at Mexico City (#1592), outside the active front. -->
         <country id="obs" name="es" commander="common3" spectator="1" ai="1" ai-engine="legacy" defeated="land" taxfactor="0" money="0" industry="0" techlevel="1" alliance="d" r="150" g="150" b="150" a="90" />

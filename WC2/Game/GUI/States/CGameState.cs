@@ -42,6 +42,7 @@ public sealed partial class CGameState : CBaseState
     public GUIDialogue guiDialogue;
     public GUIBank guiBank;
     public GUIActionInfo guiActionInfo;
+    public GUIForceDebug guiForceDebug;
     public GUIWarning guiWarning;
     public GUIEnd guiEnd;
     public int motionGameButtonRound;

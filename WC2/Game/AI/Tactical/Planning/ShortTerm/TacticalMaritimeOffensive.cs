@@ -86,7 +86,10 @@ internal static class TacticalMaritimeOffensive
                 int bypass = TacticalLandingAccess.BypassTarget(board, board.Campaign?.LandingGoal is >= 0
                     ? board.Campaign.LandingGoal : chosen.Landing, source.Id);
                 bool clusterDeparture = !source.Sea && board.LandingRegion?.ClusterAt(source.Id) is { } localCluster
-                    && (localCluster.DepartureLand.Contains(source.Id) || localCluster.LaunchLand.Contains(source.Id));
+                    && localCluster.DepartureLand.Contains(source.Id)
+                    && TacticalLandingAccess.Resolve(board).Departure?.Normal(source.Id, TacticalUnitStrength.MaximumMovement(unit)) == true
+                    && TacticalLandingAccess.Resolve(board).Departure.NormalTarget(source.Id, chosen.Landing);
+                if (!source.Sea && board.AdaptivePlanning && !clusterDeparture && bypass < 0) continue;
                 if (!source.Sea && !clusterDeparture && bypass < 0 && TacticalTransportPlanner.HasLandObjective(rules, source, unit,
                     TacticalTransportPlanner.LandSearchHorizon(TacticalUnitStrength.MaximumMovement(unit),
                         board.Policy.TransportLandSearchOffset)) && board.Maritime?.Active != true)
@@ -101,7 +104,7 @@ internal static class TacticalMaritimeOffensive
                     };
                 }
                 orders.Add(new(AiAction.Move, source.Id, chosen.First, unit.Key, chosen.First, Embarkation: !source.Sea,
-                    LandingBypassTarget: bypass));
+                    LandingBypassTarget: bypass, LandingObjective: chosen.Landing));
                 areas[source.Id] = current with
                 {
                     Units = current.Units.Where(u => u.Key != unit.Key).ToArray()
@@ -127,11 +130,16 @@ internal static class TacticalMaritimeOffensive
                 return null;
             var first = orders[0];
             var actor = board.Areas[first.Source].Units.First(u => u.Key == first.UnitKey);
+            var departures = orders.Where(c => c.Embarkation).ToArray();
+            var access = TacticalLandingAccess.Resolve(board);
+            double willingness = departures.Length == 0 ? 1 : departures.Average(c => c.LandingBypassTarget >= 0 ? 1
+                : access.Departure?.NormalLikelihood(c.Source) ?? 1);
+            bool islandCommitment = departures.All(c => access.Departure?.NormalLikelihood(c.Source) is >= 1);
             return new(first.Action, first.Source, first.Target, actor.Slot, actor.Key,
-                TacticalPreferences.MobilizationValue(orders.Count(c => c.Action == AiAction.Move)),
+                TacticalPreferences.MobilizationValue(orders.Count(c => c.Action == AiAction.Move)) * willingness,
                 "income-backed overseas mobilization", first.Card, Destination: first.Destination, Sequence: new(orders),
-                MaritimePriority: true,
-                OperationPriority: board.LandingRegion?.Clusters?.Any(c => c.Faces.Length > 0) == true ? 2 : 0);
+                MaritimePriority: !board.AdaptivePlanning || islandCommitment,
+                OperationPriority: islandCommitment && board.LandingRegion?.Clusters?.Any(c => c.Faces.Length > 0) == true ? 2 : 0);
         }
     }
 }

@@ -7,6 +7,27 @@ internal static class TacticalLongTermPlanning
 {
     internal static TacticalSnapshot Prepare(TacticalSnapshot board, CancellationToken token, TacticalTopologyIndex topology = null)
     {
+        // Persistent planning is intentionally staged. The first activation
+        // forms local armies and standing clusters before any plan exists.
+        // Later passes review the world and publish the complete plan set,
+        // while force organization performs split/reform and old-executor
+        // migration before assigning new plans.
+        if (board.OrganizedPlanning)
+        {
+            var foundation = TacticalForceArmies.Form(board, token);
+            if (foundation.Clusters.Length == 0)
+            {
+                // On first activation, local commands exist before either
+                // maritime or land intent is selected. No candidate mission
+                // is allowed to define the initial national manpower pool.
+                var seedBoard = board with { CampaignState = (board.CampaignState ?? new()) with
+                    { Plans = [], Forces = foundation }, ForceFoundation = foundation,
+                    Campaign = null, Operational = null, LandingRegion = null, Organization = null };
+                foundation = new TacticalForceOrganization(seedBoard, token).State;
+            }
+            board = board with { ForceFoundation = foundation,
+                CampaignState = (board.CampaignState ?? new()) with { Forces = foundation } };
+        }
         if (board.AdaptivePlanning) board = board with { RecoveryReserve = TacticalRecoveryReserve.Resolve(board,token) };
         if (board.PostAttackPlanning)
             board = board with
@@ -44,16 +65,25 @@ internal static class TacticalLongTermPlanning
         };
     }
 
-    internal static TacticalSnapshot AssessRegions(TacticalSnapshot board, double[] pressure, CancellationToken token)
+    internal static TacticalSnapshot AssessRegions(TacticalSnapshot board, double[] pressure, CancellationToken token,
+        TacticalForceOrganization previousOrganization = null)
     {
         if (!board.AdaptivePlanning)
             return board;
         var regions = new TacticalOperationalPlan(board, pressure, token);
         board.Campaign?.AttachRegistry(regions.State);
-        return board with
+        board = board with
         {
             Operational = regions,
             CampaignState = regions.State
         };
+        if (board.OrganizedPlanning)
+        {
+            var organization = previousOrganization?.Matches(board) == true
+                ? previousOrganization : new TacticalForceOrganization(board, token);
+            board = board with { Organization = organization, CampaignState = board.CampaignState with { Forces = organization.State } };
+            board.Campaign?.AttachRegistry(board.CampaignState);
+        }
+        return board;
     }
 }

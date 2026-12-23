@@ -6,13 +6,14 @@ namespace WC2.AI;
 /// defeat opportunities and relevant purchase budget are unchanged.
 /// </summary>
 internal sealed class TacticalPlanningCache(Dictionary<string, TacticalSectorPlan> sectors,
-    Dictionary<(int Area, int Unit), TacticalThreatProjection> threats = null, TacticalTopologyIndex topology = null,
+    Dictionary<(int Area, long Unit), TacticalThreatProjection> threats = null, TacticalTopologyIndex topology = null,
     TacticalLandingAccess landingAccess = null)
 {
+    internal TacticalForceOrganization Organization { get; init; }
     internal TacticalTopologyIndex Topology { get; } = topology;
     internal TacticalLandingAccess LandingAccess { get; } = landingAccess;
     internal bool TryGet(string key, out TacticalSectorPlan plan) => sectors.TryGetValue(key, out plan);
-    internal bool TryThreat(int area, int unit, out TacticalThreatProjection projection)
+    internal bool TryThreat(int area, long unit, out TacticalThreatProjection projection)
     {
         projection = null;
         return threats?.TryGetValue((area, unit), out projection) == true;
@@ -32,8 +33,8 @@ internal sealed class TacticalSectorPlan
     private readonly string defeatState;
     private readonly TacticalCard[] recruits;
     private readonly AiBudgetState budget;
-    private readonly int[] supportMoved;
-    private readonly int[] garrisonReserved;
+    private readonly long[] supportMoved;
+    private readonly long[] garrisonReserved;
     private readonly (int Area, TacticalUnit Unit)[] jointSupport;
     private readonly int[] jointTargets;
 
@@ -66,6 +67,9 @@ internal sealed class TacticalSectorPlan
             || current.PostAttackPlanning != board.PostAttackPlanning
             || current.PersistentPlanning != board.PersistentPlanning
             || current.AdaptivePlanning != board.AdaptivePlanning
+            || current.OrganizedPlanning != board.OrganizedPlanning
+            || current.Organization?.Signature != board.Organization?.Signature
+            || current.CompetingBudgets != board.CompetingBudgets
             || current.RecoveryReserve?.Signature != board.RecoveryReserve?.Signature
             || current.Operational?.Signature != board.Operational?.Signature
             || current.Campaign?.Signature != board.Campaign?.Signature
@@ -112,14 +116,14 @@ internal sealed class TacticalSectorPlan
             .ToArray();
     }
 
-    private static int[] RelevantSupport(TacticalSnapshot board, int[] members)
+    private static long[] RelevantSupport(TacticalSnapshot board, int[] members)
     {
         if (board.SupportMoved == null || board.SupportMoved.Length == 0) return [];
         var keys = members.SelectMany(id => board.Areas[id].Units).Select(u => u.Key).ToHashSet();
         return board.SupportMoved.Where(keys.Contains).Order().ToArray();
     }
 
-    private static int[] RelevantGarrison(TacticalSnapshot board, int[] members)
+    private static long[] RelevantGarrison(TacticalSnapshot board, int[] members)
     {
         var keys = members.SelectMany(id => board.Areas[id].Units).Select(u => u.Key).ToHashSet();
         return (board.GarrisonReserved ?? []).Where(keys.Contains).Order().ToArray();

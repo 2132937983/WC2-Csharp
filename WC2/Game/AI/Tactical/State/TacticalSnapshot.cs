@@ -11,17 +11,20 @@ internal enum AiAction
 
 /// <summary>Worker-owned copied data. No live CArea/CArmy/CCountry, renderer or RNG
 /// is reachable from this graph. Definitions are deep copies shared read-only by workers.</summary>
-internal sealed record TacticalUnit(int Key, int Slot, ArmyDef Definition, int Hp, int MaxHp,
+internal sealed record TacticalUnit(long Key, int Slot, ArmyDef Definition, int Hp, int MaxHp,
     int Movement, bool Active, int Cards, int Level, int AttackBonus, int Defence,
     int Recovery, double Value, float AirRadius, int AirBonus, ArmyDef Payload = null,
-    int Morale = 0, int MoraleTurns = 0);
+    int Morale = 0, int MoraleTurns = 0)
+{
+    internal long InstanceId => Key;
+}
 
 internal sealed record TacticalArea(int Id, int Owner, int Alliance, bool Enabled, bool Sea,
     bool Busy, float X, float Y, AREA_TYPE Type, INSTALLATION_TYPE Installation,
     int Recovery, int City, int Industry, int[] Neighbors, TacticalUnit[] Units, bool Spectator = false,
     int StrategicValue = 0);
 
-internal sealed record TacticalCard(int Id, int Area, int Slot, int UnitKey, AiSpend Category,
+internal sealed record TacticalCard(int Id, int Area, int Slot, long UnitKey, AiSpend Category,
     int Money, int Industry, int ArmyId, double Power, int Buff, int Healing,
     CONSTRUCTION_TYPE Construction, INSTALLATION_TYPE Installation, TacticalUnit Recruit = null,
     TacticalRecruitCost Followup = null, double EconomicGain = 0, double TaxGain = 0, double IndustryGain = 0,
@@ -116,12 +119,12 @@ internal sealed class TacticalRecruitmentOptions : IEquatable<TacticalRecruitmen
 internal sealed record TacticalCountry(int Id, string Name, int Alliance, DEFEAT_TYPE Defeat,
     int MoneyIncome = 0, int IndustryIncome = 0, int Money = 0, int Industry = 0);
 
-internal sealed record TacticalHarvestPreparation(int Area, int VacateUnitKey, TacticalFootholdOptions Options);
+internal sealed record TacticalHarvestPreparation(int Area, long VacateUnitKey, TacticalFootholdOptions Options);
 
 internal sealed record TacticalSnapshot(int Country, int Alliance, int Turn, long Revision,
     int Money, int Industry, AiPolicy Policy, TacticalArea[] Areas, TacticalCountry[] Countries,
-    TacticalCard[] Cards, Dictionary<ushort, ushort> WeaponRates, int[] SupportMoved = null,
-    TacticalCard[] TransportCards = null, int[] GarrisonReserved = null, TacticalResourceDemand ResourceDemand = null,
+    TacticalCard[] Cards, Dictionary<ushort, ushort> WeaponRates, long[] SupportMoved = null,
+    TacticalCard[] TransportCards = null, long[] GarrisonReserved = null, TacticalResourceDemand ResourceDemand = null,
     int MoneyIncome = 0, int IndustryIncome = 0, TacticalObjectives Objectives = null, bool PostAttackPlanning = false,
     TacticalExpeditionOptions Expeditions = null, TacticalMaritimeCampaign Maritime = null,
     bool PersistentPlanning = false, AiCampaignState CampaignState = null, TacticalCampaignPlan Campaign = null,
@@ -132,23 +135,39 @@ internal sealed record TacticalSnapshot(int Country, int Alliance, int Turn, lon
     TacticalCard[] CoverRecruits = null, Dictionary<int, TacticalFootholdOptions> LocalProductionSites = null,
     int LandingArmorReferenceHp = 130, TacticalLandingAccess LandingAccess = null, TacticalMaritimeFunding MaritimeFunding = null,
     TacticalRecoveryOption[] RecoveryOptions = null, TacticalRecoveryReserve RecoveryReserve = null,
-    TacticalLandingRegion LandingRegion = null);
+    TacticalLandingRegion LandingRegion = null, bool CompetingBudgets = false,
+    bool OrganizedPlanning = false, TacticalForceOrganization Organization = null, AiForceState ForceFoundation = null);
 
 internal sealed record TacticalRecoveryOption(TacticalCard Card, int ReadyIn);
 
 internal sealed record TacticalProposal(AiAction Action, int Source, int Target, int Slot,
-    int UnitKey, double Score, string Reason, TacticalCard Card = null, int Destination = -1,
+    long UnitKey, double Score, string Reason, TacticalCard Card = null, int Destination = -1,
     TacticalSequence Sequence = null, int EncirclementTarget = -1, bool ResolvesBlindSpot = false,
     bool MaritimePriority = false, int OperationPriority = 0, int ConvoyRendezvous = -1, bool CoordinatedConvoy = false,
-    int FootholdTarget = -1, int NavalRegion = -1, bool PortOccupation = false);
+    int FootholdTarget = -1, int NavalRegion = -1, bool PortOccupation = false, string BudgetOwner = null,
+    TacticalCombatFunding CombatFunding = null);
+
+/// <summary>Only independently searched complete alternatives share a family.
+/// A smaller commitment is never manufactured by truncating a larger battle.</summary>
+internal sealed record TacticalCombatFunding(string Family, int Purchases, int ImmediatePurchases)
+{
+    internal static TacticalCombatFunding Describe(string family, TacticalSequence sequence)
+    {
+        var orders = sequence.Commands;
+        int observation = orders.TakeWhile(c => c.Action != AiAction.Attack && c.Card?.Category != AiSpend.Strike).Count();
+        return new(family, orders.Count(c => c.Card != null),
+            orders.Take(observation + 1).Count(c => c.Card != null));
+    }
+}
 
 /// <summary>A small, detached executable plan. Unit identity survives stack changes;
 /// actual location, damage, movement and range are checked again after every action.</summary>
-internal sealed record TacticalCommand(AiAction Action, int Source, int Target, int UnitKey,
+internal sealed record TacticalCommand(AiAction Action, int Source, int Target, long UnitKey,
     int Destination = -1, double ExpectedCounter = 0, double ExpectedDeath = 0, TacticalCard Card = null,
-    bool Embarkation = false, int EncirclementTarget = -1, int ProducesUnitKey = -1,
+    bool Embarkation = false, int EncirclementTarget = -1, long ProducesUnitKey = -1,
     int ReviewRecruitTarget = -1, int FiringTarget = -1, bool RequiresSparseEnemyArea = false,
-    int LandingBypassTarget = -1, bool RequiresEmbarkEscort = false);
+    int LandingBypassTarget = -1, bool RequiresEmbarkEscort = false, int LandingObjective = -1,
+    long ClusterId = 0);
 
 /// <summary>Immutable value equality keeps deterministic/cached plans comparable.</summary>
 internal sealed class TacticalSequence(IEnumerable<TacticalCommand> commands) : IEquatable<TacticalSequence>
@@ -168,7 +187,7 @@ internal sealed class TacticalSequence(IEnumerable<TacticalCommand> commands) : 
 
 internal sealed record TacticalPlan(TacticalProposal[] Proposals, int Zones, int Visited,
     double Milliseconds, TacticalPlanningCache Cache = null, int ReusedZones = 0, int ReusedThreats = 0,
-    AiCampaignState CampaignState = null, TacticalLandingRegion LandingRegion = null);
+    AiCampaignState CampaignState = null, TacticalLandingRegion LandingRegion = null, TacticalBudgetAllocation Funding = null);
 
 internal static class TacticalDefinitions
 {

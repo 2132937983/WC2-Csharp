@@ -1,4 +1,4 @@
-﻿using WC2.AI;
+using WC2.AI;
 
 namespace WC2;
 
@@ -12,9 +12,9 @@ internal static class TacticalProtectionSelfTest
             if (!condition) throw new InvalidOperationException("Unit protection: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp, int maximum, int attack, bool closeCounter = true)
+        TacticalUnit Unit(long key, int hp, int maximum, int attack, bool closeCounter = true)
         {
-            var definition = new ArmyDef { id = 987000 + key, name = "unrelated-custom-unit-" + key,
+            var definition = new ArmyDef { id = 987000 + checked((int)key), name = "unrelated-custom-unit-" + key,
                 hp = maximum, movement = 3, minAttack = attack, maxAttack = attack };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);
@@ -35,6 +35,13 @@ internal static class TacticalProtectionSelfTest
         Check(!TacticalEscortPriority.HasCloseCounter(fragile) && TacticalEscortPriority.HasCloseCounter(shield)
             && TacticalEscortPriority.Need(fragile) > TacticalEscortPriority.Need(shield),
             "unrelated custom IDs receive protection needs from HP and the actual close-counter range");
+        var modestCover = Unit(60, 60, 100, 3) with { Slot = 1 };
+        var valuableFragile = Unit(61, 110, 120, 8, false) with { Value = 1 };
+        var rankArea = board.Areas[0] with { Units = [valuableFragile, modestCover] };
+        var rankBoard = board with { Areas = [rankArea, board.Areas[1], board.Areas[2]] };
+        Check(TacticalPositioning.Guard(new(rankBoard, CancellationToken.None), rankArea, [])
+            ?.Sequence?.Commands.Last().UnitKey == modestCover.Key,
+            "final stack sorting places an available close-counter screen above each sub-120HP non-counter unit even when its HP score is lower");
         var protection = new TacticalProtectionPlanner(board, [30, 40, 0], CancellationToken.None);
         Check(protection.Proposals().Any(p => p.UnitKey == shield.Key && p.Sequence.Commands.Last().Action == AiAction.Front),
             "an exposed fragile front unit gets an existing durable unit placed in front before general idle cleanup");

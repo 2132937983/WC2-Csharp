@@ -13,9 +13,9 @@ internal static class TacticalMaritimePlansSelfTest
             if (!condition) throw new InvalidOperationException("Maritime plans: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, bool navy = false)
+        TacticalUnit Unit(long key, bool navy = false)
         {
-            var definition = new ArmyDef { id = 980000 + key, hp = 200, movement = 3,
+            var definition = new ArmyDef { id = 980000 + checked((int)key), hp = 200, movement = 3,
                 minAttack = 5, maxAttack = 5, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(definition.combat.attack);
             armydef_internal.SetDefaultCombatProfile(definition.combat.counter);
@@ -144,6 +144,20 @@ internal static class TacticalMaritimePlansSelfTest
         Check(!TacticalBridgeheadPlanner.Plan(landed with { Money = 1 }, new(), CancellationToken.None)
             .Any(p => p.Sequence.Commands.Any(c => c.Card?.Id == 701)),
             "the complete building and recruitment chain must fit one real treasury");
+        var blockedRing = landed with { Areas = landed.Areas.Select(a => a.Id == 8
+            ? a with { Units = Enumerable.Range(40, 4).Select(i => Unit(i) with { Hp = 2000, MaxHp = 2000 }).ToArray() }
+            : a).ToArray() };
+        var holdingDrafts = TacticalBridgeheadPlanner.Plan(blockedRing, new(), CancellationToken.None).ToArray();
+        Check(holdingDrafts.Any(p => p.Sequence.Commands.Any(c => c.Card?.Id == 701)
+            && !p.Sequence.Commands.Any(c => c.Action is AiAction.Move or AiAction.Attack)),
+            "a blocked expansion ring can recruit a holding force without inventing an immediately profitable attack");
+        var funding = TacticalMaritimeFunding.Assess(blockedRing, CancellationToken.None);
+        Check(funding.LandUrgent && funding.Money >= 2 && funding.Industry == 0,
+            "bridgehead funding includes its actual build-recruit quote even on ordinary low-value land");
+        var shipDraft = new TacticalCard(780, 1, 0, -1, AiSpend.Reinforcement,
+            blockedRing.Money, 0, enemy.Definition.id, 100, -1, 0, NO_CONSTRUCTION, NO_INSTALLATION, Recruit: enemy);
+        Check(!new AiBudgetState().Allows(shipDraft, blockedRing with { MaritimeFunding = funding }, true),
+            "even an emergency fleet purchase cannot spend the locally usable bridgehead reinforcement budget");
         TacticalCampaignSelfTest.SaveChecks(new() { Operations = [breakthrough, holding, coasts[0]] }, Check, "tactical-v5");
         return checks;
     }

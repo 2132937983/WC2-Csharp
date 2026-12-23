@@ -183,6 +183,18 @@ public static class SmokeTest
                 LegacyXmlSelfTest.ShowDemo(c.args[0] == "show");break;
             case "editor-widget":
             {
+                // Desktop smoke runs can still be in the menu when the first
+                // editor command arrives, even though --scenario-editor set
+                // the startup flag before game initialization. Make the
+                // scripted precondition explicit so Playground AI probes do
+                // not fail before reaching the editor.
+                if (CStateManager.Instance().currentState is not CEditState)
+                {
+                    CEditState.PendingFile = "conquest_7.xml";
+                    CStateManager.Instance().SetCurState(EDIT);
+                    s_waitUntil = elapsed + .5;
+                    break;
+                }
                 var editor=(CEditState)CStateManager.Instance().currentState;
                 var p=editor.UI.ControlCenter(c.args[0]);
                 string gesture=c.args.Length>1?c.args[1]:"click";
@@ -450,6 +462,19 @@ public static class SmokeTest
                 editor.SyncPreview();
                 editor.StartPlayground();
                 s_waitUntil = elapsed + 10;
+                break;
+            }
+            case "editor-start-current-playground":
+            {
+                if (CStateManager.Instance().currentState is not CEditState editor)
+                    throw new InvalidOperationException("Current state is not the scenario editor");
+                // Keep live repro artifacts inside the workspace when the host
+                // profile directory is unavailable in a sandboxed test run.
+                string reproDocuments = Environment.GetEnvironmentVariable("WC2_REPRO_DOCUMENTS");
+                if (!string.IsNullOrWhiteSpace(reproDocuments)) SetDocumentPath(Path.GetFullPath(reproDocuments));
+                editor.StartPlayground();
+                s_waitUntil = elapsed + 10;
+                Log("Smoke: started Playground from current editor document");
                 break;
             }
             case "editor-expect":

@@ -14,11 +14,11 @@ internal static class TacticalOperationalSelfTest
             if (!condition) throw new InvalidOperationException("Adaptive operations: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int hp = 100, int attack = 4, int movement = 3, bool navy = false)
+        TacticalUnit Unit(long key, int hp = 100, int attack = 4, int movement = 3, bool navy = false)
         {
             var definition = new ArmyDef
             {
-                id = 95000 + key,
+                id = 95000 + checked((int)key),
                 hp = hp,
                 movement = movement,
                 minAttack = attack,
@@ -136,6 +136,16 @@ internal static class TacticalOperationalSelfTest
         Check(!partial.Complete, "an action-limited response is not reported as a safe completed search");
         Check(!TacticalEnemyResponse.Evaluate(funded with { EnemyProduction = [] }, all, 32768, CancellationToken.None).Complete,
             "uncaptured enemy production capability is uncertainty rather than zero danger");
+        var alliedBlock = board with
+        {
+            PersistentPlanning = false, Campaign = null, LandingRegion = null, Maritime = null,
+            Areas = [Area(0, 0, [1], [Unit(1)], 300), Area(1, 2, [0, 2], [], 10) with { Alliance = 1 }, Area(2, 1, [1], [Unit(2)], 200)],
+            Countries = [board.Countries[0], board.Countries[1], new(2, "ally", 1, DEFEAT_TYPE.LAND)]
+        };
+        var alliedPlan = new TacticalOperationalPlan(alliedBlock, new double[3], CancellationToken.None);
+        Check(!alliedPlan.Operations.Any(o => o.Goal == StrategicGoal.Capture && o.Target == 2),
+            "regional land attack does not select a target behind allied territory without an actual own-land route: "
+                + string.Join(";", alliedPlan.Operations.Select(o => $"{o.Goal}/{o.Target}/{o.Anchor}")));
 
         var ship = Unit(100, hp: 500, attack: 30, navy: true);
         var seaThreat = board with { Areas = [board.Areas[0], board.Areas[1] with { Sea = true, Units = [ship] }, board.Areas[2]] };
@@ -230,6 +240,14 @@ internal static class TacticalOperationalSelfTest
         var first = new TacticalOperationalPlan(strongBoard, new double[3], CancellationToken.None);
         Check(first.Operations.Any(o => o.Goal == StrategicGoal.Capture && o.Approach == StrategicApproach.Advance),
             "an unthreatened front probes and chooses a high-value enemy land objective");
+        var emptyObjective = strongBoard with
+        {
+            Areas = strongBoard.Areas.Select(a => a.Id == 1 ? a with { Units = [] } : a.Id == 2 ? a with { Enabled = false } : a).ToArray()
+        };
+        var emptyObjectivePlan = TacticalPlanner.Plan(emptyObjective, new(), CancellationToken.None);
+        int emptyTarget = emptyObjectivePlan.CampaignState.StrategicOperations.FirstOrDefault()?.Target ?? -1;
+        Check(emptyTarget >= 0 && emptyObjectivePlan.Proposals.Any(p => p.Action == AiAction.Move && p.Destination == emptyTarget),
+            "an assigned regional attack advances into a reachable empty hostile objective");
         var restrictive = new TacticalOperationalPlan(strongBoard with { Policy = strongBoard.Policy with { ReinforceResistanceRatio = .1 } },
             new double[3], CancellationToken.None);
         Check(restrictive.Operations.All(o => o.Approach == StrategicApproach.Hold),
@@ -242,7 +260,7 @@ internal static class TacticalOperationalSelfTest
                 Area(3, 2, [1], [Unit(41, hp: 300, attack: 12)]) with { Alliance = 1 }]
         };
         var coalitionForces = TacticalAdvanceForces.Assess(new(coalition, CancellationToken.None),
-            [1], [0], new HashSet<int>(), new HashSet<int> { 0 });
+            [1], [0], new HashSet<long>(), new HashSet<int> { 0 });
         Check(coalitionForces.Complete && coalitionForces.FriendlyPower > coalition.Areas[0].Units.Sum(TacticalUnitStrength.EvaluatePower),
             "exclusive regional reserves still count reachable allied fire instead of discarding coalition support");
         var chosen = first.Operations.First();

@@ -34,14 +34,27 @@ internal static class TacticalLandingRegionResolver
     {
         if (!board.AdaptivePlanning) return null;
         var clusters = TacticalLandingClusters.Build(board, token);
-        // Existing sea passengers and attached departure regions are independent
-        // of the income gate for launching a new national overseas campaign.
-        if (board.Maritime?.Active != true && clusters.Length == 0) return null;
+        // A landing plan is a strategic decision. Existing landing clusters are
+        // execution state, not its trigger. A safe coastal homeland can start a
+        // voyage even before the first transport or passenger exists.
+        bool SafeCoast(TacticalArea area)
+        {
+            if (!area.Enabled || area.Sea || area.Owner != board.Country) return false;
+            if (TacticalFrontline.Contact(board, area)) return false;
+            if (area.Neighbors.Any(id => board.Areas[id].Sea && board.Areas[id].Units.Any(u =>
+                u.Hp > 0 && u.Definition.IsNavy() && board.Areas[id].Alliance != board.Alliance))) return false;
+            return access.Departure?.NearestEnemy(area.Id) is not int enemy
+                || enemy >= board.Policy.LandingDepartureEnemyDistance;
+        }
+        bool safeCoastExists = board.Areas.Any(SafeCoast);
+        bool seaArmyExists = board.Areas.Any(a => a.Enabled && a.Sea && a.Owner == board.Country
+            && a.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()));
+        if (!safeCoastExists && !seaArmyExists && clusters.Length == 0) return null;
         var distance = Enumerable.Repeat(int.MaxValue / 4, board.Areas.Length).ToArray();
         var queue = new Queue<int>();
         foreach (var area in board.Areas.Where(a => a.Enabled && a.Sea && a.Owner == board.Country))
         { distance[area.Id] = 0; queue.Enqueue(area.Id); }
-        foreach (var coast in board.Areas.Where(a => a.Enabled && !a.Sea && a.Owner == board.Country))
+        foreach (var coast in board.Areas.Where(SafeCoast))
             foreach (int next in coast.Neighbors.Where(id => board.Areas[id].Sea && distance[id] > 1))
             { distance[next] = 1; queue.Enqueue(next); }
         while (queue.TryDequeue(out int id))
@@ -58,7 +71,10 @@ internal static class TacticalLandingRegionResolver
         var candidates = new List<TacticalLandingCandidate>();
         foreach (var target in board.Areas.Where(a => a.Enabled && !a.Sea && !a.Spectator
             && a.Owner != board.Country && a.Alliance != board.Alliance
-            && (access.Allows(a.Id) || a.Owner < 0 || clusterFaces.Contains(a.Id))
+            // Any enemy coast reachable through the sea is a legitimate
+            // strategic candidate. Land-barrier checks decide whether to use a
+            // second-front bypass, not whether the island can be considered.
+            && (a.Owner < 0 || clusterFaces.Contains(a.Id) || access.Allows(a.Id) || a.Owner != board.Country)
             && a.Neighbors.Any(id => board.Areas[id].Enabled && board.Areas[id].Sea)))
         {
             int seaDistance = target.Neighbors.Where(id => board.Areas[id].Sea)
@@ -90,6 +106,6 @@ internal static class TacticalLandingRegionResolver
                 assault, support, navalLoss, target.Type == PORT, false));
         }
         return candidates.Count == 0 && clusters.Length == 0 ? null : new(candidates.Select(c => c.Target).ToArray(),
-            candidates.OrderBy(c => c.EstablishmentTime).ThenByDescending(c => c.Value).ToArray(), Clusters: clusters);
+            candidates.OrderBy(c => c.EstablishmentTime).ThenBy(c => c.LossBudget).ThenByDescending(c => c.Value).ToArray(), Clusters: clusters);
     }
 }

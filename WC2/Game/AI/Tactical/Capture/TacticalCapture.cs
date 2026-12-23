@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace WC2.AI;
 
@@ -15,7 +15,7 @@ internal sealed partial class TacticalCapture : IDisposable
     private readonly List<TacticalCard> transports = new();
     private readonly List<TacticalRecoveryOption> recoveryOptions = new();
     private TacticalExpeditionOptions expeditions;
-    internal readonly Dictionary<int, CArmy> Bindings = new();
+    internal readonly Dictionary<long, CArmy> Bindings = new();
     private readonly TacticalArea[] areas;
     internal long Revision { get; }
     internal int Turn { get; }
@@ -396,7 +396,8 @@ internal sealed partial class TacticalCapture : IDisposable
             PersistentPlanning: country.Ai.PersistentPlanning,
             CampaignState: country.Ai.PersistentPlanning ? country.AiCampaign.DetachedCopy() : null,
             LandingCosts: landingCosts.ToArray(), HarvestPreparations: harvestPreparations.ToArray(), CoverRecruits: coverRecruits.ToArray(),
-            AdaptivePlanning: country.Ai.AdaptivePlanning, EnemyProduction: enemyProduction.ToArray(), ExpansionSites: expansionSites,
+            AdaptivePlanning: country.Ai.AdaptivePlanning, OrganizedPlanning: country.Ai.OrganizedPlanning,
+            EnemyProduction: enemyProduction.ToArray(), ExpansionSites: expansionSites,
             LocalProductionSites: localProduction,
             LandingArmorReferenceHp: TacticalLandingAccess.ArmorReference(CObjectDef.Instance().armyDefsById.Values),
             RecoveryOptions: recoveryOptions.ToArray());

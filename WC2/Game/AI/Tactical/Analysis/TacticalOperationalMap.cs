@@ -58,7 +58,8 @@ internal sealed class TacticalOperationalMap
         var queue = new Queue<int>();
         bool Hostile(TacticalArea a) => a.Enabled && !a.Spectator && a.Owner >= 0 && a.Alliance != board.Alliance;
         var border = board.Areas
-            .Where(a => Land(a.Id) && a.Owner == board.Country && (pressure[a.Id] > 0 || a.Neighbors.Any(id => Hostile(board.Areas[id]))))
+            .Where(a => Land(a.Id) && a.Owner == board.Country && (pressure[a.Id] > 0 || a.Neighbors.Any(id => Hostile(board.Areas[id]))
+                || a.StrategicValue >= board.Policy.GarrisonValueThreshold && TacticalGarrison.NearbyThreat(board, a) > 0))
             .Select(a => a.Id).ToHashSet();
         var segments = new List<int[]>();
         var seen = new HashSet<int>();

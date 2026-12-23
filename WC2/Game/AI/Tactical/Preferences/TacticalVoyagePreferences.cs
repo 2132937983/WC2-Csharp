@@ -5,10 +5,71 @@ namespace WC2.AI;
 internal sealed class TacticalVoyagePreferences(TacticalSnapshot board, CancellationToken token)
 {
     private readonly Dictionary<(TacticalUnit Unit, int Source, int Destination), bool> safe = new();
-    private readonly Dictionary<(int Source, int Key), bool> shoreSupport = new();
-    private Dictionary<int, int> navalPositions;
+    private readonly Dictionary<(int Source, long Key), bool> shoreSupport = new();
+    private Dictionary<long, int> navalPositions;
     private HashSet<int> supportObjectives;
     private int[] supportTargets;
+
+    internal bool AllowsFriendlyReturn(int source, int landing)
+    {
+        if (!board.AdaptivePlanning || board.LandingRegion?.ClusterAt(source) is not { } cluster)
+            return true;
+        var landIds = cluster.DepartureLand.Length > 0 ? cluster.DepartureLand : cluster.LaunchLand;
+        if (landIds.Length == 0) return true;
+        var contact = new HashSet<int>();
+        double enemy = 0, own = 0;
+        foreach (int id in landIds)
+        {
+            var area = board.Areas[id];
+            own += area.Units.Where(u => u.Hp > 0 && !u.Definition.IsNavy())
+                .Sum(TacticalUnitStrength.EvaluatePower);
+            foreach (int next in area.Neighbors)
+            {
+                var neighbor = board.Areas[next];
+                if (!neighbor.Enabled || neighbor.Spectator) continue;
+                if (!neighbor.Sea && neighbor.Owner >= 0 && neighbor.Alliance != board.Alliance)
+                {
+                    contact.Add(id);
+                    enemy += neighbor.Units.Where(u => u.Hp > 0).Sum(TacticalUnitStrength.EvaluatePower);
+                }
+                if (neighbor.Sea && neighbor.Owner >= 0 && neighbor.Alliance != board.Alliance
+                    && neighbor.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy()))
+                {
+                    contact.Add(id);
+                    enemy += neighbor.Units.Where(u => u.Hp > 0 && !u.Definition.IsNavy())
+                        .Sum(TacticalUnitStrength.EvaluatePower);
+                }
+            }
+        }
+        if (contact.Count == 0) return false;
+        // The source command is already adequate for its contact. Returning
+        // would only abandon the active land front, so keep the wave there.
+        if (own >= Math.Max(1, enemy) * board.Policy.DefenceStrengthRatio)
+            return false;
+        // If the source is short, ask a neighboring defense/guard command to
+        // cover it. The lookup is local to the contact area, never continental.
+        var positions = board.Areas.SelectMany(a => a.Units.Select(u => (u.Key, a.Id)))
+            .ToDictionary(p => p.Key, p => p.Id);
+        foreach (var neighbor in board.CampaignState?.Forces.Clusters ?? [])
+        {
+            bool local = neighbor.ProtectedAreas?.Any(contact.Contains) == true
+                || neighbor.Areas?.Any(contact.Contains) == true
+                || neighbor.Units.Any(id => positions.TryGetValue(id, out int area)
+                    && board.Areas[area].Neighbors.Any(contact.Contains));
+            if (!local) continue;
+            double power = neighbor.Units.Where(positions.ContainsKey)
+                .Sum(id => board.Areas[positions[id]].Units.FirstOrDefault(u => u.Key == id) is { } unit
+                    ? TacticalUnitStrength.EvaluatePower(unit) : 0);
+            if (power >= Math.Max(1, enemy) * board.Policy.DefenceStrengthRatio)
+                // A neighboring command can cover the contact. That is a
+                // support decision, not a reason to pull the voyage home.
+                return false;
+        }
+        // The source is exposed and no neighboring command accepted the
+        // defense responsibility. Returning to the nearest legal friendly
+        // coast is therefore a valid landing candidate for this turn.
+        return true;
+    }
 
     internal bool CanMove(TacticalUnit unit, int source, int destination, bool? escorted = null)
     {
@@ -41,7 +102,9 @@ internal sealed class TacticalVoyagePreferences(TacticalSnapshot board, Cancella
             Cards = unit.Cards | (1 << (int)CARRIER)
         };
         var risk = TacticalOccupation.Assess(query, board.Areas[source], board.Areas[destination], arriving);
-        return safe[key] = risk.Complete && risk.Damage <= unit.Hp *
+        var field = TacticalThreatField.ForUnit(query, destination, arriving);
+        double damage = Math.Max(risk.Damage, field.Damage);
+        return safe[key] = risk.Complete && damage <= unit.Hp *
             Math.Max(board.Policy.UnsupportedVoyageLossTolerance,
                 board.Policy.SeaControlArrivalLossTolerance);
     }
@@ -118,12 +181,12 @@ internal sealed class TacticalVoyagePreferences(TacticalSnapshot board, Cancella
         if (!board.AdaptivePlanning || !commands.Any(c => c.Action == AiAction.Move && c.Destination >= 0
             && board.Areas[c.Destination].Sea))
             return true;
-        var moved = new Dictionary<int, int>();
-        var actors = new Dictionary<int, TacticalUnit>();
+        var moved = new Dictionary<long, int>();
+        var actors = new Dictionary<long, TacticalUnit>();
         navalPositions ??= board.Areas.Where(a => a.Owner == board.Country).SelectMany(a => a.Units
             .Where(u => u.Hp > 0 && u.Definition.IsNavy()).Select(u => (u.Key, Area: a.Id))).ToDictionary(p => p.Key, p => p.Area);
-        var ships = new Dictionary<int, int>(navalPositions);
-        int synthetic = int.MinValue;
+        var ships = new Dictionary<long, int>(navalPositions);
+        long synthetic = int.MinValue;
         var remaining = board;
         var funding = board.MaritimeFunding ?? new(0, 0, false);
         int landing = board.Campaign?.LandingGoal
@@ -132,9 +195,23 @@ internal sealed class TacticalVoyagePreferences(TacticalSnapshot board, Cancella
         {
             if (command.Card is { } card)
             {
-                if ((card.Buff == (int)CARRIER || card.Deployment != null || card.Recruit?.Definition.IsNavy() == true)
-                    && !funding.CanPrepare(remaining, card.Money, card.Industry, landing, card.Buff == (int)CARRIER))
-                    return false;
+                if (card.Buff == (int)CARRIER || card.Deployment != null || card.Recruit?.Definition.IsNavy() == true)
+                {
+                    // A unit from a verified safe departure coast is already
+                    // an assigned landing-plan expenditure. The national
+                    // sea-control reserve must not veto that concrete move.
+                    // Its real card cost is still checked by the unified
+                    // budget allocator and the route loss test below.
+                    bool committedDeparture = board.LandingRegion?.ClusterAt(command.Source) is { } departureCluster
+                        && !board.Areas[command.Source].Sea
+                        && departureCluster.DepartureLand.Contains(command.Source)
+                        && TacticalLandingAccess.Resolve(board).Departure?.Normal(command.Source,
+                            board.Areas[command.Source].Units.FirstOrDefault(u => u.Key == command.UnitKey) is { } unit
+                                ? TacticalUnitStrength.MaximumMovement(unit) : -1) == true;
+                    if (!committedDeparture
+                        && !funding.CanPrepare(remaining, card.Money, card.Industry, landing, card.Buff == (int)CARRIER))
+                        return false;
+                }
                 remaining = remaining with
                 {
                     Money = remaining.Money - card.Money,
@@ -143,7 +220,7 @@ internal sealed class TacticalVoyagePreferences(TacticalSnapshot board, Cancella
             }
             if (command.Card?.Recruit is { } recruit)
             {
-                int key = command.ProducesUnitKey < -1 ? command.ProducesUnitKey : synthetic++;
+                long key = command.ProducesUnitKey < -1 ? command.ProducesUnitKey : synthetic++;
                 actors[key] = recruit;
                 if (recruit.Definition.IsNavy())
                     ships[key] = command.Target;

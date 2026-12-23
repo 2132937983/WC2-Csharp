@@ -25,9 +25,11 @@ internal sealed partial class TacticalSeaControlPlan
     /// be there before the passenger enters, rather than merely being assigned.</summary>
     internal TacticalCommand[] ProtectEmbarkation(IEnumerable<TacticalCommand> commands)
     {
-        var positions = new Dictionary<int, int>(navalPositions);
+        var positions = board.Areas.Where(a => a.Owner == board.Country && a.Sea)
+            .SelectMany(a => a.Units.Where(Navy).Select(u => (u.Key, Area: a.Id)))
+            .ToDictionary(p => p.Key, p => p.Area);
         var result = new List<TacticalCommand>();
-        int synthetic = int.MinValue;
+        long synthetic = int.MinValue;
         foreach (var command in commands)
         {
             if (command.Card?.Recruit is { } recruit && Navy(recruit))
@@ -50,8 +52,8 @@ internal sealed partial class TacticalSeaControlPlan
     internal bool Allows(TacticalProposal proposal)
     {
         var commands = TacticalCoverGuard.Commands(proposal);
-        var moved = new Dictionary<int, int>();
-        var newShips = new Dictionary<int, int>();
+        var moved = new Dictionary<long, int>();
+        var newShips = new Dictionary<long, int>();
         foreach (var command in commands)
         {
             if (command.Card?.Recruit is { } recruit && Navy(recruit))
@@ -104,9 +106,16 @@ internal sealed partial class TacticalSeaControlPlan
                 && command.EncirclementTarget < 0)
             {
                 bool clusterDeparture = board.LandingRegion?.ClusterAt(source) is { Faces.Length: > 0 } cluster
-                    && (cluster.DepartureLand.Contains(source) || cluster.LaunchLand.Contains(source));
+                    && cluster.DepartureLand.Contains(source)
+                    && TacticalLandingAccess.Resolve(board).Departure?.Normal(source, TacticalUnitStrength.MaximumMovement(actor)) == true
+                    && (command.LandingObjective < 0 || TacticalLandingAccess.Resolve(board).Departure.NormalTarget(source, command.LandingObjective));
                 bool portWork = board.Areas[destination].Type == PORT && board.Areas[destination].Owner != board.Country && IsQuietLand(source)
-                    && all.Any(m => m.Sea.Contains(destination));
+                    && all.Any(m => m.Sea.Contains(destination))
+                    && (!board.AdaptivePlanning || TacticalLandingAccess.Resolve(board).Departure?.Normal(source,
+                        TacticalUnitStrength.MaximumMovement(actor)) == true);
+                if (board.AdaptivePlanning && !clusterDeparture && !portWork
+                    && (command.LandingBypassTarget < 0 || TacticalLandingAccess.BypassTarget(board, command.LandingBypassTarget, source) < 0))
+                    return false;
                 if (!portWork && !clusterDeparture && landing?.Activity == AiPlanActivity.Suspended) return false;
                 bool lowLossEntry = ClusterEntryRiskAcceptable(actor, source, destination);
                 if (!portWork && HasVoyage && !LandingReady && !CanStage(actor, source, destination)
@@ -145,7 +154,9 @@ internal sealed partial class TacticalSeaControlPlan
         }, CancellationToken.None, board.Policy.ProtectionPlanningNodes);
         var arriving = unit with { Cards = unit.Cards | (1 << (int)CARRIER) };
         var risk = TacticalOccupation.Assess(query, board.Areas[source], board.Areas[destination], arriving);
-        return risk.Complete && risk.Damage <= unit.Hp * Math.Max(
+        var field = TacticalThreatField.ForUnit(query, destination, arriving);
+        double damage = Math.Max(risk.Damage, field.Damage);
+        return risk.Complete && damage <= unit.Hp * Math.Max(
             board.Policy.UnsupportedVoyageLossTolerance,
             board.Policy.SeaControlArrivalLossTolerance);
     }

@@ -40,31 +40,33 @@ internal static class TacticalLandingClusters
         bool Own(int id) => Valid(id) && areas[id].Owner == board.Country;
         bool Passenger(TacticalUnit u) => u.Hp > 0 && !u.Definition.IsNavy();
         var safeLand = new HashSet<int>();
+        var access = TacticalLandingAccess.Resolve(board, token);
         var seenLand = new HashSet<int>();
         foreach (var start in areas.Where(a => Own(a.Id) && !a.Sea))
         {
             if (!seenLand.Add(start.Id)) continue;
             var land = new List<int>();
             var pending = new Queue<int>(); pending.Enqueue(start.Id);
-            bool contact = false;
             while (pending.TryDequeue(out int id))
             {
                 token.ThrowIfCancellationRequested(); land.Add(id);
                 foreach (int next in areas[id].Neighbors)
                 {
                     if (!Valid(next) || areas[next].Sea) continue;
-                    if (areas[next].Owner >= 0 && areas[next].Alliance != board.Alliance) contact = true;
                     if (Own(next) && seenLand.Add(next)) pending.Enqueue(next);
                 }
             }
-            if (!contact) safeLand.UnionWith(land);
+            safeLand.UnionWith(land.Where(id => access.Departure?.Normal(id) == true));
         }
         // Departure coasts bootstrap a cluster before its first embarkation.
         // These empty adjacent sea cells are planning geography, not ownership.
-        var access = TacticalLandingAccess.Resolve(board, token);
-        bool bypassAvailable = areas.Any(a => !a.Sea && access.Allows(a.Id) && double.IsFinite(access.BarrierHp(a.Id)));
-        var launchSites = bypassAvailable ? areas.Where(a => Own(a.Id) && !a.Sea && !safeLand.Contains(a.Id)
-            && a.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy())).Select(a => a.Id).ToHashSet() : [];
+        var bypassTargets = areas.Where(a => !a.Sea && access.Allows(a.Id) && double.IsFinite(access.BarrierHp(a.Id))
+            && a.Neighbors.Any(id => Valid(id) && areas[id].Sea)).Select(a => a.Id).ToArray();
+        var launchSites = areas.Where(a => Own(a.Id) && !a.Sea
+            && a.Units.Any(u => u.Hp > 0 && !u.Definition.IsNavy())
+            && access.Departure?.Staging(board, a.Id) == true
+            && bypassTargets.Any(target => access.Departure.Bypass(board, access, a.Id, target)))
+            .Select(a => a.Id).ToHashSet();
         var departureSea = safeLand.Concat(launchSites).SelectMany(id => areas[id].Neighbors)
             .Where(id => Valid(id) && areas[id].Sea && !areas[id].Busy
                 && (Own(id) || areas[id].Units.Length == 0)).ToHashSet();
@@ -124,6 +126,9 @@ internal static class TacticalLandingClusters
             var targets = areas.Where(a => Valid(a.Id) && !a.Sea && !a.Busy && !members.Contains(a.Id) && !launch.Contains(a.Id)
                 && a.Neighbors.Any(n => Valid(n) && areas[n].Sea) && travel[a.Id] < Far
                 && (a.Owner < 0 || a.Alliance != board.Alliance || NeedsSupport(a))).ToArray();
+            if (!passengers)
+                targets = targets.Where(a => land.Any(source => access.Departure.NormalTarget(source, a.Id))
+                    || launch.Any(source => access.Departure.Bypass(board, access, source, a.Id))).ToArray();
             var estimates = new TacticalLandingTimeEstimator(board, sea.Concat(land).Concat(launch).ToArray(), token);
             int[] delays = Enumerable.Repeat(Far, areas.Length).ToArray();
             bool[] estimated = new bool[areas.Length];
@@ -163,6 +168,9 @@ internal static class TacticalLandingClusters
             }
             int[] faces = targets.Where(a => timed[a.Id] < Far && timed[a.Id] <= minTime + 2)
                 .Select(a => a.Id).Order().ToArray();
+            launch = launch.Where(source => faces.Any(target => access.Departure.Bypass(board, access, source, target))).ToArray();
+            land = land.Where(source => faces.Any(target => access.Departure.NormalTarget(source, target))).ToArray();
+            if (!passengers && land.Length == 0 && launch.Length == 0) continue;
             int[] outward = Enumerable.Repeat(Far, areas.Length).ToArray();
             int[] nextSteps = Enumerable.Repeat(-1, areas.Length).ToArray();
             var front = new PriorityQueue<int, int>();

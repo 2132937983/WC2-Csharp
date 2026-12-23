@@ -116,10 +116,11 @@ public sealed partial record AiPolicy
 public sealed record AiSelection(string Engine, AiPolicy Policy)
 {
     public static AiSelection Legacy { get; } = new("legacy", new());
-    public bool Tactical => Engine is "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5";
-    public bool PersistentPlanning => Engine is "tactical-v4" or "tactical-v5";
-    public bool AdaptivePlanning => Engine == "tactical-v5";
-    public bool PostAttackPlanning => Engine is "tactical-v3" or "tactical-v4" or "tactical-v5";
+    public bool Tactical => Engine is "tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5" or "tactical-v6";
+    public bool PersistentPlanning => Engine is "tactical-v4" or "tactical-v5" or "tactical-v6";
+    public bool AdaptivePlanning => Engine is "tactical-v5" or "tactical-v6";
+    public bool OrganizedPlanning => Engine == "tactical-v6";
+    public bool PostAttackPlanning => Engine is "tactical-v3" or "tactical-v4" or "tactical-v5" or "tactical-v6";
 
     /// <summary>Missing XML always selects legacy, including on imported old scenarios.</summary>
     public static AiSelection Read(XElement country, XElement battle, string scenarioPath)
@@ -127,7 +128,7 @@ public sealed record AiSelection(string Engine, AiPolicy Policy)
         string engine = ((string)country?.Attribute("ai-engine")
             ?? (string)battle?.Attribute("ai-engine") ?? "legacy").Trim().ToLowerInvariant();
         if (engine == "legacy") return Legacy;
-        if (engine is not ("tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5")) throw new InvalidDataException($"Unknown AI engine: {engine}");
+        if (engine is not ("tactical-v1" or "tactical-v2" or "tactical-v3" or "tactical-v4" or "tactical-v5" or "tactical-v6")) throw new InvalidDataException($"Unknown AI engine: {engine}");
         string config = (string)country?.Attribute("ai-config") ?? (string)battle?.Attribute("ai-config");
         var policy = new AiPolicy();
         XElement root = country?.Element("ai-policy");

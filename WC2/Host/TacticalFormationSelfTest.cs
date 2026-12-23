@@ -12,14 +12,14 @@ internal static class TacticalFormationSelfTest
             if (!condition) throw new InvalidOperationException("Formation occupation: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, int owner)
+        TacticalUnit Unit(long key, int owner)
         {
-            var def = new ArmyDef { id = 84000 + key, name = "formation-" + key,
+            var def = new ArmyDef { id = 84000 + checked((int)key), name = "formation-" + key,
                 hp = 100, movement = 1, minAttack = 10, maxAttack = 10 };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);
             def.combat.attack.range.maxRange = 1000; def.combat.counter.range.maxRange = 1000;
-            return new(key, key % 4, def, 100, 100, 1, true, 0, 0, 0, 0, 0, 100, 0, 0);
+            return new(key, checked((int)(key % 4)), def, 100, 100, 1, true, 0, 0, 0, 0, 0, 100, 0, 0);
         }
         int[][] links = [[3], [3, 6], [3, 7], [0, 1, 2, 4, 5, 6, 7], [3, 6], [3, 7], [1, 3, 4], [2, 3, 5]];
         var areas = links.Select((neighbors, id) => new TacticalArea(id, id <= 2 ? 0 : 1,

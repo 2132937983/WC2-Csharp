@@ -14,7 +14,8 @@ public sealed record AiOperation(AiOperationKind Kind, int Origin, int Target,
     int[] ExpansionRing = null, int RingSecuredTurn = -1, int ThreatArea = -1,
     int VoyageStartedTurn = -1, int InitialContactTurns = -1, int ExpectedContactTurn = -1,
     int PredictedContactTurn = -1, int[] RouteAreas = null, int RouteBlocker = -1, bool RequiresBreakthrough = false,
-    AiSeaControlObjective SeaControl = null, AiEliminationObjective Elimination = null, bool SecondFront = false)
+    AiSeaControlObjective SeaControl = null, AiEliminationObjective Elimination = null, bool SecondFront = false,
+    string KeyOverride = null)
     : AiLongTermPlan(Target, StartedTurn, LastProgressTurn);
 
 [JsonConverter(typeof(AiCampaignStateConverter))]
@@ -61,15 +62,18 @@ public sealed record AiCampaignState
     }
 
     public AiPlanTransition[] Transitions { get; init; } = [];
+    public AiForceState Forces { get; init; } = new();
 
     internal AiCampaignState DetachedCopy() => this with
     {
         Plans = Plans.Select(p => p.DetachedCopy()).ToArray(),
-        Transitions = Transitions.ToArray()
+        Transitions = Transitions.ToArray(),
+        Forces = Forces.Copy()
     };
 
     internal void Validate(int areaCount)
     {
+        Forces.Validate(areaCount);
         if (Plans.Length > 128 || Plans.Any(p => p is not (AiOperation or TacticalStrategicOperation)
                 || !Enum.IsDefined(p.Activity) || p.SuspensionReason == null || p.SuspensionReason.Length > 256
                 || p.SuspendedSinceTurn < -1 || p.SuspendedTurns < 0)
@@ -85,6 +89,7 @@ public sealed record AiCampaignState
             || o.RingSecuredTurn < -1 || o.ThreatArea < -1 || o.ThreatArea >= areaCount
             || o.VoyageStartedTurn < -1 || o.InitialContactTurns < -1 || o.ExpectedContactTurn < -1 || o.PredictedContactTurn < -1
             || o.RouteBlocker < -1 || o.RouteBlocker >= areaCount
+            || o.KeyOverride != null && (o.KeyOverride.Length == 0 || o.KeyOverride.Length > 64)
             || new[] { o.ExpansionRing, o.RouteAreas }.Any(ids => ids != null && (ids.Length > areaCount || ids.Any(id => id < 0 || id >= areaCount)))))
             throw new InvalidDataException("Invalid AI campaign data");
         if (StrategicOperations == null || StrategicOperations.Length > 64)

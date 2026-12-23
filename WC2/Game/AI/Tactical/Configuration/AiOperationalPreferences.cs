@@ -12,6 +12,12 @@ public sealed partial record AiPolicy
     public int LandingIslandSpan { get; init; } = 3;
     public double DefenceEnterRisk { get; init; } = .2;
     public double DefenceExitRisk { get; init; } = .08;
+    public double DefenceStrengthRatio { get; init; } = 1.1;
+    public double BudgetPressureWeight { get; init; } = 1;
+    public double BudgetProgressWeight { get; init; } = .25;
+    public double BudgetStallWeight { get; init; } = .5;
+    public double BudgetDifficultyWeight { get; init; } = .5;
+    public double BudgetSaveDelayPenalty { get; init; } = .2;
     public double ReinforceResistanceRatio { get; init; } = 1.5;
     public double PlanSwitchMargin { get; init; } = .2;
     public double PlanReinforcementShare { get; init; } = .25;
@@ -74,6 +80,9 @@ public sealed partial record AiPolicy
     public double AdvantageEnemyPowerDensity { get; init; } = 20;
     public double AdvantageExpansionPreference { get; init; } = 1;
     public double AdvantageTravelCost { get; init; } = 4;
+    // Expansion is opportunistic. Each turn it waits behind a viable frontal
+    // push reduces its planning and budget priority.
+    public double AdvantageDelayPenalty { get; init; } = .2;
     public int SiegeReinforceStallTurns { get; init; } = 2;
     public double SiegeProgressFraction { get; init; } = .01;
     public int SiegeRecruitPlanningNodes { get; init; } = 2048;
@@ -105,7 +114,28 @@ public sealed partial record AiPolicy
     public double BreakoutWeaknessRatio { get; init; } = 1.5;
     public double BreakoutThreatReduction { get; init; } = .85;
     public int LocalCounterPlanningNodes { get; init; } = 8192;
-    public int SiegeAssaultStallTurns { get; init; } = 4;
+    public int SiegeAssaultStallTurns { get; init; } = 5;
+    public int LandBypassStallTurns { get; init; } = 4;
+    public int LandAttackReplanStallTurns { get; init; } = 8;
+    public int LandingDepartureEnemyDistance { get; init; } = 5;
+    public int ForceCommitmentTurns { get; init; } = 2;
+    // A command this large is periodically re-formed from colocated armies so
+    // separate fronts do not remain under one stale task owner.
+    public int ForceLargeClusterUnitThreshold { get; init; } = 25;
+    public int ForceReinforcementRadius { get; init; } = 6;
+    public int ForceGuardSeedSpacing { get; init; } = 2;
+    public int ForceAssemblyRadius { get; init; } = 2;
+    public int ForceMutualSupportTurns { get; init; } = 2;
+    public double ForceLandingTravelRatio { get; init; } = 1.5;
+    public int ForceManeuverSlack { get; init; } = 1;
+    public double ForceTaskPowerRatio { get; init; } = 1.2;
+    public double ForceSplitCohesionWeight { get; init; } = .25;
+    public double ForceGarrisonPowerFraction { get; init; } = .15;
+    public double ForceProgressWeight { get; init; } = .1;
+    public double ForceRecruitDeficitWeight { get; init; } = .2;
+    public double ForceAlliedCooperationWeight { get; init; } = .75;
+    public int LandingBypassStagingDepth { get; init; } = 3;
+    public double LandingBypassProbability { get; init; } = .35;
     public double SiegeAssaultStrengthRatio { get; init; } = 1.2;
     public double SiegeAssaultLossMultiplier { get; init; } = .35;
     public double SiegeNuclearPriority { get; init; } = 1.5;
@@ -188,6 +218,7 @@ public sealed partial record AiPolicy
         Range(AdvantageEnemyPowerDensity, 0, 10000, nameof(AdvantageEnemyPowerDensity));
         Range(AdvantageExpansionPreference, 0, 10, nameof(AdvantageExpansionPreference));
         Range(AdvantageTravelCost, 0, 100, nameof(AdvantageTravelCost));
+        Range(AdvantageDelayPenalty, 0, 1, nameof(AdvantageDelayPenalty));
         Range(SiegeReinforceStallTurns, 1, 20, nameof(SiegeReinforceStallTurns));
         Range(SiegeProgressFraction, 0, 1, nameof(SiegeProgressFraction));
         Range(SiegeRecruitPlanningNodes, 128, 65536, nameof(SiegeRecruitPlanningNodes));
@@ -219,6 +250,25 @@ public sealed partial record AiPolicy
         Range(BreakoutThreatReduction, .1, .99, nameof(BreakoutThreatReduction));
         Range(LocalCounterPlanningNodes, 256, 262144, nameof(LocalCounterPlanningNodes));
         Range(SiegeAssaultStallTurns, 1, 50, nameof(SiegeAssaultStallTurns));
+        Range(LandBypassStallTurns, 1, 50, nameof(LandBypassStallTurns));
+        Range(LandAttackReplanStallTurns, 1, 100, nameof(LandAttackReplanStallTurns));
+        Range(LandingDepartureEnemyDistance, 0, 100, nameof(LandingDepartureEnemyDistance));
+        Range(ForceCommitmentTurns, 0, 20, nameof(ForceCommitmentTurns));
+        Range(ForceLargeClusterUnitThreshold, 2, 1000, nameof(ForceLargeClusterUnitThreshold));
+        Range(ForceReinforcementRadius, 1, 30, nameof(ForceReinforcementRadius));
+        Range(ForceGuardSeedSpacing, 0, 20, nameof(ForceGuardSeedSpacing));
+        Range(ForceAssemblyRadius, 0, 20, nameof(ForceAssemblyRadius));
+        Range(ForceMutualSupportTurns, 1, 20, nameof(ForceMutualSupportTurns));
+        Range(ForceLandingTravelRatio, .1, 10, nameof(ForceLandingTravelRatio));
+        Range(ForceManeuverSlack, 0, 10, nameof(ForceManeuverSlack));
+        Range(ForceTaskPowerRatio, .1, 10, nameof(ForceTaskPowerRatio));
+        Range(ForceSplitCohesionWeight, 0, 10, nameof(ForceSplitCohesionWeight));
+        Range(ForceGarrisonPowerFraction, 0, 1, nameof(ForceGarrisonPowerFraction));
+        Range(ForceProgressWeight, 0, 5, nameof(ForceProgressWeight));
+        Range(ForceRecruitDeficitWeight, 0, 5, nameof(ForceRecruitDeficitWeight));
+        Range(ForceAlliedCooperationWeight, 0, 5, nameof(ForceAlliedCooperationWeight));
+        Range(LandingBypassStagingDepth, 1, 100, nameof(LandingBypassStagingDepth));
+        Range(LandingBypassProbability, 0, 1, nameof(LandingBypassProbability));
         Range(SiegeAssaultStrengthRatio, .1, 10, nameof(SiegeAssaultStrengthRatio));
         Range(SiegeAssaultLossMultiplier, .01, 1, nameof(SiegeAssaultLossMultiplier));
         Range(SiegeNuclearPriority, 1, 10, nameof(SiegeNuclearPriority));
@@ -275,7 +325,13 @@ public sealed partial record AiPolicy
         Range(MaritimeLandUrgencyRatio, .1, 10, nameof(MaritimeLandUrgencyRatio));
         Range(DefenceEnterRisk, .001, 10, nameof(DefenceEnterRisk));
         Range(DefenceExitRisk, 0, DefenceEnterRisk, nameof(DefenceExitRisk));
+        Range(DefenceStrengthRatio, .1, 10, nameof(DefenceStrengthRatio));
+        Range(BudgetPressureWeight, 0, 10, nameof(BudgetPressureWeight));
+        Range(BudgetProgressWeight, 0, 10, nameof(BudgetProgressWeight));
+        Range(BudgetStallWeight, 0, 10, nameof(BudgetStallWeight));
+        Range(BudgetDifficultyWeight, 0, 10, nameof(BudgetDifficultyWeight));
         Range(ReinforceResistanceRatio, .1, 10, nameof(ReinforceResistanceRatio));
+        Range(BudgetSaveDelayPenalty, 0, 1, nameof(BudgetSaveDelayPenalty));
         Range(PlanSwitchMargin, 0, 10, nameof(PlanSwitchMargin));
         Range(PlanReinforcementShare, 0, 1, nameof(PlanReinforcementShare));
         Range(OperationalInfluenceShare, 0, 1, nameof(OperationalInfluenceShare));

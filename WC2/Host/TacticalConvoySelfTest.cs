@@ -12,9 +12,9 @@ internal static class TacticalConvoySelfTest
             if (!condition) throw new InvalidOperationException("Convoy coordination: " + message);
             checks++; Console.WriteLine("PASS " + message);
         }
-        TacticalUnit Unit(int key, bool navy = false, bool ranged = false)
+        TacticalUnit Unit(long key, bool navy = false, bool ranged = false)
         {
-            var def = new ArmyDef { id = 92000 + key, hp = navy ? 400 : 100, movement = 3,
+            var def = new ArmyDef { id = 92000 + checked((int)key), hp = navy ? 400 : 100, movement = 3,
                 minAttack = 6, maxAttack = 6, isNavy = navy };
             armydef_internal.SetDefaultCombatProfile(def.combat.attack);
             armydef_internal.SetDefaultCombatProfile(def.combat.counter);
@@ -84,6 +84,26 @@ internal static class TacticalConvoySelfTest
         Check(new TacticalConvoyPlanner(new(stalled, CancellationToken.None, 100000))
             .Allows(new(AiAction.Attack, 4, 5, 0, ship.Key, 100, "clear actual obstruction")),
             "a blocked convoy still releases naval action points for clearing the actual route obstruction");
+        var clearanceBoard = stalled with { AdaptivePlanning = true, Topology = null, Campaign = null, CampaignState = null,
+            Maritime = null, LandingAccess = null, Areas = stalled.Areas.Select(a => a.Id == 5
+            ? a with { Units = [defender with { Hp = 1 }] } : a.Id == 6 ? a with { Units = [] }
+            : a.Id == 4 ? a with { Neighbors = [3,5,2] } : a.Id == 2 ? a with { Neighbors = [4,6] } : a).ToArray() };
+        var steps = Enumerable.Repeat(-1, clearanceBoard.Areas.Length).ToArray(); steps[4] = 5; steps[5] = 6;
+        var depth = Enumerable.Repeat(TacticalLandingClusters.Far, clearanceBoard.Areas.Length).ToArray();
+        depth[4] = 2; depth[5] = 1; depth[2] = 1; depth[6] = 0;
+        clearanceBoard = clearanceBoard with { LandingRegion = new([6], [], Clusters:
+            [new TacticalLandingCluster([4], [], [4], depth, [6], depth, nextSteps: steps)]) };
+        var clearance = new TacticalProposal(AiAction.Attack, 4, 5, 0, ship.Key, 100, "kill route blocker");
+        var detourEscort = new TacticalConvoyPlanner(new(clearanceBoard, CancellationToken.None, 100000));
+        Check(detourEscort.Proposals.Any(p => TacticalCoverGuard.Commands(p).Any(c => c.Action == AiAction.Move
+                && c.UnitKey == ship.Key && c.Destination == 2))
+            && !detourEscort.Allows(clearance with { Target = 6 }),
+            "the regression really reserves the escort's last AP for a legal alternative route and rejects unrelated fire: "
+                + string.Join(";", detourEscort.Proposals.Select(p => p.Reason + "->" + p.Destination)));
+        Check(detourEscort.Allows(clearance)
+            && TacticalProposalProjection.Apply(clearanceBoard, clearance, new(clearanceBoard, CancellationToken.None, 100000))
+                ?.Areas[5].Owner == clearanceBoard.Country,
+            "a last-AP kill opens the selected sea route even while an alternative convoy move is available");
         var partialWave = joined with { AdaptivePlanning = true, Areas = joined.Areas.Select(a => a.Id == 4
             ? a with { Units = [ship, passenger with { Slot = 1 }, passenger with { Key = 24, Slot = 2, Active = false, Movement = 0 }] }
             : a.Id == 6 ? a with { Units = [] } : a).ToArray() };
@@ -154,7 +174,9 @@ internal static class TacticalConvoySelfTest
                 p.Action == AiAction.Hold && p.UnitKey == passenger.Key)
             && TacticalTransportPlanner.Plan(new(atHome, CancellationToken.None), atHome.Areas,
                 new double[8], new()).Any(p => p.UnitKey == passenger.Key && p.Destination == 0),
-            "an adjacent friendly landing does not wait for an exhausted escort or force the ship ashore");
+            "an adjacent friendly landing does not wait for an exhausted escort or force the ship ashore: "
+                + string.Join(";", TacticalTransportPlanner.Plan(new(atHome, CancellationToken.None), atHome.Areas,
+                    new double[8], new()).Select(p => $"{p.Action}:u={p.UnitKey}:{p.Target}/{p.Destination}:{p.Reason}")));
         var crowdedAreas = home.Areas.Append(home.Areas[2] with { Id = 8, Neighbors = [4, 2], Units = [] })
             .Select(a => a.Id == 2 ? a with { Neighbors = [1, 3, 8] }
                 : a.Id == 3 ? a with { Units = [passenger with { Key = 23 }] }

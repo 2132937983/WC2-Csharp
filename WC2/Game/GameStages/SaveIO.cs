@@ -11,8 +11,8 @@ public static class SaveIO
     public const int SAVE_HEADER_SIZE = 268;
     /// <summary>Size of the original SaveHeader (without randSeed / isPause); read by GetSaveHeader. Do not change!</summary>
     public const int SAVE_HEADER_LEGACY_SIZE = 0xBC;
-    public const int SAVE_ARMY_INFO_SIZE = 44;
-    public const int SAVE_AREA_INFO_SIZE = 200;
+    public const int SAVE_ARMY_INFO_SIZE = 52;
+    public const int SAVE_AREA_INFO_SIZE = 232;
 
     // ---- small helpers -------------------------------------------------------------------
 
@@ -229,6 +229,7 @@ public static class SaveIO
     public static bool WriteSaveArmyInfo(ecFile f, SaveArmyInfo a)
     {
         a ??= new SaveArmyInfo();
+        f.WriteInt64(a.instanceId);
         f.WriteInt32(a.id);
         f.WriteInt32(a.hp);
         f.WriteInt32(a.movement);
@@ -246,6 +247,7 @@ public static class SaveIO
     public static bool ReadSaveArmyInfo(ecFile f, SaveArmyInfo a)
     {
         long start = f.GetCurPos();
+        a.instanceId = f.ReadInt64();
         a.id = f.ReadInt32();
         a.hp = f.ReadInt32();
         a.movement = f.ReadInt32();

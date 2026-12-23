@@ -25,7 +25,7 @@ internal static class TacticalLandingBatches
     internal static bool HasRoom(TacticalSnapshot board, TacticalArea target) => !board.AdaptivePlanning
         || target.Units.Length < AREA_RENDER_ARMY_LIMIT - ReservedSlots(board, target);
 
-    internal static bool CanLeaveSea(TacticalSnapshot board, TacticalArea source, int key)
+    internal static bool CanLeaveSea(TacticalSnapshot board, TacticalArea source, long key)
     {
         if (!board.AdaptivePlanning || !source.Sea)
             return true;
@@ -45,7 +45,7 @@ internal static class TacticalLandingBatches
         var waves = new Dictionary<int, int>();
         var counts = new Dictionary<int, int>();
         var owned = new HashSet<int>();
-        var actors = new Dictionary<int, bool>();
+        var actors = new Dictionary<long, bool>();
         int Count(int id) => counts.GetValueOrDefault(id, board.Areas[id].Units.Length);
         var remaining = board;
         foreach (var command in commands)

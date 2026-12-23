@@ -76,7 +76,8 @@ internal static class TacticalSeaControlPlanner
                     continue;
                 best = new(AiAction.Card, draft.Area, draft.Area, 0, -1, value + 150,
                     "reinforce regional fleet for naval matchup benefit", draft,
-                    Sequence: new([new(AiAction.Card, draft.Area, draft.Area, -1, Card: draft)]), OperationPriority: 2);
+                    Sequence: new([new(AiAction.Card, draft.Area, draft.Area, -1, Card: draft)]), OperationPriority: 2,
+                    NavalRegion: mission.Operation.SeaControl.Region);
             }
             if (best != null)
                 yield return best;

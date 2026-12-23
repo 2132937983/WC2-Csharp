@@ -1,4 +1,4 @@
-﻿namespace WC2.AI;
+namespace WC2.AI;
 
 internal sealed record TacticalResponse(TacticalSnapshot Board, double Loss, double ProductionSpent, bool Complete);
 /// <summary>A bounded, legal opposing turn over detached state. Each unit owns
@@ -24,13 +24,13 @@ internal static class TacticalEnemyResponse
             };
         }
         var allowance = new TacticalWorkBudget(work);
-        var queue = new Queue<int>(scope.Select(id => areas[id])
+        var queue = new Queue<long>(scope.Select(id => areas[id])
             .Where(Hostile)
             .SelectMany(a => a.Units)
             .Where(u => u.Hp > 0).OrderByDescending(TacticalUnitStrength.EvaluatePower)
             .ThenBy(u => u.Key)
             .Select(u => u.Key));
-        var locations = new Dictionary<int, int>();
+        var locations = new Dictionary<long, int>();
         foreach (int id in scope)
             if (Hostile(areas[id]))
                 foreach (var unit in areas[id].Units) locations[unit.Key] = id;
@@ -43,7 +43,7 @@ internal static class TacticalEnemyResponse
         double productionSpent = 0;
         bool unknownProduction = false;
         var distance = DistanceField();
-        while (queue.TryDequeue(out int key) && actions < original.Policy.ResponseActions && !allowance.Exhausted)
+        while (queue.TryDequeue(out long key) && actions < original.Policy.ResponseActions && !allowance.Exhausted)
         {
             while (actions < original.Policy.ResponseActions && !allowance.Exhausted)
             {

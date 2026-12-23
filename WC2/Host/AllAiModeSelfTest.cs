@@ -36,9 +36,9 @@ internal static class AllAiModeSelfTest
                 "older settings preserve authored country AI until a global choice is committed");
             g_GameSettings.allAiMode = 1;
             manager.ApplyAllAiMode();
-            Check(ally.Ai.Engine == "tactical-v5" && enemy.Ai.Engine == "tactical-v5"
+            Check(ally.Ai.Engine == "tactical-v6" && enemy.Ai.Engine == "tactical-v6"
                 && enemy.Ai.Policy.CombatDepth > 0 && enemy.Ai.Policy.ReserveFraction == .4,
-                "advanced selection enables v5 for both allied and hostile computer countries with authored policy knobs");
+                "advanced selection enables v6 for both allied and hostile computer countries with authored policy knobs");
             Check(human.Ai == humanPolicy && observer.Ai.Engine == "legacy",
                 "global AI selection leaves human hosting policy and spectator role untouched");
             Check(enemy.money == 137 && enemy.industry == 59 && enemy.taxRate == 1.15f
@@ -75,8 +75,8 @@ internal static class AllAiModeSelfTest
             {
                 file.Open(savePath, "rb"); AiPersistence.Restore(AiPersistence.Read(file), manager);
             }
-            Check(enemy.Ai.Engine == "tactical-v5" && enemy.ScenarioAi.Engine == "tactical-v1",
-                "v5 effective selection and the authored older engine both survive save/load");
+            Check(enemy.Ai.Engine == "tactical-v6" && enemy.ScenarioAi.Engine == "tactical-v1",
+                "v6 effective selection and the authored older engine both survive save/load");
             SetDocumentPath(folder);
             foreach (int selected in new[] { -1, 0, 1 })
             {
@@ -86,6 +86,13 @@ internal static class AllAiModeSelfTest
                 Check(loaded.allAiMode == selected, "global AI setting round-trips mode " + selected);
             }
             byte[] bytes = File.ReadAllBytes(GetDocumentPath("settings.cfg"));
+            var debugSettings = new CGameSettings { aiForceDebug = true };
+            debugSettings.SaveSettings();
+            var debugReload = new CGameSettings(); debugReload.LoadSettings();
+            Check(debugReload.aiForceDebug, "cluster debug preference persists without requiring environment variables");
+            File.WriteAllBytes(GetDocumentPath("settings.cfg"), bytes.Take(48).ToArray());
+            var oldDebug = new CGameSettings(); oldDebug.LoadSettings();
+            Check(!oldDebug.aiForceDebug, "existing profiles without a debug extension keep the overlay disabled");
             File.WriteAllBytes(GetDocumentPath("settings.cfg"), bytes.Take(44).ToArray());
             var old = new CGameSettings(); old.LoadSettings();
             Check(old.allAiMode == -1, "previous settings without the new field preserve scenario-specific AI");

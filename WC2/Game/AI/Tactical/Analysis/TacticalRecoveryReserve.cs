@@ -77,6 +77,7 @@ internal sealed class TacticalRecoveryReserve
 
     internal TacticalProposal Influence(TacticalSnapshot board, TacticalProposal proposal)
     {
+        if (board.CompetingBudgets) return proposal;
         if (Benefit <= 0) return proposal;
         var purchases = TacticalCoverGuard.Commands(proposal).Where(c => c.Card != null).Select(c => c.Card).ToArray();
         if (purchases.Length == 0 || purchases.Any(IsRecovery)) return proposal;

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace WC2.AI;
 
@@ -28,6 +28,8 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
     // immediately for unfinished worker jobs instead of busy-polling them.
     internal bool CanPump => job == null || job.IsCompleted;
     private (TacticalCard Card, int Money, int Industry, int Times)? receipt;
+    private bool replanAfterRecruit;
+    private bool activeBatchRecruitsForCombat;
     internal string Status { get; private set; } = "idle";
     internal int Progress(CCountry actor, int turn)
     {
@@ -58,11 +60,22 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                     captureContext?.SupportMoved.Add(batch.SupportUnitKey);
                 Continuing = batch.Continuing;
                 if (continuation.Value.Action?.actionType == ActionNode.CARD_NODE && batch.LastCard is { } paid)
+                {
                     receipt = (paid, actor.money, actor.industry, actor.GetCardTimes(paid.Id));
+                    if (activeBatchRecruitsForCombat && paid.Recruit != null)
+                        replanAfterRecruit = true;
+                }
                 return continuation.Value;
             }
             batch = null;
+            activeBatchRecruitsForCombat = false;
             pendingFoothold = -1;
+            if (replanAfterRecruit)
+            {
+                replanAfterRecruit = false;
+                ReleasePlan();
+                return new(true, null);
+            }
         }
         if (finishingTurn)
         {
@@ -102,8 +115,18 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
         {
             if (job.IsCanceled || job.IsFaulted)
             {
-                Log("Tactical AI stopped: " + (job.Exception?.GetBaseException().Message ?? "cancelled"));
-                Reset(); return new(false, null);
+                bool cancelled = job.IsCanceled || job.Exception?.GetBaseException() is OperationCanceledException;
+                int failedTurn = contextTurn;
+                Log($"Tactical AI stopped: {(job.Exception?.GetBaseException().Message ?? "cancelled")} actor={actor.id} turn={contextTurn} revision={manager.ActionRevision} captureRevision={capture?.Revision} jobCanceled={job.IsCanceled} jobFaulted={job.IsFaulted} proposals={(plan?.Proposals.Length ?? -1)} exception={job.Exception}");
+                Reset();
+                // Cancellation during long planning is a retryable invalidation
+                // while this country still owns the same turn. Returning false
+                // here incorrectly ended the country's AI turn after a few
+                // actions and caused the observed low-action stalls.
+                if (cancelled && manager.GetCurCountry() == actor
+                    && manager.currentTurnNumMinusOne == failedTurn)
+                    return new(true, null);
+                return new(false, null);
             }
             plan = job.GetAwaiter().GetResult();
             if (actor.Ai.PersistentPlanning && plan.CampaignState != null)
@@ -117,11 +140,35 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                         Log($"Tactical AI [{actor.id}] operation {operation.Goal}/{operation.Approach} anchor={operation.Anchor} target={operation.Target}: {operation.Reason}");
                 }
                 actor.AiCampaign = plan.CampaignState;
+                if (actor.Ai.OrganizedPlanning && Environment.GetEnvironmentVariable("WC2_AI_FORCE_TRACE") == "1")
+                    Log($"FORCES [{actor.id}] turn={contextTurn} next={actor.AiCampaign.Forces.NextId} "
+                        + string.Join(';', actor.AiCampaign.Forces.Clusters.Select(c =>
+                            $"{c.Id}:{c.Role}:target={c.Target}:priority={c.Priority:0.00}:units={c.Units.Length}")));
             }
             planningCache = plan.Cache;
+            if (Environment.GetEnvironmentVariable("WC2_AI_PLAN_TRACE") == "1")
+            {
+                var actions = plan.Proposals.GroupBy(p => p.Action)
+                    .Select(g => $"{g.Key}={g.Count()}");
+                var sources = plan.Proposals.Where(p => p.Action is not (AiAction.Hold or AiAction.Front))
+                    .Select(p => p.Source).Distinct().Count();
+                var cards = plan.Proposals.Count(p => TacticalCoverGuard.Commands(p).Any(c => c.Card != null));
+                Log($"PLAN TRACE [{actor.id}] turn={contextTurn} proposals={plan.Proposals.Length} "
+                    + $"active={plan.CampaignState?.Plans.Count(p => p.Activity == AiPlanActivity.Active) ?? 0} "
+                    + $"sources={sources} cards={cards} actions={string.Join(',', actions)}");
+            }
+            if (Environment.GetEnvironmentVariable("WC2_AI_BUDGET_TRACE") == "1" && plan.Funding is { } funding)
+                Log($"PLAN BUDGET [{actor.id}] turn={contextTurn} treasury={capture.Snapshot.Money}/{capture.Snapshot.Industry} "
+                    + $"requests={funding.Requests.Length} grants=" + string.Join(';', funding.Grants.Select(g =>
+                        $"{g.Request.Plan}:{g.Request.Use}/{g.Request.Purpose}:{g.Money}/{g.Industry}:value={g.Request.Value:0.0}"
+                        + $":purpose={g.Request.Description}:condition={g.Request.Condition}:shared={g.Request.SharedKey}"
+                        + $":pressure={g.Request.Priority?.Pressure:0.00}:progress={g.Request.Priority?.Momentum:0.00}"
+                        + $":stall={g.Request.Priority?.Stagnation:0.00}:difficulty={g.Request.Priority?.Difficulty:0.00}"
+                        + $":beneficiaries={string.Join(',', g.Beneficiaries ?? [])}")));
             Status = $"{plan.Zones} zones, {plan.ReusedZones} reused, {plan.ReusedThreats} threat projections reused, {plan.Milliseconds:0.0} ms worker time";
         }
         var clock = Stopwatch.StartNew();
+        int invalidCandidates = 0, submittedCandidates = 0;
         while (proposalIndex < plan.Proposals.Length)
         {
             var candidate = plan.Proposals[proposalIndex++];
@@ -129,7 +176,7 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
             {
                 IEnumerable<TacticalCommand> orders = candidate.Sequence?.Commands;
                 if (capture.Snapshot.AdaptivePlanning && candidate.Card?.Recruit != null)
-                    orders = TacticalDeterministicBatch.Collect(capture.Snapshot, actor.AiBudget, candidate,
+                    orders = TacticalDeterministicBatch.Collect(capture.Snapshot with { CompetingBudgets = plan.Funding != null }, actor.AiBudget, candidate,
                         plan.Proposals.Skip(proposalIndex), id => !ActionOutcomeRules.RequiresObservation(
                             ActionOutcomeRules.Card(CObjectDef.Instance().GetCardDef((CARD_ID)id))), actor.Ai.Policy.CaptureMilliseconds);
                 if (orders == null && candidate.Action == AiAction.Hold && capture.Snapshot.PostAttackPlanning)
@@ -148,6 +195,7 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                 if (orders != null)
                 {
                     Log($"Tactical AI [{actor.id}] submit {candidate.Reason} ({plan.Milliseconds:0.0} ms worker, {plan.ReusedZones}/{plan.Zones} zones reused, {plan.ReusedThreats} threats reused)");
+                    submittedCandidates++;
                     var submitted = orders.ToArray();
                     TraceMaritime(candidate, submitted);
                     if (Environment.GetEnvironmentVariable("WC2_AI_MARITIME_TRACE") == "1"
@@ -156,8 +204,11 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                             + string.Join(" | ", submitted.Select(c => $"{c.Action}:{c.Source}->{c.Target}:unit={c.UnitKey}:card={c.Card?.Id}:embark={c.Embarkation}:dest={c.Destination}")));
                     pendingFoothold = actor.Ai.PersistentPlanning && (capture.Snapshot.Areas[candidate.Source].Sea
                         || candidate.Card?.Deployment != null || submitted.Any(c => c.Card?.Deployment != null)) ? candidate.FootholdTarget : -1;
-                    batch = new(manager, scene, actor, capture.Snapshot with { LandingRegion = plan.LandingRegion }, capture.Bindings, submitted,
+                    batch = new(manager, scene, actor, capture.Snapshot with { LandingRegion = plan.LandingRegion,
+                        CompetingBudgets = plan.Funding != null }, capture.Bindings, submitted,
                         followCamera: submitted.Any(c => c.Action is AiAction.Attack or AiAction.Card));
+                    activeBatchRecruitsForCombat = candidate.Card?.Recruit != null
+                        && candidate.CombatFunding?.Family?.StartsWith("combat/", StringComparison.Ordinal) == true;
                     var initial = batch.Poll(actor);
                     if (initial.HasValue)
                     {
@@ -166,7 +217,11 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                             captureContext?.SupportMoved.Add(batch.SupportUnitKey);
                         Continuing = batch.Continuing;
                         if (initial.Value.Action?.actionType == ActionNode.CARD_NODE && batch.LastCard is { } paid)
+                        {
                             receipt = (paid, actor.money, actor.industry, actor.GetCardTimes(paid.Id));
+                            if (activeBatchRecruitsForCombat && paid.Recruit != null)
+                                replanAfterRecruit = true;
+                        }
                         ReleasePlan();
                         return initial.Value;
                     }
@@ -192,8 +247,11 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
                 ReleasePlan();
                 return new(false, result);
             }
+            invalidCandidates++;
             if (clock.Elapsed.TotalMilliseconds >= actor.Ai.Policy.CaptureMilliseconds) return new(true, null);
         }
+        if (Environment.GetEnvironmentVariable("WC2_AI_PLAN_TRACE") == "1")
+            Log($"PLAN TRACE [{actor.id}] turn={contextTurn} submitted={submittedCandidates} invalid={invalidCandidates} remaining=0");
         bool settling = capture.Snapshot.Areas.Any(a => a.Owner == capture.Snapshot.Country && a.Busy);
         if (!settling)
         {
@@ -270,7 +328,7 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
     /// still validates actual occupancy and movement costs at every hop.</summary>
     internal static TacticalCommand[] ExpansionOrders(TacticalPlan plan, TacticalProposal first)
     {
-        var units = new HashSet<int>();
+        var units = new HashSet<long>();
         var endpoints = new HashSet<int>();
         var orders = new List<TacticalCommand>();
         foreach (var proposal in new[] { first }.Concat(plan.Proposals))
@@ -380,11 +438,22 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
     private void TraceMaritime(TacticalProposal proposal, IEnumerable<TacticalCommand> commands)
     {
         if (Environment.GetEnvironmentVariable("WC2_AI_MARITIME_TRACE") != "1") return;
-        var moves = commands.Where(c => c.Action == AiAction.Move && c.Destination >= 0
+        var submitted = commands.ToArray();
+        var departures = submitted.Where(c => c.Action == AiAction.Move && c.Embarkation && !capture.Snapshot.Areas[c.Source].Sea).ToArray();
+        var moves = submitted.Where(c => c.Action == AiAction.Move && c.Destination >= 0
             && capture.Snapshot.Areas[c.Source].Sea
             && capture.Snapshot.Areas[c.Source].Units.Any(u => u.Key == c.UnitKey && u.Definition.IsNavy())).ToArray();
-        if (moves.Length == 0) return;
-        var board = TacticalLongTermPlanning.Prepare(capture.Snapshot, CancellationToken.None);
+        if (moves.Length == 0 && departures.Length == 0) return;
+        var board = TacticalLongTermPlanning.Prepare(capture.Snapshot with { CampaignState = country.AiCampaign }, CancellationToken.None);
+        var access = TacticalLandingAccess.Resolve(board);
+        foreach (var departure in departures)
+        {
+            var source = board.Areas[departure.Source];
+            Log($"EMBARK DECISION [{country.id}] turn={contextTurn} source={departure.Source} destination={departure.Destination} "
+                + $"adjacentEnemy={source.Neighbors.Any(id => !board.Areas[id].Sea && board.Areas[id].Owner >= 0 && board.Areas[id].Alliance != board.Alliance)} "
+                + $"landEnemyDistance={access.Departure?.NearestEnemy(source.Id)} willingness={access.Departure?.NormalLikelihood(source.Id):0.00} "
+                + $"bypass={departure.LandingBypassTarget} encirclement={departure.EncirclementTarget} reason={proposal.Reason}");
+        }
         foreach (var move in moves)
         {
             var source = board.Areas[move.Source];
@@ -403,11 +472,15 @@ internal sealed class TacticalAiController(CGameManager manager, CScene scene)
 
     internal void Reset()
     {
+        if (country != null && (country.id == "ru" || Environment.GetEnvironmentVariable("WC2_AI_RESET_TRACE") == "1"))
+            Log($"TACTICAL RESET actor={country.id} turn={contextTurn} managerTurn={manager.currentTurnNumMinusOne} revision={manager.ActionRevision} captureRevision={capture?.Revision} job={(job != null ? (job.IsCanceled ? "canceled" : job.IsCompleted ? "done" : "running") : "none")} batch={(batch != null)} stack={new StackTrace(1, true).GetFrame(0)?.GetMethod()?.Name}");
         FlushBudget();
         ReleasePlan(); receipt = null; country = null; Status = "idle";
         captureContext = null; planningCache = null; contextTurn = -1;
         rearCommand.Reset();
         batch = null; pendingFoothold = -1; Continuing = false;
+        replanAfterRecruit = false;
+        activeBatchRecruitsForCombat = false;
         finishingTurn = false; finalStacks.Clear();
     }
 

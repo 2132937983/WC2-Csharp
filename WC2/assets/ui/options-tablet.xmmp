@@ -47,10 +47,22 @@
           <LegacyCaption TextColor="#3E3133" Text="AI托管开启" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCheckBox Id="aiHosting" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
+        <Panel Id="skipAiNoticesRow" Height="108">
+          <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="跳过战败和指挥官发言" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="skipAiNotices" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
         <Panel Id="aiModeRow" Height="108">
           <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyCaption TextColor="#3E3133" Text="AI模式" Left="220" Top="0" Width="170" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" />
           <LegacyChoiceButton Id="aiMode" Text="关卡配置" ShowArrow="True" TrackImage="options_slider_track@2x.png" FontSize="30" Left="610" Top="0" Width="270" Height="60" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Panel>
+        <Panel Id="aiForceDebugRow" Height="108">
+          <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacySprite Source="options_divider@2x.png" Left="160" Top="80" Width="704" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCaption TextColor="#3E3133" Text="AI集群调试" Left="220" Top="0" Width="440" Height="42" HorizontalAlignment="Left" VerticalAlignment="Top" />
+          <LegacyCheckBox Id="aiForceDebug" CheckImage="check_ok.png" CheckX="-6" CheckY="-5" Left="692" Top="0" Width="46" Height="46" HorizontalAlignment="Left" VerticalAlignment="Top" />
         </Panel>
         <Panel Id="enhancedMovementRow" Height="108">
           <LegacySprite Source="options_checkbox_empty@2x.png" Left="692" Top="0" Width="56" Height="57" HorizontalAlignment="Left" VerticalAlignment="Top" />

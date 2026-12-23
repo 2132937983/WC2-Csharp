@@ -413,6 +413,9 @@ public sealed partial class CArea
     /// <param name="bottom">whether it goes to the bottom of the stack</param>
     public void AddArmy(CArmy armyIn, bool bottom)
     {
+        if (armyIn == null) return;
+        if (armyIn.instanceId == 0) armyIn.instanceId = ArmyInstanceIds.Allocate();
+        else ArmyInstanceIds.Observe(armyIn.instanceId);
         int num = armyCount;
         // room for one more unit
         if (num <= 3)
